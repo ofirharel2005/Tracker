@@ -388,7 +388,15 @@ input::placeholder { color: var(--muted); }
   }
 
   // ---------- מידע מ-IMDb (דרך OMDb) ----------
+  var detailCache = {};
   async function omdb(params) {
+    var ck = (params && params.i && !params.Season) ? params.i : null;
+    if (ck && detailCache[ck]) return detailCache[ck];
+    var j = await omdbRaw(params);
+    if (ck) detailCache[ck] = j;
+    return j;
+  }
+  async function omdbRaw(params) {
     var key = db.settings.apiKey;
     if (!key) throw new Error('NO_KEY');
     var q = new URLSearchParams(params);
@@ -407,6 +415,13 @@ input::placeholder { color: var(--muted); }
     }
     return j;
   }
+  var GENRE_HE = { Action: 'אקשן', Adventure: 'הרפתקאות', Animation: 'אנימציה', Biography: 'ביוגרפיה', Comedy: 'קומדיה', Crime: 'פשע',
+    Documentary: 'תיעודי', Drama: 'דרמה', Family: 'משפחה', Fantasy: 'פנטזיה', 'Film-Noir': 'פילם נואר', History: 'היסטוריה', Horror: 'אימה',
+    Music: 'מוזיקה', Musical: 'מחזמר', Mystery: 'מסתורין', News: 'חדשות', 'Reality-TV': 'ריאליטי', Romance: 'רומנטי', 'Sci-Fi': 'מדע בדיוני',
+    Short: 'קצר', Sport: 'ספורט', 'Talk-Show': 'טוק שואו', Thriller: 'מתח', War: 'מלחמה', Western: 'מערבון', 'Game-Show': 'משחק טלוויזיה', Adult: 'למבוגרים' };
+  function genreHe(g) { return String(g || '').split(',').map(function (x) { x = x.trim(); return GENRE_HE[x] || x; }).join(', '); }
+  function runtimeHe(r) { return String(r || '').replace(/\s*min\b/i, ' דק׳'); }
+
   function errText(e) {
     var m = e && e.message;
     var map = {
@@ -414,7 +429,7 @@ input::placeholder { color: var(--muted); }
       BAD_KEY: 'המפתח לא תקין. בדוק אותו בהגדרות.',
       LIMIT: 'הגעת למכסה היומית של המפתח. נסה שוב מחר.',
       NETWORK: 'אין חיבור לאינטרנט. נסה שוב כשיש קליטה.',
-      NOTFOUND: 'לא נמצא. נסה לחפש בשם האנגלי.',
+      NOTFOUND: 'לא נמצא. נסה לכתוב את השם אחרת או באנגלית.',
       TOOMANY: 'יש יותר מדי תוצאות. הוסף עוד מילים לחיפוש.'
     };
     return map[m] || 'משהו השתבש. נסה שוב.';
@@ -444,7 +459,7 @@ input::placeholder { color: var(--muted); }
   // ---------- פעולות על פריטים ----------
   function ensureItem(it) {
     if (!db.items[it.id]) {
-      it.added = now(); it.ep = it.ep || {}; it.seasons = it.seasons || {};
+      it.added = now(); if (heLabels[it.id]) it.heTitle = heLabels[it.id]; it.ep = it.ep || {}; it.seasons = it.seasons || {};
       it.status = it.status || null; it.rating = it.rating || 0;
       db.items[it.id] = it;
     }
@@ -548,7 +563,7 @@ input::placeholder { color: var(--muted); }
       var list = all.filter(function (i) {
         if (lib.status !== 'all' && i.status !== lib.status) return false;
         if (lib.type !== 'all' && i.type !== lib.type) return false;
-        if (q && i.title.toLowerCase().indexOf(q) < 0) return false;
+        if (q && (i.title + ' ' + (i.heTitle || '')).toLowerCase().indexOf(q) < 0) return false;
         return true;
       });
       list.sort(function (a, b) {
@@ -600,16 +615,58 @@ input::placeholder { color: var(--muted); }
   }
 
   // ---------- מסך: חיפוש ----------
-  var sr = { q: '', type: '', page: 1, total: 0, results: [], err: '', loading: false, done: false, seq: 0 };
+  var HE = /[\u0590-\u05FF]/;
+  var heLabels = {};
+  async function searchHebrew(my) {
+    var base = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
+    var j;
+    try {
+      var r = await fetch(base + '&action=wbsearchentities&type=item&limit=12&language=he&uselang=he&search=' + encodeURIComponent(sr.q));
+      j = await r.json();
+    } catch (e) { throw new Error('NETWORK'); }
+    var found = (j && j.search) || [];
+    var hits = await Promise.all(found.map(function (e) {
+      return fetch(base + '&action=wbgetclaims&property=P345&entity=' + encodeURIComponent(e.id))
+        .then(function (x) { return x.json(); })
+        .then(function (c) {
+          var arr = (c.claims && c.claims.P345) || [];
+          for (var i = 0; i < arr.length; i++) {
+            var v = arr[i].mainsnak && arr[i].mainsnak.datavalue && arr[i].mainsnak.datavalue.value;
+            if (/^tt\d+$/.test(v || '')) return { id: v, label: e.label || '' };
+          }
+          return null;
+        }).catch(function () { return null; });
+    }));
+    var seen = {};
+    hits = hits.filter(function (x) { if (!x || seen[x.id]) return false; seen[x.id] = 1; return true; }).slice(0, 6);
+    var metas = await Promise.all(hits.map(function (x) {
+      return omdb({ i: x.id, plot: 'short' }).then(function (d) { return { x: x, d: d }; }).catch(function (e) {
+        if (e && (e.message === 'BAD_KEY' || e.message === 'NO_KEY' || e.message === 'LIMIT')) throw e;
+        return null;
+      });
+    }));
+    if (my !== sr.seq) return;
+    if (sr.reset) { sr.results = []; sr.reset = false; }
+    metas.forEach(function (m) {
+      if (!m || (m.d.Type !== 'movie' && m.d.Type !== 'series')) return;
+      if (sr.type && m.d.Type !== sr.type) return;
+      heLabels[m.x.id] = m.x.label;
+      sr.results.push({ id: m.d.imdbID, type: m.d.Type, title: m.d.Title, year: na(m.d.Year), poster: na(m.d.Poster), he: m.x.label });
+    });
+    sr.total = sr.results.length;
+    if (!sr.results.length) throw new Error('NOTFOUND');
+  }
+  var sr = { reset: false, q: '', type: '', page: 1, total: 0, results: [], err: '', loading: false, done: false, seq: 0 };
   var resWrap = null;
 
   function viewSearch() {
     var root = h('div');
     root.appendChild(h('h1', { text: 'חיפוש' }));
-    var input = h('input', { type: 'search', placeholder: 'שם באנגלית, או הדבקת קישור IMDb', value: sr.q,
-      enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', dir: 'auto' });
-    root.appendChild(h('form', { onsubmit: function (e) { e.preventDefault(); sr.q = input.value.trim(); startSearch(false); input.blur(); } },
-      h('div', { class: 'row' }, h('div', { class: 'grow' }, input), h('button', { class: 'btn primary', type: 'submit' }, 'חפש'))));
+    var input = h('input', { type: 'search', placeholder: 'התחל לכתוב שם בעברית או באנגלית…', value: sr.q,
+      enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', dir: 'auto',
+      oninput: function () { sr.q = input.value.trim(); liveSearch(false); } });
+    root.appendChild(h('form', { onsubmit: function (e) { e.preventDefault(); sr.q = input.value.trim(); liveSearch(true); input.blur(); } },
+      h('div', { class: 'grow' }, input)));
     var seg = h('div', { class: 'seg', style: 'margin-top:10px' });
     [['', 'הכל'], ['series', 'סדרות'], ['movie', 'סרטים']].forEach(function (p) {
       seg.appendChild(h('button', {
@@ -618,7 +675,7 @@ input::placeholder { color: var(--muted); }
           sr.type = p[0];
           [].forEach.call(seg.children, function (b) { b.classList.remove('on'); });
           this.classList.add('on');
-          if (sr.q) startSearch(false);
+          if (sr.q) liveSearch(true);
         }
       }, p[1]));
     });
@@ -629,20 +686,42 @@ input::placeholder { color: var(--muted); }
     paintResults();
   }
 
+  var searchTimer = null;
+  function liveSearch(now) {
+    clearTimeout(searchTimer);
+    var q = sr.q;
+    if (!q) { sr.seq++; sr.results = []; sr.total = 0; sr.err = ''; sr.loading = false; sr.done = false; paintResults(); return; }
+    var isId = !!U.imdbIdFrom(q);
+    var minLen = HE.test(q) ? 2 : 2;
+    if (!isId && q.length < minLen) { sr.seq++; sr.loading = false; sr.err = ''; sr.done = false; paintResults(); return; }
+    if (!db.settings.apiKey) { paintResults(); return; }
+    sr.seq++;
+    // מראה "מחפש…" מיד, ושולח את הבקשה אחרי הפסקה קצרה בהקלדה
+    sr.loading = true; sr.err = ''; sr.done = false; paintResults();
+    searchTimer = setTimeout(function () { startSearch(false); }, now ? 0 : (HE.test(q) ? 450 : 300));
+  }
+
   async function startSearch(more) {
     if (!sr.q) return;
     if (!db.settings.apiKey) { paintResults(); return; }
     var id = U.imdbIdFrom(sr.q);
     if (id) { location.hash = '#/i/' + id; return; }
-    if (!more) { sr.page = 1; sr.results = []; sr.total = 0; }
+    if (!more) { sr.page = 1; sr.reset = true; }
     var my = ++sr.seq;
     sr.loading = true; sr.err = ''; sr.done = false;
     paintResults();
     try {
+      if (HE.test(sr.q)) {
+        await searchHebrew(my);
+        if (my !== sr.seq) return;
+        sr.loading = false; sr.done = true; paintResults();
+        return;
+      }
       var p = { s: sr.q, page: sr.page };
       if (sr.type) p.type = sr.type;
       var j = await omdb(p);
       if (my !== sr.seq) return;
+      if (sr.reset) { sr.results = []; sr.reset = false; }
       sr.total = parseInt(j.totalResults, 10) || 0;
       (j.Search || []).forEach(function (r) {
         if (r.Type !== 'movie' && r.Type !== 'series') return;
@@ -651,6 +730,7 @@ input::placeholder { color: var(--muted); }
       });
     } catch (e) {
       if (my !== sr.seq) return;
+      if (sr.reset) { sr.results = []; sr.reset = false; }
       sr.err = errText(e);
     }
     sr.loading = false; sr.done = true;
@@ -666,8 +746,12 @@ input::placeholder { color: var(--muted); }
         h('a', { class: 'btn primary', href: '#/settings' }, 'להגדרות')));
       return;
     }
+    if (!sr.q && !sr.results.length) {
+      resWrap.appendChild(h('p', { class: 'muted', style: 'text-align:center;margin-top:24px', text: 'התוצאות יופיעו כאן תוך כדי הקלדה.' }));
+      return;
+    }
     sr.results.forEach(function (r) {
-      var info = h('div', { class: 'info' }, h('b', null, h('bdi', { text: r.title })),
+      var info = h('div', { class: 'info' }, h('b', null, h('bdi', { text: r.title })), r.he ? h('div', { class: 'muted', text: r.he }) : null,
         h('div', { class: 'muted' }, h('span', { class: 'tag', text: r.type === 'series' ? 'סדרה' : 'סרט' }), r.year));
       var mine = db.items[r.id];
       if (mine && mine.status) info.appendChild(h('div', { style: 'margin-top:6px' }, h('span', { class: 'tag s-' + mine.status, text: STATUS[mine.status] })));
@@ -676,7 +760,7 @@ input::placeholder { color: var(--muted); }
     if (sr.loading) resWrap.appendChild(h('div', { class: 'spin', text: 'מחפש…' }));
     if (sr.err) resWrap.appendChild(h('p', { class: 'err', text: sr.err }));
     if (!sr.loading && sr.done && !sr.err && !sr.results.length) {
-      resWrap.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום' }), h('p', { text: 'החיפוש עובד בשמות באנגלית. אפשר גם להדביק קישור מ־IMDb.' })));
+      resWrap.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום' }), h('p', { text: 'נסה לכתוב את השם אחרת או באנגלית. אפשר גם להדביק קישור מ־IMDb.' })));
     }
     if (!sr.loading && sr.results.length && sr.page * 10 < sr.total) {
       resWrap.appendChild(h('button', { class: 'btn block', onclick: function () { sr.page++; startSearch(true); } }, 'עוד תוצאות'));
@@ -832,11 +916,11 @@ input::placeholder { color: var(--muted); }
 
     var facts = h('div', { class: 'facts' }, h('span', { text: it.type === 'series' ? 'סדרה' : 'סרט' }));
     if (it.year) facts.appendChild(h('span', { text: it.year }));
-    if (it.runtime) facts.appendChild(h('span', { dir: 'ltr', text: it.runtime }));
+    if (it.runtime) facts.appendChild(h('span', { text: runtimeHe(it.runtime) }));
     if (it.imdb) facts.appendChild(h('span', { text: '★ ' + it.imdb + ' ב־IMDb' }));
     var hero = h('div', { class: 'hero' }, poster(it),
       h('div', { class: 'grow' }, h('h1', null, h('bdi', { text: it.title })), facts,
-        it.genre ? h('p', { class: 'muted', dir: 'ltr', style: 'text-align:start', text: it.genre }) : null));
+        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null));
     root.appendChild(backLink());
     root.appendChild(hero);
     if (it.plot) root.appendChild(h('p', { class: 'plot', dir: 'auto', text: it.plot }));
@@ -1076,7 +1160,6 @@ input::placeholder { color: var(--muted); }
   }
   init();
 })();
-
 </script>
 </body>
 </html>
