@@ -601,6 +601,14 @@ input::placeholder { color: var(--muted); }
     setView(root);
     paintSeg();
     paintList();
+    var missing = Object.keys(db.items).map(function (k) { return db.items[k]; })
+      .filter(function (it) { return !it.heTitle && !heLabels[it.id] && !heTried[it.id]; }).slice(0, 12);
+    if (missing.length) fetchHeLabels(missing.map(function (it) { return { id: it.id, title: it.title }; })).then(function (got) {
+      if (!got) return;
+      missing.forEach(function (it) { if (heLabels[it.id] && db.items[it.id]) db.items[it.id].heTitle = heLabels[it.id]; });
+      save();
+      if (document.body.contains(listWrap)) paintList();
+    });
   }
   function sel(value, label, cur) { return h('option', { value: value, selected: value === cur }, label); }
 
@@ -736,25 +744,57 @@ input::placeholder { color: var(--muted); }
 
   // שמות בעברית לתוצאות שנמצאו באנגלית (דרך ויקינתונים, לא עולה ממכסת OMDb)
   var heTried = {};
-  async function fetchHeLabels(ids) {
-    ids = ids.filter(function (id) { return id && !heLabels[id] && !heTried[id]; });
-    if (!ids.length) return false;
-    ids.forEach(function (id) { heTried[id] = 1; });
-    try {
-      var qs = await Promise.all(ids.map(function (id) {
-        return wd('action=query&list=search&srlimit=1&srsearch=' + encodeURIComponent('haswbstatement:P345=' + id))
-          .then(function (j) { return { id: id, q: wdIds(j)[0] }; }).catch(function () { return null; });
-      }));
-      qs = qs.filter(function (x) { return x && x.q; });
-      if (!qs.length) return false;
-      var ej = await wd('action=wbgetentities&props=labels&languages=he&ids=' + qs.map(function (x) { return x.q; }).join('|'));
-      var ents = (ej && ej.entities) || {}, got = false;
-      qs.forEach(function (x) {
-        var l = ents[x.q] && ents[x.q].labels && ents[x.q].labels.he && ents[x.q].labels.he.value;
-        if (l) { heLabels[x.id] = l; got = true; }
-      });
-      return got;
-    } catch (e) { return false; }
+  async function wdLabelHe(qid) {
+    var ej = await wd('action=wbgetentities&props=labels&languages=he&ids=' + qid);
+    var e = ej && ej.entities && ej.entities[qid];
+    return (e && e.labels && e.labels.he && e.labels.he.value) || '';
+  }
+  // שלב 2 ו-3: חיפוש לפי השם באנגלית, ואם יש כותרת משנה ("X: Y") משלבים שם עברי של X עם Y
+  async function heFromTitle(id, title) {
+    var m = title.match(/^(.+?)\s*[:\u2013\-]\s+(.+)$/);
+    var base = m ? m[1] : '';
+    var qs = [wd('action=wbsearchentities&type=item&limit=6&language=en&uselang=en&search=' + encodeURIComponent(title))];
+    if (base) qs.push(wd('action=wbsearchentities&type=item&limit=6&language=en&uselang=en&search=' + encodeURIComponent(base)));
+    var rs = await Promise.all(qs.map(function (p) { return p.catch(function () { return null; }); }));
+    var ids = [];
+    rs.forEach(function (r) { wdIds(r).forEach(function (q) { if (ids.indexOf(q) < 0) ids.push(q); }); });
+    if (!ids.length) return '';
+    var ej = await wd('action=wbgetentities&props=claims|labels&languages=he|en&ids=' + ids.slice(0, 12).join('|'));
+    var ents = (ej && ej.entities) || {}, k, en;
+    for (k = 0; k < ids.length; k++) {
+      en = ents[ids[k]];
+      if (en && imdbOfEntity(en) === id && en.labels && en.labels.he) return en.labels.he.value;
+    }
+    if (base) {
+      for (k = 0; k < ids.length; k++) {
+        en = ents[ids[k]];
+        if (en && en.labels && en.labels.en && en.labels.he && en.labels.en.value.toLowerCase() === base.toLowerCase()) {
+          return en.labels.he.value + ': ' + m[2];
+        }
+      }
+    }
+    return '';
+  }
+  // שמות בעברית לתוצאות שנמצאו באנגלית (לא עולה ממכסת OMDb)
+  async function fetchHeLabels(list) {
+    list = list.map(function (x) { return typeof x === 'string' ? { id: x } : x; })
+      .filter(function (x) { return x.id && !heLabels[x.id] && !heTried[x.id]; });
+    if (!list.length) return false;
+    list.forEach(function (x) { heTried[x.id] = 1; });
+    var got = false;
+    await Promise.all(list.map(async function (x) {
+      try {
+        var j = await wd('action=query&list=search&srlimit=1&srsearch=' + encodeURIComponent('haswbstatement:P345=' + x.id));
+        var qid = wdIds(j)[0], l = qid ? await wdLabelHe(qid) : '';
+        if (l) { heLabels[x.id] = l; got = true; return; }
+      } catch (e) { /* ממשיכים לשלב הבא */ }
+      if (!x.title) return;
+      try {
+        var l2 = await heFromTitle(x.id, x.title);
+        if (l2) { heLabels[x.id] = l2; got = true; }
+      } catch (e) { /* אין שם בעברית */ }
+    }));
+    return got;
   }
   var sr = { reset: false, q: '', type: '', page: 1, total: 0, results: [], err: '', loading: false, done: false, seq: 0 };
   var resWrap = null;
@@ -815,6 +855,8 @@ input::placeholder { color: var(--muted); }
         await searchHebrew(my);
         if (my !== sr.seq) return;
         sr.loading = false; sr.done = true; paintResults();
+        fetchHeLabels(sr.results.filter(function (r) { return !(heLabels[r.id] || r.he); }).map(function (r) { return { id: r.id, title: r.title }; }))
+          .then(function (got) { if (got && my === sr.seq) paintResults(); });
         return;
       }
       var p = { s: sr.q, page: sr.page };
@@ -835,7 +877,7 @@ input::placeholder { color: var(--muted); }
     }
     sr.loading = false; sr.done = true;
     paintResults();
-    fetchHeLabels(sr.results.map(function (r) { return r.id; })).then(function (got) { if (got && my === sr.seq) paintResults(); });
+    fetchHeLabels(sr.results.map(function (r) { return { id: r.id, title: r.title }; })).then(function (got) { if (got && my === sr.seq) paintResults(); });
   }
 
   function paintResults() {
@@ -1034,7 +1076,7 @@ input::placeholder { color: var(--muted); }
     root.appendChild(backLink());
     root.appendChild(hero);
     showTitles();
-    if (!it.heTitle && !heLabels[it.id]) fetchHeLabels([it.id]).then(function (got) {
+    if (!it.heTitle && !heLabels[it.id]) fetchHeLabels([{ id: it.id, title: it.title }]).then(function (got) {
       if (!got || t !== token) return;
       if (db.items[it.id]) { db.items[it.id].heTitle = heLabels[it.id]; save(); }
       showTitles();
