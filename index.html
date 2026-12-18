@@ -784,8 +784,13 @@ input::placeholder { color: var(--muted); }
     var got = false;
     await Promise.all(list.map(async function (x) {
       try {
-        var j = await wd('action=query&list=search&srlimit=1&srsearch=' + encodeURIComponent('haswbstatement:P345=' + x.id));
-        var qid = wdIds(j)[0], l = qid ? await wdLabelHe(qid) : '';
+        var j = await wd('action=query&list=search&srlimit=5&srsearch=' + encodeURIComponent('haswbstatement:P345=' + x.id));
+        var qids = wdIds(j), l = '';
+        if (qids.length) {
+          var ej = await wd('action=wbgetentities&props=labels&languages=he&ids=' + qids.join('|'));
+          var es = (ej && ej.entities) || {};
+          for (var z = 0; z < qids.length && !l; z++) l = (es[qids[z]] && es[qids[z]].labels && es[qids[z]].labels.he && es[qids[z]].labels.he.value) || '';
+        }
         if (l) { heLabels[x.id] = l; got = true; return; }
       } catch (e) { /* ממשיכים לשלב הבא */ }
       if (!x.title) return;
@@ -895,7 +900,10 @@ input::placeholder { color: var(--muted); }
     }
     sr.results.forEach(function (r) {
       var he = heLabels[r.id] || r.he;
-      var info = h('div', { class: 'info' }, h('b', null, h('bdi', { text: he || r.title })), he && he !== r.title ? h('div', { class: 'muted' }, h('bdi', { text: r.title })) : null,
+      var hasHe = he && he !== r.title;
+      var heFirst = HE.test(sr.q);   // חיפוש בעברית: שם עברי ראשי. חיפוש באנגלית: שם אנגלי ראשי, והעברי מתחתיו
+      var main = heFirst && he ? he : r.title, second = hasHe ? (heFirst ? r.title : he) : '';
+      var info = h('div', { class: 'info' }, h('b', null, h('bdi', { text: main })), second ? h('div', { class: 'muted' }, h('bdi', { text: second })) : null,
         h('div', { class: 'muted' }, h('span', { class: 'tag', text: r.type === 'series' ? 'סדרה' : 'סרט' }), r.year));
       var mine = db.items[r.id];
       if (mine && mine.status) info.appendChild(h('div', { style: 'margin-top:6px' }, h('span', { class: 'tag s-' + mine.status, text: STATUS[mine.status] })));
