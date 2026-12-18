@@ -611,34 +611,56 @@ input::placeholder { color: var(--muted); }
     var seen = countSeen(it);
     var sub = it.type === 'series' ? (it.status === 'watching' && seen ? seen + ' פרקים נצפו' : 'סדרה') : 'סרט';
     if (it.year && !(it.status === 'watching' && seen)) sub += ', ' + it.year;
-    return h('a', { class: 'item', href: '#/i/' + it.id }, p, h('div', { class: 't' }, h('bdi', { text: it.title })), h('div', { class: 's', text: sub }));
+    return h('a', { class: 'item', href: '#/i/' + it.id }, p, h('div', { class: 't' }, h('bdi', { text: it.heTitle || it.title })), h('div', { class: 's', text: sub }));
   }
 
   // ---------- מסך: חיפוש ----------
   var HE = /[\u0590-\u05FF]/;
   var heLabels = {};
+  var WDAPI = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
+  function wd(params) { return fetch(WDAPI + '&' + params).then(function (r) { return r.json(); }); }
+  function wdIds(j) {
+    if (j && j.search) return j.search.map(function (e) { return e.id; });
+    if (j && j.query && j.query.search) return j.query.search.map(function (e) { return e.title; }).filter(function (t) { return /^Q\d+$/.test(t); });
+    return [];
+  }
+  function imdbOfEntity(en) {
+    var arr = (en && en.claims && en.claims.P345) || [];
+    for (var i = 0; i < arr.length; i++) {
+      var v = arr[i].mainsnak && arr[i].mainsnak.datavalue && arr[i].mainsnak.datavalue.value;
+      if (/^tt\d+$/.test(v || '')) return v;
+    }
+    return '';
+  }
   async function searchHebrew(my) {
-    var base = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
-    var j;
+    var q = sr.q, lists;
+    var safe = function (p) { return p.catch(function () { return null; }); };
+    lists = await Promise.all([
+      safe(wd('action=wbsearchentities&type=item&limit=10&language=he&uselang=he&search=' + encodeURIComponent(q))),
+      safe(wd('action=query&list=search&srlimit=10&srsearch=' + encodeURIComponent(q + ' haswbstatement:P31=Q5398426'))),
+      safe(wd('action=query&list=search&srlimit=10&srsearch=' + encodeURIComponent(q + ' haswbstatement:P345')))
+    ]);
+    if (lists.every(function (x) { return x === null; })) throw new Error('NETWORK');
+    var a = wdIds(lists[0]), se = wdIds(lists[1]), m = wdIds(lists[2]);
+    // סדרות ראשונות כשמבקשים סדרות, אחרת ערבוב כדי שלא יישארו רק סרטים
+    var order = [];
+    var srcs = sr.type === 'series' ? [se, a, m] : (sr.type === 'movie' ? [m, a, se] : [a, se, m]);
+    for (var k = 0; k < 10; k++) srcs.forEach(function (l) { if (l[k] && order.indexOf(l[k]) < 0) order.push(l[k]); });
+    order = order.slice(0, 20);
+    if (!order.length) throw new Error('NOTFOUND');
+    var ents;
     try {
-      var r = await fetch(base + '&action=wbsearchentities&type=item&limit=12&language=he&uselang=he&search=' + encodeURIComponent(sr.q));
-      j = await r.json();
+      var ej = await wd('action=wbgetentities&props=claims|labels&languages=he&ids=' + order.join('|'));
+      ents = (ej && ej.entities) || {};
     } catch (e) { throw new Error('NETWORK'); }
-    var found = (j && j.search) || [];
-    var hits = await Promise.all(found.map(function (e) {
-      return fetch(base + '&action=wbgetclaims&property=P345&entity=' + encodeURIComponent(e.id))
-        .then(function (x) { return x.json(); })
-        .then(function (c) {
-          var arr = (c.claims && c.claims.P345) || [];
-          for (var i = 0; i < arr.length; i++) {
-            var v = arr[i].mainsnak && arr[i].mainsnak.datavalue && arr[i].mainsnak.datavalue.value;
-            if (/^tt\d+$/.test(v || '')) return { id: v, label: e.label || '' };
-          }
-          return null;
-        }).catch(function () { return null; });
-    }));
-    var seen = {};
-    hits = hits.filter(function (x) { if (!x || seen[x.id]) return false; seen[x.id] = 1; return true; }).slice(0, 6);
+    var hits = [], seenId = {};
+    order.forEach(function (qid) {
+      var en = ents[qid], tt = imdbOfEntity(en);
+      if (!tt || seenId[tt]) return;
+      seenId[tt] = 1;
+      hits.push({ id: tt, label: (en.labels && en.labels.he && en.labels.he.value) || '' });
+    });
+    hits = hits.slice(0, 8);
     var metas = await Promise.all(hits.map(function (x) {
       return omdb({ i: x.id, plot: 'short' }).then(function (d) { return { x: x, d: d }; }).catch(function (e) {
         if (e && (e.message === 'BAD_KEY' || e.message === 'NO_KEY' || e.message === 'LIMIT')) throw e;
@@ -647,14 +669,37 @@ input::placeholder { color: var(--muted); }
     }));
     if (my !== sr.seq) return;
     if (sr.reset) { sr.results = []; sr.reset = false; }
-    metas.forEach(function (m) {
-      if (!m || (m.d.Type !== 'movie' && m.d.Type !== 'series')) return;
-      if (sr.type && m.d.Type !== sr.type) return;
-      heLabels[m.x.id] = m.x.label;
-      sr.results.push({ id: m.d.imdbID, type: m.d.Type, title: m.d.Title, year: na(m.d.Year), poster: na(m.d.Poster), he: m.x.label });
+    metas.forEach(function (mm) {
+      if (!mm || (mm.d.Type !== 'movie' && mm.d.Type !== 'series')) return;
+      if (sr.type && mm.d.Type !== sr.type) return;
+      if (mm.x.label) heLabels[mm.x.id] = mm.x.label;
+      sr.results.push({ id: mm.d.imdbID, type: mm.d.Type, title: mm.d.Title, year: na(mm.d.Year), poster: na(mm.d.Poster), he: mm.x.label });
     });
     sr.total = sr.results.length;
     if (!sr.results.length) throw new Error('NOTFOUND');
+  }
+
+  // שמות בעברית לתוצאות שנמצאו באנגלית (דרך ויקינתונים, לא עולה ממכסת OMDb)
+  var heTried = {};
+  async function fetchHeLabels(ids) {
+    ids = ids.filter(function (id) { return id && !heLabels[id] && !heTried[id]; });
+    if (!ids.length) return false;
+    ids.forEach(function (id) { heTried[id] = 1; });
+    try {
+      var qs = await Promise.all(ids.map(function (id) {
+        return wd('action=query&list=search&srlimit=1&srsearch=' + encodeURIComponent('haswbstatement:P345=' + id))
+          .then(function (j) { return { id: id, q: wdIds(j)[0] }; }).catch(function () { return null; });
+      }));
+      qs = qs.filter(function (x) { return x && x.q; });
+      if (!qs.length) return false;
+      var ej = await wd('action=wbgetentities&props=labels&languages=he&ids=' + qs.map(function (x) { return x.q; }).join('|'));
+      var ents = (ej && ej.entities) || {}, got = false;
+      qs.forEach(function (x) {
+        var l = ents[x.q] && ents[x.q].labels && ents[x.q].labels.he && ents[x.q].labels.he.value;
+        if (l) { heLabels[x.id] = l; got = true; }
+      });
+      return got;
+    } catch (e) { return false; }
   }
   var sr = { reset: false, q: '', type: '', page: 1, total: 0, results: [], err: '', loading: false, done: false, seq: 0 };
   var resWrap = null;
@@ -735,6 +780,7 @@ input::placeholder { color: var(--muted); }
     }
     sr.loading = false; sr.done = true;
     paintResults();
+    fetchHeLabels(sr.results.map(function (r) { return r.id; })).then(function (got) { if (got && my === sr.seq) paintResults(); });
   }
 
   function paintResults() {
@@ -751,7 +797,8 @@ input::placeholder { color: var(--muted); }
       return;
     }
     sr.results.forEach(function (r) {
-      var info = h('div', { class: 'info' }, h('b', null, h('bdi', { text: r.title })), r.he ? h('div', { class: 'muted', text: r.he }) : null,
+      var he = heLabels[r.id] || r.he;
+      var info = h('div', { class: 'info' }, h('b', null, h('bdi', { text: he || r.title })), he && he !== r.title ? h('div', { class: 'muted' }, h('bdi', { text: r.title })) : null,
         h('div', { class: 'muted' }, h('span', { class: 'tag', text: r.type === 'series' ? 'סדרה' : 'סרט' }), r.year));
       var mine = db.items[r.id];
       if (mine && mine.status) info.appendChild(h('div', { style: 'margin-top:6px' }, h('span', { class: 'tag s-' + mine.status, text: STATUS[mine.status] })));
@@ -788,7 +835,7 @@ input::placeholder { color: var(--muted); }
       }
     }
     if (t !== token) return;
-    paintDetail(root, it);
+    paintDetail(root, it, t);
   }
   function showErr(root, msg) {
     clear(root);
@@ -796,7 +843,7 @@ input::placeholder { color: var(--muted); }
     root.appendChild(h('p', { class: 'err', text: msg }));
   }
 
-  function paintDetail(root, it) {
+  function paintDetail(root, it, t) {
     clear(root);
     var actions = h('div'), eps = h('div');
 
@@ -918,11 +965,25 @@ input::placeholder { color: var(--muted); }
     if (it.year) facts.appendChild(h('span', { text: it.year }));
     if (it.runtime) facts.appendChild(h('span', { text: runtimeHe(it.runtime) }));
     if (it.imdb) facts.appendChild(h('span', { text: '★ ' + it.imdb + ' ב־IMDb' }));
+    var h1el = h('h1', null, h('bdi', { text: it.heTitle || it.title }));
+    var engEl = h('div', { class: 'muted', style: 'margin:-4px 0 8px' });
+    function showTitles() {
+      var he = it.heTitle || heLabels[it.id];
+      h1el.firstChild.textContent = he || it.title;
+      clear(engEl);
+      if (he && he !== it.title) engEl.appendChild(h('bdi', { text: it.title }));
+    }
     var hero = h('div', { class: 'hero' }, poster(it),
-      h('div', { class: 'grow' }, h('h1', null, h('bdi', { text: it.title })), facts,
+      h('div', { class: 'grow' }, h1el, engEl, facts,
         it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null));
     root.appendChild(backLink());
     root.appendChild(hero);
+    showTitles();
+    if (!it.heTitle && !heLabels[it.id]) fetchHeLabels([it.id]).then(function (got) {
+      if (!got || t !== token) return;
+      if (db.items[it.id]) { db.items[it.id].heTitle = heLabels[it.id]; save(); }
+      showTitles();
+    });
     if (it.plot) root.appendChild(h('p', { class: 'plot', dir: 'auto', text: it.plot }));
     root.appendChild(actions);
     root.appendChild(eps);
