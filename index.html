@@ -240,6 +240,7 @@ input::placeholder { color: var(--muted); }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
+  var APP_VERSION = '19.12.2026 גרסה 7';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -686,6 +687,7 @@ input::placeholder { color: var(--muted); }
     var srcs = sr.type === 'series' ? [se, a, wq, m] : (sr.type === 'movie' ? [m, a, wq, se] : [a, se, wq, m]);
     for (var k = 0; k < 10; k++) srcs.forEach(function (l) { if (l[k] && order.indexOf(l[k]) < 0) order.push(l[k]); });
     order = order.slice(0, 20);
+    sr.diag = 'ויקינתונים ' + a.length + '/' + se.length + '/' + m.length + ' | ויקיפדיה ' + wk.length + ' | פריטים ' + order.length;
     if (!order.length && !wk.length) throw new Error('NOTFOUND');
     var ents = {};
     if (order.length) {
@@ -704,6 +706,7 @@ input::placeholder { color: var(--muted); }
       hits.push({ id: tt, label: (en.labels && en.labels.he && en.labels.he.value) || wkHe[qid] || '' });
     });
     hits = hits.slice(0, 8);
+    sr.diag += ' | עם IMDb ' + hits.length;
     var metas = await Promise.all(hits.map(function (x) {
       return omdb({ i: x.id, plot: 'short' }).then(function (d) { return { x: x, d: d }; }).catch(function (e) {
         if (e && (e.message === 'BAD_KEY' || e.message === 'NO_KEY' || e.message === 'LIMIT')) throw e;
@@ -722,6 +725,7 @@ input::placeholder { color: var(--muted); }
       }));
       ex.forEach(function (e) { if (e) e.list.forEach(function (r, ix) { extra.push({ r: r, he: ix === 0 ? e.n.he : '' }); }); });
     }
+    sr.diag += ' | בלי IMDb ' + noTT.length + ' | נוספו ' + extra.length;
     if (my !== sr.seq) return;
     if (sr.reset) { sr.results = []; sr.reset = false; }
     extra.forEach(function (x) {
@@ -801,7 +805,7 @@ input::placeholder { color: var(--muted); }
     }));
     return got;
   }
-  var sr = { reset: false, q: '', type: '', page: 1, total: 0, results: [], err: '', loading: false, done: false, seq: 0 };
+  var sr = { diag: '', errCode: '', reset: false, q: '', type: '', page: 1, total: 0, results: [], err: '', loading: false, done: false, seq: 0 };
   var resWrap = null;
 
   function viewSearch() {
@@ -842,7 +846,7 @@ input::placeholder { color: var(--muted); }
     if (!db.settings.apiKey) { paintResults(); return; }
     sr.seq++;
     // מראה "מחפש…" מיד, ושולח את הבקשה אחרי הפסקה קצרה בהקלדה
-    sr.loading = true; sr.err = ''; sr.done = false; paintResults();
+    sr.loading = true; sr.err = ''; sr.errCode = ''; sr.diag = ''; sr.done = false; paintResults();
     searchTimer = setTimeout(function () { startSearch(false); }, now ? 0 : (HE.test(q) ? 450 : 300));
   }
 
@@ -879,6 +883,7 @@ input::placeholder { color: var(--muted); }
       if (my !== sr.seq) return;
       if (sr.reset) { sr.results = []; sr.reset = false; }
       sr.err = errText(e);
+      sr.errCode = (e && e.message) || '';
     }
     sr.loading = false; sr.done = true;
     paintResults();
@@ -911,6 +916,9 @@ input::placeholder { color: var(--muted); }
     });
     if (sr.loading) resWrap.appendChild(h('div', { class: 'spin', text: 'מחפש…' }));
     if (sr.err) resWrap.appendChild(h('p', { class: 'err', text: sr.err }));
+    if (sr.done && !sr.loading && !sr.results.length && HE.test(sr.q) && (sr.diag || sr.errCode)) {
+      resWrap.appendChild(h('p', { class: 'muted', dir: 'rtl', style: 'font-size:12px', text: 'פרטי בדיקה: ' + (sr.diag || '') + (sr.errCode ? ' | ' + sr.errCode : '') }));
+    }
     if (!sr.loading && sr.done && !sr.err && !sr.results.length) {
       resWrap.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום' }), h('p', { text: 'נסה לכתוב את השם אחרת או באנגלית. אפשר גם להדביק קישור מ־IMDb.' })));
     }
@@ -1312,6 +1320,7 @@ input::placeholder { color: var(--muted); }
         }
       }, 'מחק את כל הנתונים')));
 
+    root.appendChild(h('p', { class: 'muted', style: 'text-align:center;font-size:12px;margin-top:24px', text: 'גרסה: ' + APP_VERSION }));
     setView(root);
     tick();
   }
