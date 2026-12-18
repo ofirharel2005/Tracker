@@ -641,16 +641,31 @@ input::placeholder { color: var(--muted); }
     add(q.split(/\s+/).map(function (w) { return w.charAt(0) + w.slice(1).replace(/י/g, ''); }).join(' '));
     return out.slice(0, 2);
   }
+  // ויקיפדיה בעברית: כיסוי רחב יותר לשמות, עם קישור לשם האנגלי ולפריט בוויקינתונים
+  function wikiHe(q) {
+    return fetch('https://he.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&generator=search&gsrlimit=10&gsrsearch=' +
+      encodeURIComponent(q) + '&prop=pageprops|langlinks&ppprop=wikibase_item&lllang=en&lllimit=50').then(function (r) { return r.json(); });
+  }
+  function wikiPages(j) {
+    var pages = (j && j.query && j.query.pages) || [];
+    return pages.slice().sort(function (x, y) { return (x.index || 0) - (y.index || 0); }).map(function (p) {
+      var en = p.langlinks && p.langlinks[0] && p.langlinks[0].title;
+      return { q: (p.pageprops && p.pageprops.wikibase_item) || '', he: String(p.title || '').replace(/\s*\([^)]*\)\s*$/, ''), en: en ? String(en).replace(/\s*\([^)]*\)\s*$/, '') : '' };
+    });
+  }
   async function searchHebrew(my) {
     var q = sr.q, lists;
     var safe = function (p) { return p.catch(function () { return null; }); };
     lists = await Promise.all([
       safe(wd('action=wbsearchentities&type=item&limit=10&language=he&uselang=he&search=' + encodeURIComponent(q))),
       safe(wd('action=query&list=search&srlimit=10&srsearch=' + encodeURIComponent(q + ' haswbstatement:P31=Q5398426'))),
-      safe(wd('action=query&list=search&srlimit=10&srsearch=' + encodeURIComponent(q + ' haswbstatement:P345')))
+      safe(wd('action=query&list=search&srlimit=10&srsearch=' + encodeURIComponent(q + ' haswbstatement:P345'))),
+      safe(wikiHe(q))
     ]);
     if (lists.every(function (x) { return x === null; })) throw new Error('NETWORK');
     var a = wdIds(lists[0]), se = wdIds(lists[1]), m = wdIds(lists[2]);
+    var wk = wikiPages(lists[3]), wq = [], wkHe = {};
+    wk.forEach(function (p) { if (p.q) { wq.push(p.q); wkHe[p.q] = p.he; } });
     var vars = await Promise.all(heVariants(q).map(function (v) {
       return Promise.all([
         safe(wd('action=wbsearchentities&type=item&limit=6&language=he&uselang=he&search=' + encodeURIComponent(v))),
@@ -660,22 +675,25 @@ input::placeholder { color: var(--muted); }
     vars.forEach(function (p) { a = a.concat(wdIds(p[0])); se = se.concat(wdIds(p[1])); });
     // סדרות ראשונות כשמבקשים סדרות, אחרת ערבוב כדי שלא יישארו רק סרטים
     var order = [];
-    var srcs = sr.type === 'series' ? [se, a, m] : (sr.type === 'movie' ? [m, a, se] : [a, se, m]);
+    var srcs = sr.type === 'series' ? [se, a, wq, m] : (sr.type === 'movie' ? [m, a, wq, se] : [a, se, wq, m]);
     for (var k = 0; k < 10; k++) srcs.forEach(function (l) { if (l[k] && order.indexOf(l[k]) < 0) order.push(l[k]); });
     order = order.slice(0, 20);
-    if (!order.length) throw new Error('NOTFOUND');
-    var ents;
-    try {
-      var ej = await wd('action=wbgetentities&props=claims|labels&languages=he|en&ids=' + order.join('|'));
-      ents = (ej && ej.entities) || {};
-    } catch (e) { throw new Error('NETWORK'); }
+    if (!order.length && !wk.length) throw new Error('NOTFOUND');
+    var ents = {};
+    if (order.length) {
+      try {
+        var ej = await wd('action=wbgetentities&props=claims|labels&languages=he|en&ids=' + order.join('|'));
+        ents = (ej && ej.entities) || {};
+      } catch (e) { throw new Error('NETWORK'); }
+    }
     var hits = [], seenId = {}, noTT = [];
+    wk.forEach(function (p) { if (p.en && !(p.q && imdbOfEntity(ents[p.q])) && noTT.length < 3 && !noTT.some(function (n) { return n.en === p.en; })) noTT.push({ en: p.en, he: p.he }); });
     order.forEach(function (qid) {
       var en = ents[qid], tt = imdbOfEntity(en);
-      if (!tt && en && en.labels && en.labels.en && noTT.length < 3) noTT.push({ en: en.labels.en.value, he: (en.labels.he && en.labels.he.value) || '' });
+      if (!tt && en && en.labels && en.labels.en && noTT.length < 3 && !noTT.some(function (n) { return n.en === en.labels.en.value; })) noTT.push({ en: en.labels.en.value, he: (en.labels.he && en.labels.he.value) || '' });
       if (!tt || seenId[tt]) return;
       seenId[tt] = 1;
-      hits.push({ id: tt, label: (en.labels && en.labels.he && en.labels.he.value) || '' });
+      hits.push({ id: tt, label: (en.labels && en.labels.he && en.labels.he.value) || wkHe[qid] || '' });
     });
     hits = hits.slice(0, 8);
     var metas = await Promise.all(hits.map(function (x) {
@@ -686,7 +704,7 @@ input::placeholder { color: var(--muted); }
     }));
     // נמצא בעברית אבל בלי מזהה IMDb: מחפשים לפי השם האנגלי
     var extra = [];
-    if (metas.filter(Boolean).length < 3 && noTT.length) {
+    if (metas.filter(Boolean).length < 4 && noTT.length) {
       var ex = await Promise.all(noTT.slice(0, 2).map(function (n) {
         var p = { s: n.en }; if (sr.type) p.type = sr.type;
         return omdb(p).then(function (j) { return { n: n, list: (j.Search || []).slice(0, 3) }; }).catch(function (e) {
