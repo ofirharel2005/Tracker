@@ -221,12 +221,21 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .rc-cnt b { font-weight: 700; }
 .rc .poster { border: 0; }
 
+/* עונתי */
+.seg3 { display: flex; gap: 8px; margin-bottom: 12px; }
+.seg3 button { flex: 1; padding: 11px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-weight: 600; }
+.seg3 button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.sealist { display: grid; gap: 10px; }
+.res.sea { position: relative; }
+.res.sea .rank { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; z-index: 2; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--accent-fg); font-size: .78rem; font-weight: 800; display: grid; place-items: center; }
+
 </style>
 </head>
 <body>
 <main id="view" aria-live="polite"></main>
 <nav id="nav" aria-label="ניווט ראשי">
   <a href="#/" data-tab="lib"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>הספרייה</span></a>
+  <a href="#/seasonal" data-tab="seasonal"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>עונתי</span></a>
   <a href="#/search" data-tab="search"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>חיפוש</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
@@ -316,7 +325,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 17';
+  var APP_VERSION = '19.12.2026 גרסה 18';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -614,7 +623,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (q.he && typeof q.he === 'object') Object.keys(q.he).forEach(function (k) { heLabels[k] = q.he[k]; });
     }
     // פתיחה בלי כתובת מסוימת (למשל מהאייקון): חוזרים למקום האחרון
-    if (!location.hash && ui.hash && ui.hash !== '/' && /^\/(search|settings|i\/tt\d+)$/.test(ui.hash)) {
+    if (!location.hash && ui.hash && ui.hash !== '/' && /^\/(search|settings|seasonal|i\/tt\d+)$/.test(ui.hash)) {
       try { history.replaceState(null, '', '#' + ui.hash); } catch (e) { /* ממשיכים */ }
     }
   }
@@ -625,11 +634,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var parts = hash.split('/');
     var page = parts[1] || '';
     document.body.classList.toggle('detail', page === 'i');
-    var tab = page === '' ? 'lib' : (page === 'search' || page === 'settings') ? page : '';
+    var tab = page === '' ? 'lib' : (page === 'search' || page === 'settings' || page === 'seasonal') ? page : '';
     [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('on', a.getAttribute('data-tab') === tab); });
     if (page === 'i') viewDetail(decodeURIComponent(parts[2] || ''), token);
     else if (page === 'search') viewSearch();
     else if (page === 'settings') viewSettings();
+    else if (page === 'seasonal') viewSeasonal();
     else viewLibrary();
     window.scrollTo(0, page === 'i' || page === 'settings' ? 0 : (scrolls[hash] || 0));
     curHash = hash;
@@ -1230,6 +1240,143 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
     if (!sr.loading && sr.results.length && sr.page * 10 < sr.total) {
       resWrap.appendChild(h('button', { class: 'btn block', onclick: function () { sr.page++; startSearch(true); } }, 'עוד תוצאות'));
+    }
+  }
+
+
+  // ---------- מסך: עונתי (הכי מצופים בקרוב) ----------
+  var SEAKEY = 'watchlist-season', seaTab = 'series', seaState = { loading: false };
+  function seaLoad() { try { var d = JSON.parse(localStorage.getItem(SEAKEY) || 'null'); if (d && d.t && d.series) return d; } catch (e) { /* בלי זיכרון */ } return null; }
+  function seaSave(d) { try { localStorage.setItem(SEAKEY, JSON.stringify(d)); } catch (e) { /* אין מקום */ } }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  async function tvmRetry(path) {
+    for (var i = 0; i < 3; i++) {
+      var r = await fetch('https://api.tvmaze.com' + path);
+      if (r.status === 429) { await new Promise(function (ok) { setTimeout(ok, 1200); }); continue; }
+      if (!r.ok) throw new Error('HTTP');
+      return r.json();
+    }
+    throw new Error('HTTP 429');
+  }
+  // סדרות: פרקים ראשונים של עונה בשבועיים הקרובים (TVmaze), ממוינים לפי פופולריות
+  async function seaSeries() {
+    var days = [], base = new Date();
+    for (var i = 0; i < 14; i++) days.push(ymd(new Date(base.getTime() + i * DAY)));
+    var jobs = [];
+    days.forEach(function (d) { jobs.push('/schedule?country=US&date=' + d); jobs.push('/schedule/web?date=' + d); });
+    var eps = [], idx = 0, fails = 0;
+    async function worker() {
+      while (idx < jobs.length) {
+        var p = jobs[idx++];
+        try { var arr = await tvmRetry(p); if (Array.isArray(arr)) eps = eps.concat(arr); } catch (e) { fails++; }
+      }
+    }
+    await Promise.all([worker(), worker(), worker()]);
+    if (!eps.length && fails) throw new Error('tvmaze');
+    var byShow = {};
+    eps.forEach(function (e) {
+      var sh = e.show || (e._embedded && e._embedded.show);
+      if (!sh || e.number !== 1 || e.type !== 'regular') return;
+      var imdb = sh.externals && sh.externals.imdb;
+      if (!imdb) return;
+      var date = e.airdate || '';
+      if (byShow[imdb] && byShow[imdb].date <= date) return;
+      byShow[imdb] = {
+        id: imdb, title: sh.name, poster: sh.image && (sh.image.medium || sh.image.original) ? String(sh.image.medium || sh.image.original).replace(/^http:/, 'https:') : '',
+        date: date, season: e.season, w: sh.weight || 0, type: 'series'
+      };
+    });
+    return Object.keys(byShow).map(function (k) { return byShow[k]; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 24);
+  }
+  // סרטים: מויקינתונים, סרטים שיוצאים ב־75 הימים הקרובים, לפי כמות השפות שיש להם ערך
+  async function seaMovies() {
+    var a = new Date(), z = new Date(Date.now() + 75 * DAY);
+    var q = 'SELECT ?imdb ?fLabel ?d ?s WHERE { ?f wdt:P31 wd:Q11424; wdt:P577 ?d; wdt:P345 ?imdb; wikibase:sitelinks ?s. ' +
+      'FILTER(?d >= "' + ymd(a) + 'T00:00:00Z"^^xsd:dateTime && ?d <= "' + ymd(z) + 'T00:00:00Z"^^xsd:dateTime) FILTER(STRSTARTS(?imdb,"tt")) ' +
+      'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY DESC(?s) LIMIT 120';
+    var r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' } });
+    if (!r.ok) throw new Error('HTTP');
+    var j = await r.json(), by = {};
+    ((j.results && j.results.bindings) || []).forEach(function (b) {
+      var id = b.imdb.value, date = String(b.d.value).slice(0, 10), title = b.fLabel && b.fLabel.value;
+      if (!title || /^Q\d+$/.test(title)) return;
+      if (by[id] && by[id].date <= date) return;
+      by[id] = { id: id, title: title, poster: '', date: date, w: parseInt(b.s.value, 10) || 0, type: 'movie' };
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; }).slice(0, 20);
+  }
+  async function seaPosters(list) {
+    if (!db.settings.apiKey) return false;
+    var got = false;
+    for (var i = 0; i < list.length && i < 12; i++) {
+      if (list[i].poster) continue;
+      try { var j = await omdb({ i: list[i].id }); var p = na(j.Poster); if (p) { list[i].poster = p; got = true; } } catch (e) { break; }
+    }
+    return got;
+  }
+  function viewSeasonal() {
+    var root = h('div', { class: 'view' });
+    var data = seaLoad();
+    var tabsEl = h('div', { class: 'seg3' });
+    var listEl = h('div', { class: 'sealist' });
+    var note = h('p', { class: 'muted', style: 'font-size:.85rem;margin:6px 2px 12px', text: 'הכי מצופים בזמן הקרוב: סדרות שעונה חדשה שלהן יוצאת בשבועיים הקרובים, וסרטים שיוצאים ב־75 הימים הקרובים.' });
+    root.appendChild(h('h1', { text: 'עונתי' }));
+    root.appendChild(note); root.appendChild(tabsEl); root.appendChild(listEl);
+    setView(root);
+
+    function paintTabs() {
+      clear(tabsEl);
+      [['series', 'סדרות'], ['movie', 'סרטים']].forEach(function (t) {
+        tabsEl.appendChild(h('button', { class: seaTab === t[0] ? 'on' : '', onclick: function () { seaTab = t[0]; paintTabs(); paintSea(); } }, t[1]));
+      });
+    }
+    function paintSea() {
+      clear(listEl);
+      var list = data ? (seaTab === 'series' ? data.series : data.movies) : null;
+      if (!list) { listEl.appendChild(h('div', { class: 'spin', text: 'טוען…' })); return; }
+      if (!list.length) {
+        listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום כרגע' }), h('p', { text: 'נסה שוב בעוד כמה דקות.' })));
+        return;
+      }
+      list.forEach(function (r, i) {
+        var he = heFix(r.title, heLabels[r.id]);
+        var hasHe = he && he !== r.title;
+        var when = r.date ? whenHe(r.date + 'T12:00:00') .replace(/,\s.*$/, '') : '';
+        var sub = r.type === 'series' ? (r.season > 1 ? 'עונה ' + r.season : 'סדרה חדשה') : 'סרט';
+        var mine = db.items[r.id];
+        var info = h('div', { class: 'info' },
+          h('b', null, h('bdi', { text: hasHe ? he : r.title })),
+          hasHe ? h('div', { class: 'muted' }, h('bdi', { text: r.title })) : null,
+          h('div', { class: 'muted' }, h('span', { class: 'tag', text: sub })),
+          when ? h('div', { class: 'upc-when', text: when }) : null,
+          mine && mine.status ? h('div', { style: 'margin-top:6px' }, h('span', { class: 'tag s-' + mine.status, text: STATUS[mine.status] })) : null);
+        listEl.appendChild(h('a', { class: 'res sea', href: '#/i/' + r.id }, h('span', { class: 'rank', text: String(i + 1) }), poster(r), info));
+      });
+    }
+    paintTabs(); paintSea();
+
+    var fresh = data && (Date.now() - data.t < 12 * 3600 * 1000);
+    if (fresh || seaState.loading) { if (data) backfill(); return; }
+    seaState.loading = true;
+    (async function () {
+      var out = { t: Date.now(), series: data ? data.series : null, movies: data ? data.movies : null, errS: '', errM: '' };
+      var res = await Promise.all([
+        seaSeries().catch(function () { return null; }),
+        seaMovies().catch(function () { return null; })
+      ]);
+      if (res[0]) out.series = res[0]; if (res[1]) out.movies = res[1];
+      out.series = out.series || []; out.movies = out.movies || [];
+      seaState.loading = false;
+      data = out; seaSave(out);
+      if (document.body.contains(listEl)) { paintSea(); backfill(); }
+      if (await seaPosters(out.movies)) { seaSave(out); if (document.body.contains(listEl)) paintSea(); }
+    })();
+
+    function backfill() {
+      var all = (data.series || []).concat(data.movies || []);
+      fetchHeLabels(all.map(function (r) { return { id: r.id, title: r.title }; })).then(function (got) {
+        if (got && document.body.contains(listEl)) paintSea();
+      });
     }
   }
 
