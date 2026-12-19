@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="80"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="81"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -515,7 +515,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 80';
+  var APP_VERSION = '19.12.2026 גרסה 81';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4467,6 +4467,22 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         }
       }, 'מחק את כל הנתונים')));
 
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'עדכון' }),
+      h('p', { class: 'muted', text: 'האפליקציה בודקת עדכונים לבד. אם יצא עדכון עכשיו, אפשר להפעיל אותו מיד.' }),
+      h('button', { class: 'btn block', onclick: function () {
+        var btn = this; btn.disabled = true; btn.textContent = 'בודק…';
+        var mm = document.querySelector('meta[name="app-version"]'), mine = mm && mm.content;
+        fetch(location.pathname.replace(/[^\/]*$/, '') + 'version.txt?c=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+            v = (v || '').trim();
+            if (!v || v === mine) { toast('האפליקציה כבר מעודכנת'); btn.disabled = false; btn.textContent = 'עדכן עכשיו'; return; }
+            try { sessionStorage.removeItem('watchlist-reload'); sessionStorage.setItem('watchlist-reload', v); } catch (e) { /* ממשיכים */ }
+            saveNow(); saveUINow();
+            toast('מעדכן לגרסה החדשה…');
+            setTimeout(function () { location.replace(location.pathname + '?v=' + Date.now() + location.hash); }, 400);
+          }).catch(function () { toast('אין חיבור לאינטרנט'); btn.disabled = false; btn.textContent = 'עדכן עכשיו'; });
+      } }, 'עדכן עכשיו')));
     root.appendChild(h('p', { class: 'muted', style: 'text-align:center;font-size:12px;margin-top:24px', text: 'גרסה: ' + APP_VERSION }));
     setView(root);
     tick();
