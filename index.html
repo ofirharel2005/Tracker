@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="50"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="51"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -274,7 +274,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .cast .cm { flex: 0 0 auto; width: 76px; text-align: center; font-size: .78rem; line-height: 1.25; }
 .cast .ph { position: relative; width: 76px; height: 76px; border-radius: 50%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; margin-bottom: 6px; color: var(--muted); font-weight: 700; font-size: 1.3rem; }
 .cast .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.notebox textarea.note { width: 100%; box-sizing: border-box; min-height: 84px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: inherit; font: inherit; resize: vertical; }
 
 </style>
 </head>
@@ -373,7 +372,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 50';
+  var APP_VERSION = '19.12.2026 גרסה 51';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1405,6 +1404,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         h('div', { class: 'muted' }, h('span', { class: 'tag', text: r.type === 'series' ? 'סדרה' : 'סרט' }), r.year));
       var mine = db.items[r.id];
       if (mine && mine.status) info.appendChild(h('div', { style: 'margin-top:6px' }, h('span', { class: 'tag s-' + mine.status, text: STATUS[mine.status] })));
+      stub(r);
       resWrap.appendChild(h('a', { class: 'res', href: '#/i/' + r.id }, poster(r), info));
     });
     if (sr.loading) resWrap.appendChild(h('div', { class: 'spin', text: 'מחפש…' }));
@@ -1572,7 +1572,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   }
   // פריט בלי קוד IMDb: מחפשים אותו לפי שם ופותחים
   async function openByTitle(r) {
-    toast('מחפש…');
     var ty = r.type === 'movie' ? 'movie' : 'series';
     try {
       var j = await omdb({ t: r.title, type: ty });
@@ -1729,7 +1728,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
             when ? h('span', { class: 'tw', text: when }) : null,
             mine && mine.status ? h('span', { class: 'tm s-' + mine.status, text: STATUS[mine.status] }) : null),
           tt, sub ? h('div', { class: 'ts', text: sub }) : null);
-        if (!/^tt\d+$/.test(r.id)) tile.addEventListener('click', function (e) { e.preventDefault(); if (String(r.id).indexOf('tm:') === 0) openTm(r); else openByTitle(r); });
+        if (!/^tt\d+$/.test(r.id)) { tile.addEventListener('click', function (e) { e.preventDefault(); if (String(r.id).indexOf('tm:') === 0) openTm(r); else openByTitle(r); }); extPrefetch(r, tile); }
         tile.__r = r;
         if (io && !pimg) io.observe(tile);
         grid.appendChild(tile);
@@ -1979,10 +1978,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       || vids.filter(function (v) { return v.type === 'Trailer' && v.official; })[0]
       || vids.filter(function (v) { return v.type === 'Trailer'; })[0] || vids.filter(function (v) { return v.type === 'Teaser'; })[0] || null;
     var out = { v: 1, t: Date.now(), cast: cast, trailer: best ? best.key : '' };
-    for (var i = 0; i < out.cast.length; i++) {
-      if (!HE.test(out.cast[i].n)) { var he = await gtranslate(out.cast[i].n).catch(function () { return ''; }); out.cast[i].h = he || ''; }
-      else out.cast[i].h = out.cast[i].n;
-    }
+    await Promise.all(out.cast.map(function (p) {
+      if (HE.test(p.n)) { p.h = p.n; return null; }
+      return Promise.race([gtranslate(p.n).catch(function () { return ''; }), new Promise(function (ok) { setTimeout(function () { ok(''); }, 2500); })]).then(function (he) { p.h = he || ''; });
+    }));
     extrasMem[it.id] = out; extrasStore[it.id] = out; extrasSave();
     return out;
   }
@@ -2041,9 +2040,25 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   }
   // לחיצה על פריט מ־TMDB: מוצאים את קוד ה־IMDb שלו ופותחים
   var tmExt = {};
+  try { tmExt = JSON.parse(localStorage.getItem('watchlist-ext') || '{}'); } catch (e) { tmExt = {}; }
+  var extQueue = [], extRun = 0;
+  function extPrefetch(r, a) {
+    if (!tmKey() || tmExt[r.id] || String(r.id).indexOf('tm:') !== 0) { if (tmExt[r.id] && a) a.setAttribute('href', '#/i/' + tmExt[r.id]); return; }
+    if (extQueue.length < 150) extQueue.push([r, a]); extPump();
+  }
+  function extPump() {
+    while (extRun < 6 && extQueue.length) {
+      (function (job) {
+        extRun++;
+        var m = String(job[0].id).split(':');
+        tmGet('/' + m[1] + '/' + m[2] + '/external_ids').then(function (j) {
+          if (j && j.imdb_id) { tmExt[job[0].id] = j.imdb_id; try { localStorage.setItem('watchlist-ext', JSON.stringify(tmExt)); } catch (e) { /* בלי שמירה */ } if (job[1]) job[1].setAttribute('href', '#/i/' + j.imdb_id); stub({ id: j.imdb_id, type: job[0].type, title: job[0].title, year: job[0].year, poster: job[0].poster }); }
+        }).catch(function () { /* ננסה בלחיצה */ }).then(function () { extRun--; extPump(); });
+      })(extQueue.shift());
+    }
+  }
   async function openTm(r) {
     var m = String(r.id).split(':'), kind = m[1], tid = m[2];
-    toast('פותח…');
     try {
       var imdb = tmExt[r.id];
       if (!imdb) { var j = await tmGet('/' + kind + '/' + tid + '/external_ids'); imdb = j.imdb_id; if (imdb) tmExt[r.id] = imdb; }
@@ -2199,11 +2214,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var tt = h('div', { class: 'tt' }, h('bdi', { text: nameOf(r) }));
       (titleEls[r.id] = titleEls[r.id] || []).push(tt);
       var mine = db.items[r.id], real = /^tt\d+$/.test(r.id);
+      stub(r);
       var a = h('a', { class: 'tile', href: real ? '#/i/' + r.id : 'javascript:void(0)' },
         h('div', { class: 'tp' }, poster({ title: nameOf(r), poster: pimg }),
           when ? h('span', { class: 'tw', text: when }) : null,
           mine && mine.status ? h('span', { class: 'tm s-' + mine.status, text: STATUS[mine.status] }) : null), tt);
-      if (!real) a.addEventListener('click', function (e) { e.preventDefault(); if (String(r.id).indexOf('tm:') === 0) openTm(r); else openByTitle(r); });
+      if (!real) { a.addEventListener('click', function (e) { e.preventDefault(); if (String(r.id).indexOf('tm:') === 0) openTm(r); else openByTitle(r); }); extPrefetch(r, a); }
       a.__r = r;
       if (io && !pimg) io.observe(a);
       return a;
@@ -2436,26 +2452,48 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   // ---------- מסך: פריט ----------
   var seasonErr = {}, seasonBusy = {};
+  // נתונים שכבר ראינו (מהרשימות והחיפוש) כדי לפתוח פריט מיד, בלי "טוען"
+  var stubs = {}, metaCache = {};
+  try { metaCache = JSON.parse(localStorage.getItem('watchlist-meta') || '{}'); } catch (e) { metaCache = {}; }
+  function metaSave() {
+    try {
+      var ks = Object.keys(metaCache);
+      if (ks.length > 250) ks.sort(function (x, y) { return (metaCache[x].t || 0) - (metaCache[y].t || 0); }).slice(0, ks.length - 250).forEach(function (k) { delete metaCache[k]; });
+      localStorage.setItem('watchlist-meta', JSON.stringify(metaCache));
+    } catch (e) { /* בלי שמירה */ }
+  }
+  function stub(r) {
+    if (!r || !/^tt\d+$/.test(r.id) || stubs[r.id]) return;
+    stubs[r.id] = { id: r.id, type: r.type === 'movie' ? 'movie' : 'series', title: r.title || r.id, year: r.year || '', poster: r.poster || '' };
+  }
 
   async function viewDetail(id, t) {
-    var root = h('div', null, backLink(), h('div', { class: 'spin', text: 'טוען…' }));
-    setView(root);
-    var it = db.items[id];
-    if (!/^tt\d+$/.test(id)) { showErr(root, 'הקישור לא תקין.'); return; }
-    if (!it || (!it.enriched && db.settings.apiKey)) {
-      try {
-        var j = await omdb({ i: id, plot: 'short' });
-        if (t !== token) return;
-        var m = metaFrom(j);
-        if (it) { applyMeta(it, m); save(); }
-        else { it = m; it.enriched = true; it.status = null; it.rating = 0; it.ep = {}; it.seasons = {}; }
-      } catch (e) {
-        if (t !== token) return;
-        if (!it) { showErr(root, errText(e)); return; }
+    var root = h('div');
+    if (!/^tt\d+$/.test(id)) { setView(root); showErr(root, 'הקישור לא תקין.'); return; }
+    var it = db.items[id], fromStub = false;
+    if (!it) {
+      var base = metaCache[id] || stubs[id];
+      if (base) {
+        it = Object.assign({ id: id, ep: {}, seasons: {}, status: null, rating: 0 }, base);
+        if (metaCache[id]) it.enriched = true;
+        fromStub = true;
       }
     }
-    if (t !== token) return;
-    paintDetail(root, it, t);
+    if (it) { setView(root); paintDetail(root, it, t); }
+    else { root.appendChild(backLink()); root.appendChild(h('div', { class: 'spin', text: 'טוען…' })); setView(root); }
+    if (it && it.enriched) return;
+    if (!db.settings.apiKey) return;
+    try {
+      var j = await omdb({ i: id, plot: 'short' });
+      if (t !== token) return;
+      var m = metaFrom(j);
+      metaCache[id] = Object.assign({ t: Date.now() }, m); metaSave();
+      if (it) { applyMeta(it, m); if (db.items[id]) save(); var y = window.pageYOffset; paintDetail(root, it, t); window.scrollTo(0, y); }
+      else { it = m; it.enriched = true; it.status = null; it.rating = 0; it.ep = {}; it.seasons = {}; paintDetail(root, it, t); }
+    } catch (e) {
+      if (t !== token) return;
+      if (!it) showErr(root, errText(e));
+    }
   }
   function showErr(root, msg) {
     clear(root);
@@ -2713,21 +2751,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     root.appendChild(actions);
     var extrasBox = h('div');
     root.appendChild(extrasBox);
-    var noteBox = h('div', { class: 'notebox' });
-    var noteTa = h('textarea', { class: 'note', rows: '3', dir: 'auto', placeholder: 'כתוב כאן הערה אישית…', 'aria-label': 'הערות שלי' });
-    noteTa.value = it.note || '';
-    var noteT;
-    noteTa.addEventListener('input', function () {
-      clearTimeout(noteT);
-      noteT = setTimeout(function () {
-        var v = noteTa.value.trim();
-        if (!v && !(db.items[it.id] && db.items[it.id].note)) return;
-        ensureItem(it); it.note = v; touch(it);
-      }, 400);
-    });
-    noteBox.appendChild(h('h2', { text: 'ההערות שלי' }));
-    noteBox.appendChild(noteTa);
-    root.appendChild(noteBox);
     root.appendChild(eps);
     function paintExtras(x) {
       clear(extrasBox);
