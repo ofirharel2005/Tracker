@@ -561,7 +561,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 103';
+  var APP_VERSION = '19.12.2026 גרסה 104';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1979,6 +1979,15 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     else {
       var q = encodeURIComponent(sr.q);
       var pair = await Promise.all([tmGetR('/search/multi', 'query=' + q + '&page=1'), tmGetEn('/search/multi', 'query=' + q + '&page=1').catch(function () { return { results: [] }; })]);
+      // שם חלקי או לא מדויק: אם אין תוצאות, מנסים ניסוחים קצרים יותר
+      if (!(pair[0].results || []).length && !(pair[1].results || []).length) {
+        var alts2 = altQueries(sr.q);
+        for (var ti = 0; ti < alts2.length; ti++) {
+          var qq = encodeURIComponent(alts2[ti]);
+          var p2 = await Promise.all([tmGetR('/search/multi', 'query=' + qq + '&page=1'), tmGetEn('/search/multi', 'query=' + qq + '&page=1').catch(function () { return { results: [] }; })]);
+          if ((p2[0].results || []).length || (p2[1].results || []).length) { pair = p2; break; }
+        }
+      }
       (pair[1].results || []).forEach(function (x) { en[x.media_type + ':' + x.id] = x; });
       var rg = decRange();
       var seenK = {};
@@ -2148,7 +2157,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   function altQueries(q) {
     var a = String(q || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
     var sig = a.split(' ').filter(function (w) { return w && !/^(a|an|the|of|and|in|to|is|but|not|than|for|on|at|by|with)$/i.test(w); });
-    var out = [a, sig.slice(0, 3).join(' ')];
+    var out = [a, sig.slice(0, 4).join(' '), sig.slice(0, 3).join(' '), sig.slice(0, 2).join(' '), sig.slice(-2).join(' ')];
     return out.filter(function (x, i) { return x && x !== q && out.indexOf(x) === i; });
   }
   async function startSearch(more) {
