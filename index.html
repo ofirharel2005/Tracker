@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="42"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="43"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 42';
+  var APP_VERSION = '19.12.2026 גרסה 43';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2291,21 +2291,55 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   // סדרות ארוכות (כמו וואן פיס): OMDb מחזיר עונה אחת קטועה, אז משלימים את כל העונות והפרקים מ־TVmaze
   var tvmChecked = {};
+  var tvmWhy = {};
+  function groupEps(list, by) { list.forEach(function (x) { (by[x.s] = by[x.s] || []).push({ e: x.e, t: x.t, d: x.d || '', ir: '' }); }); return by; }
+  async function fetchTvmaze(it) {
+    var show = null;
+    try { show = await tvm('/lookup/shows?imdb=' + encodeURIComponent(it.id)); } catch (e) { show = null; }
+    if (!show || !show.id) {
+      var found = await tvm('/search/shows?q=' + encodeURIComponent(it.title || '')).catch(function () { return []; });
+      var y = String(it.year || '').slice(0, 4);
+      for (var i = 0; i < found.length && !show; i++) {
+        var sh = found[i].show || {};
+        if (sh.externals && sh.externals.imdb === it.id) show = sh;
+      }
+      for (var k = 0; k < found.length && !show; k++) {
+        var sh2 = found[k].show || {};
+        if (sh2.premiered && y && sh2.premiered.slice(0, 4) === y && String(sh2.name).toLowerCase() === String(it.title).toLowerCase()) show = sh2;
+      }
+    }
+    if (!show || !show.id) { tvmWhy[it.id] = 'לא מצאתי את הסדרה ב־TVmaze'; return null; }
+    var eps = await tvm('/shows/' + show.id + '/episodes');
+    var list = [];
+    eps.forEach(function (e) { if (e.season && e.number) list.push({ s: e.season, e: e.number, t: e.name || ('פרק ' + e.number), d: e.airdate }); });
+    return list.length ? list : null;
+  }
+  async function fetchTmdbEps(it) {
+    if (!tmKey()) return null;
+    var f = await tmGet('/find/' + it.id, 'external_source=imdb_id');
+    var tv = (f.tv_results || [])[0];
+    if (!tv) { tvmWhy[it.id] += ' · לא נמצאה ב־TMDB'; return null; }
+    var d = await tmGet('/tv/' + tv.id);
+    var nums = (d.seasons || []).map(function (x) { return x.season_number; }).filter(function (n) { return n >= 1; });
+    var list = [];
+    for (var a = 0; a < nums.length; a += 6) {
+      var part = await Promise.all(nums.slice(a, a + 6).map(function (n) { return tmGet('/tv/' + tv.id + '/season/' + n).catch(function () { return { episodes: [] }; }); }));
+      part.forEach(function (sj, idx) {
+        (sj.episodes || []).forEach(function (e) { list.push({ s: nums[a + idx], e: e.episode_number, t: e.name || ('פרק ' + e.episode_number), d: e.air_date }); });
+      });
+    }
+    return list.length ? list : null;
+  }
   async function tvmFullSeasons(it, force) {
     if (tvmChecked[it.id] && !(force && tvmChecked[it.id] === 1)) return false;
     tvmChecked[it.id] = force ? 2 : 1;
-    var show = null;
-    try { show = await tvm('/lookup/shows?imdb=' + encodeURIComponent(it.id)); } catch (e) { return false; }
-    if (!show || !show.id) return false;
-    var eps = await tvm('/shows/' + show.id + '/episodes');
-    var by = {}, total = 0;
-    eps.forEach(function (e) {
-      if (!e.season || !e.number) return;
-      (by[e.season] = by[e.season] || []).push({ e: e.number, t: e.name || ('פרק ' + e.number), d: e.airdate || '', ir: '' });
-      total++;
-    });
+    tvmWhy[it.id] = '';
+    var list = null;
+    try { list = await fetchTvmaze(it); } catch (e) { tvmWhy[it.id] = 'אין חיבור ל־TVmaze'; }
+    if (!list) { try { list = await fetchTmdbEps(it); } catch (e) { tvmWhy[it.id] += ' · TMDB לא ענה'; } }
+    if (!list) return false;
+    var by = groupEps(list, {}), total = list.length;
     var sk = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
-    if (!sk.length) return false;
     var haveEps = 0, loaded = Object.keys(it.seasons || {}).length;
     Object.keys(it.seasons || {}).forEach(function (k) { haveEps += (it.seasons[k] || []).length; });
     var knownSeasons = Math.max(it.totalSeasons || 0, loaded);
@@ -2315,7 +2349,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     // לא מחליפים אם כבר יש סימונים שלא מתאימים למספור החדש
     var marks = Object.keys(it.ep || {}).filter(function (k) { return it.ep[k].s; });
     var fits = marks.every(function (k) { var m = k.split('x'); return by[m[0]] && by[m[0]].some(function (x) { return x.e === +m[1]; }); });
-    if (!fits) return false;
+    if (!fits) { tvmWhy[it.id] = 'יש סימונים קודמים שלא מתאימים לחלוקה לעונות. הסר אותם או כתוב לי'; return false; }
     sk.forEach(function (n) { by[n].sort(function (a, b) { return a.e - b.e; }); });
     it.seasons = it.seasons || {};
     sk.forEach(function (n) { it.seasons[n] = by[n]; });
@@ -2521,6 +2555,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         if (!db.settings.apiKey) { list.appendChild(h('p', { class: 'muted', text: 'כדי לראות פרקים צריך מפתח בהגדרות.' })); return; }
         if (seasonErr[key]) {
           list.appendChild(h('p', { class: 'err', text: seasonErr[key] }));
+          if (tvmWhy[it.id]) list.appendChild(h('p', { class: 'muted', style: 'font-size:.8rem', text: 'סיבה אפשרית: ' + tvmWhy[it.id] }));
           list.appendChild(h('button', { class: 'btn', onclick: function () { delete seasonErr[key]; paintEps(); } }, 'נסה שוב'));
           return;
         }
