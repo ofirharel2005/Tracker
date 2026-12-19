@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="36"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="37"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 36';
+  var APP_VERSION = '19.12.2026 גרסה 37';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -528,6 +528,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var r = await fetch(API + '?' + q.toString());
       j = await r.json();
     } catch (e) { throw new Error('NETWORK'); }
+    if (!j || (j.Response !== 'False' && j.Response !== 'True')) throw new Error('NETWORK');   // שגיאת שרת או תשובה לא צפויה
     if (j.Response === 'False') {
       var er = String(j.Error || '');
       if (/api key/i.test(er)) throw new Error('BAD_KEY');
@@ -1660,7 +1661,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (!list.length) {
         if (busy) listEl.appendChild(h('div', { class: 'spin', text: 'טוען…' }));
         else if (errs.length) {
-          listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון' }), h('p', { text: 'בדוק חיבור לאינטרנט ונסה שוב. (' + seaErr[errs[0]] + ')' }),
+          listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון' }), h('p', { text: 'בדוק חיבור לאינטרנט ונסה שוב.' }),
             h('button', { class: 'btn primary', onclick: function () { keys.forEach(function (k) { seaLoadKey(k, true); }); paintSea(); } }, 'נסה שוב')));
         } else listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום כרגע' })));
         return;
@@ -2410,6 +2411,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           });
         });
         if (on) it.status = future ? 'watching' : 'watched';
+        else it.status = Object.keys(it.ep).some(function (k) { return it.ep[k].s; }) ? 'watching' : 'want';
         touch(it);
         toast(on ? 'סומנו ' + cnt + ' פרקים' + (future ? ' (פרקים שטרם שודרו לא סומנו)' : '') : 'הסימון בוטל');
       } catch (e) {
@@ -2746,7 +2748,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           saveTm();
           try { await tmGet('/configuration'); toast('המפתח עובד ✓'); } catch (e) { toast(String(e && e.message) === 'BAD_TMDB_KEY' ? 'המפתח לא תקין' : 'לא הצלחתי להתחבר'); }
         } }, 'בדוק שהוא עובד')),
-      h('p', { class: 'muted', style: 'font-size:.78rem;margin-top:10px', text: 'This product uses the TMDB API but is not endorsed or certified by TMDB.' })));
+      h('p', { class: 'muted', style: 'font-size:.78rem;margin-top:10px', text: 'המוצר הזה משתמש ב־API של TMDB, אך אינו מאושר או מוסמך על ידי TMDB.' })));
 
     var restoreIn = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: onRestoreFile });
     root.appendChild(h('div', { class: 'card' },
