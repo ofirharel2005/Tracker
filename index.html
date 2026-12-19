@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="34"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="35"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 34';
+  var APP_VERSION = '19.12.2026 גרסה 35';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1070,6 +1070,48 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (HE.test(r.title) || heFail[r.id]) return r.title;
     return '…';
   }
+
+  // גיבוי אחרון לשם בכתב לטיני שאין לו תרגום: תעתיק לאותיות עבריות, כדי שלא יוצג שום דבר באנגלית
+  function latinToHe(text) {
+    var t = String(text || '').replace(/[şŞ]/g, 'sh').replace(/[çÇ]/g, 'ch').replace(/[ğĞ]/g, 'g').replace(/[ıİ]/g, 'i').replace(/ß/g, 'ss')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (!/[a-z]/.test(t) || /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff\u0600-\u06ff]/.test(t)) return '';
+    var di = [['sch', 'ש'], ['tch', 'צ׳'], ['sh', 'ש'], ['ch', 'צ׳'], ['th', 'ת'], ['ph', 'פ'], ['kh', 'ח'], ['ck', 'ק'], ['qu', 'קו'], ['oo', 'ו'], ['ou', 'ו'], ['ee', 'י'], ['ea', 'י'], ['ie', 'י'], ['ai', 'יי'], ['ay', 'יי'], ['ei', 'יי'], ['oi', 'ויי'], ['ow', 'או'], ['au', 'או'], ['ng', 'נג']];
+    var one = { b: 'ב', c: 'ק', d: 'ד', f: 'פ', g: 'ג', h: 'ה', j: "ג׳", k: 'ק', l: 'ל', m: 'מ', n: 'נ', p: 'פ', q: 'ק', r: 'ר', s: 'ס', t: 'ט', v: 'ו', w: 'ו', x: 'קס', y: 'י', z: 'ז' };
+    var vow = { a: 'א', e: 'א', i: 'י', o: 'ו', u: 'ו' };
+    var words = { the: 'דה', of: 'אוף', and: 'אנד', one: 'וואן', two: 'טו', man: 'מן', game: 'גיים', love: 'לאב', world: 'וורלד', dark: 'דארק', night: 'נייט', king: 'קינג', war: 'וור', house: 'האוס', girl: 'גירל', boy: 'בוי', day: 'דיי', time: 'טיים', life: 'לייף', black: 'בלאק', white: 'וייט', red: 'רד', blue: 'בלו', super: 'סופר', star: 'סטאר', dragon: 'דרגון', ball: 'בול', piece: 'פיס', rider: 'רידר', kamen: 'קמן', demon: 'דמון', slayer: 'סלייר' };
+    if (/\s/.test(t.trim())) {
+      return t.trim().split(/\s+/).map(function (w) { return words[w] || (/[a-z]/.test(w) ? latinToHe(w) : w); }).join(' ').trim();
+    }
+    if (words[t]) return words[t];
+    t = t.replace(/([^aeiouy])e$/, '$1').replace(/([bcdfgklmnprstz])\1/g, '$1');
+    var out = '', i = 0, wordStart = true, last = '';
+    while (i < t.length) {
+      var ch = t.charAt(i), done = false;
+      if (!/[a-z]/.test(ch)) { out += ch; wordStart = /[\s\-:]/.test(ch) || wordStart && !/\w/.test(ch); i++; last = ''; if (/\s/.test(ch)) wordStart = true; continue; }
+      for (var d = 0; d < di.length && !done; d++) {
+        if (t.substr(i, di[d][0].length) === di[d][0]) { out += di[d][1]; i += di[d][0].length; done = true; }
+      }
+      if (done) { wordStart = false; continue; }
+      if (ch === 'c' && /[eiy]/.test(t.charAt(i + 1))) { out += 'ס'; i++; wordStart = false; continue; }
+      if (vow[ch]) {
+        // תנועה בתחילת מילה נכתבת, באמצע המילה רק o/u/i
+        if (wordStart) out += vow[ch]; else if (ch === 'o' || ch === 'u' || ch === 'i') out += vow[ch];
+      } else out += one[ch] || '';
+      wordStart = false; i++;
+    }
+    out = out.replace(/(.)\1{2,}/g, '$1$1').trim().replace(/(^|[^\u0590-\u05FF׳'])([\u0590-\u05FF]*?)([פצנמכ])$/, function (m0, a, b, c) { return a + b + { 'פ': 'ף', 'צ': 'ץ', 'נ': 'ן', 'מ': 'ם', 'כ': 'ך' }[c]; });
+    return HE.test(out) ? out : '';
+  }
+  // תעתיק של גוגל (אותיות לטיניות לעברית), אם השירות זמין. אחרת נשארים עם התעתיק המקומי
+  async function gtranslit(text) {
+    try {
+      var r = await fetch('https://inputtools.google.com/request?itc=he-t-i0-und&num=1&cp=0&cs=1&ie=utf-8&oe=utf-8&text=' + encodeURIComponent(text));
+      var j = await r.json();
+      var o = j && j[0] === 'SUCCESS' && j[1] && j[1][0] && j[1][0][1] && j[1][0][1][0];
+      return o && HE.test(o) && !/[A-Za-z]/.test(o) ? o : '';
+    } catch (e) { return ''; }
+  }
   async function tmHeName(id) {
     var m = String(id).split(':'), j = await tmGet('/' + m[1] + '/' + m[2] + '/translations');
     var t = (j.translations || []).filter(function (x) { return x.iso_639_1 === 'he'; })[0];
@@ -1186,7 +1228,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         var l3 = await heMachine(x.title);
         if (l3) { setHe(x.id, l3); got = true; return; }
       } catch (e) { /* אין שם בעברית */ }
-      heFail[x.id] = 1;   // לא נמצא שם בעברית בשום דרך: נציג את השם המקורי
+      var l4 = (/^[^\u0590-\u05FF]*[A-Za-z\u00C0-\u024F]/.test(x.title) && !/[\u3040-\u9fff\uac00-\ud7af]/.test(x.title) ? await gtranslit(x.title) : '') || latinToHe(x.title);   // אין תרגום: תעתיק לעברית
+      if (l4) { setHe(x.id, l4); got = true; return; }
+      heFail[x.id] = 1;   // כתב שאי אפשר לתעתק (יפנית וכו') ולא נמצא תרגום: נציג את השם המקורי
     }));
     return got;
   }
