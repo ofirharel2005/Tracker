@@ -3,7 +3,6 @@ var CACHE = 'tracker-app';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 
-// פתיחה מיידית מהעותק השמור, ובמקביל מביאים את הגרסה העדכנית מהרשת (העמוד עצמו בודק גרסה ומתרענן לבד אם יש חדשה)
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.mode !== 'navigate') return;
@@ -14,13 +13,16 @@ self.addEventListener('fetch', function (e) {
     }).catch(function () { return caches.match('./').then(function (m) { return m || Response.error(); }); }));
     return;
   }
-  var fresh = fetch(new URL('./', self.registration.scope).href, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
+  // קודם מנסים את הגרסה העדכנית מהרשת (עד 1.5 שניות), ואם הרשת איטית או אין אינטרנט, פותחים מיד את העותק השמור
+  var net = fetch(new URL('./', self.registration.scope).href, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
     if (r && r.ok) { var c = r.clone(); caches.open(CACHE).then(function (ch) { ch.put('./', c); }); }
     return r;
   });
-  e.waitUntil(fresh.catch(function () { /* אין אינטרנט */ }));
-  e.respondWith(caches.match('./').then(function (m) {
-    return m || fresh.catch(function () { return Response.error(); });
+  e.waitUntil(net.catch(function () { /* אין אינטרנט */ }));
+  var slow = new Promise(function (ok) { setTimeout(function () { ok(null); }, 1500); });
+  e.respondWith(Promise.race([net.catch(function () { return null; }), slow]).then(function (r) {
+    if (r && r.ok) return r;
+    return caches.match('./').then(function (m) { return m || net; });
   }));
 });
 
