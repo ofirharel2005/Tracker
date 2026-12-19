@@ -340,7 +340,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 22';
+  var APP_VERSION = '19.12.2026 גרסה 23';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1260,7 +1260,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
 
   // ---------- מסך: עונתי (כל מה שהוכרז ומוכר, גם לשנה-שנתיים קדימה) ----------
-  var SEAKEY = 'watchlist-season4', SPKEY = 'watchlist-sposter';
+  var SEAKEY = 'watchlist-season5', SPKEY = 'watchlist-sposter';
   var seaTab = 'series', seaBusy = { tv: false, mv: false, wd: false }, seaErr = { tv: '', mv: '', wd: '' };
   var seaData = { tv: null, mv: null, wd: null }, spCache = {};
   try { var _sd = JSON.parse(localStorage.getItem(SEAKEY) || 'null'); if (_sd) seaData = { tv: _sd.tv || null, mv: _sd.mv || null, wd: _sd.wd || null }; } catch (e) { /* בלי זיכרון */ }
@@ -1316,11 +1316,22 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var img = sh.image && (sh.image.medium || sh.image.original);
       by[id] = { id: id, title: sh.name, poster: img ? String(img).replace(/^http:/, 'https:') : '', date: date, season: e.season, w: sh.weight || 0, type: 'series', anime: isAnime(sh), year: (sh.premiered || '').slice(0, 4) };
     });
-    var all = Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; });
+    var all = Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; }).slice(0, 150);
+    // משקל TVmaze מנופח לסדרות שמשודרות עכשיו, אז מודדים פופולריות לפי כמות השפות בוויקיפדיה (כמו בשאר הרשימות)
+    var ids = all.filter(function (x) { return /^tt\d+$/.test(x.id); }).map(function (x) { return '"' + x.id + '"'; });
+    var sl = {};
+    for (var c = 0; c < ids.length; c += 100) {
+      try {
+        var rows = await sparql('SELECT ?imdb ?s WHERE { VALUES ?imdb { ' + ids.slice(c, c + 100).join(' ') + ' } ?f wdt:P345 ?imdb; wikibase:sitelinks ?s }');
+        rows.forEach(function (b) { if (!b.imdb) return; var n = parseInt(b.s.value, 10) || 0; if (n > (sl[b.imdb.value] || 0)) sl[b.imdb.value] = n; });
+      } catch (e) { break; }
+    }
+    all.forEach(function (x) { x.pop = sl[x.id] != null ? sl[x.id] : x.w / 5; x.src = 'tv'; });
+    all.sort(function (x, y) { return y.pop - x.pop; });
     return {
       t: Date.now(),
-      series: all.filter(function (x) { return !x.anime; }).slice(0, 40).map(function (x) { x.src = 'tv'; x.pop = x.w; return x; }),
-      anime: all.filter(function (x) { return x.anime; }).slice(0, 40).map(function (x) { x.src = 'tv'; x.pop = x.w; return x; })
+      series: all.filter(function (x) { return !x.anime; }).slice(0, 60),
+      anime: all.filter(function (x) { return x.anime; }).slice(0, 60)
     };
   }
   async function sparql(q) {
@@ -1375,7 +1386,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         var t = (m.title && (m.title.english || m.title.romaji)) || ''; if (!t) return;
         var date = sd.year + '-' + pad(sd.month || 1) + '-' + pad(sd.day || 1);
         if (!sd.month) date = sd.year + '-01-01'; else if (!sd.day) date = sd.year + '-' + pad(sd.month) + '-01';
-        out.push({ id: 'al:' + m.id, title: t, poster: (m.coverImage && m.coverImage.large) || '', date: date, type: m.format === 'MOVIE' ? 'movie' : 'series', anime: true, src: 'al', pop: Math.min(100, (m.popularity || 0) / 1500), year: String(sd.year) });
+        out.push({ id: 'al:' + m.id, title: t, poster: (m.coverImage && m.coverImage.large) || '', date: date, type: m.format === 'MOVIE' ? 'movie' : 'series', anime: true, src: 'al', pop: Math.min(80, (m.popularity || 0) / 3000), year: String(sd.year) });
       });
       if (list.length < 50) break;
     }
