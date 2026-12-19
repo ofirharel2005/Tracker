@@ -561,7 +561,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 101';
+  var APP_VERSION = '19.12.2026 גרסה 102';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1964,12 +1964,21 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     lists.forEach(function (l) { l.en.forEach(function (x) { en[l.k + ':' + x.id] = x; }); });
     return { list: merged.filter(function (x) { return x.poster_path; }).slice(0, 12), en: en };
   }
+  // ניסיון חוזר אחד אם TMDB הגביל קצב או נפלה רשת, כדי שתוצאות לא ייעלמו בחיפוש רגיל
+  async function tmGetR(path, params) {
+    try { return await tmGet(path, params); }
+    catch (e) {
+      if (e && e.message === 'BAD_TMDB_KEY') throw e;
+      await new Promise(function (r) { setTimeout(r, 900); });
+      return tmGet(path, params);
+    }
+  }
   async function searchTm(my) {
     var list, en = {};
     if (!sr.q) { var dz = await tmDiscover(); list = dz.list; en = dz.en; }
     else {
       var q = encodeURIComponent(sr.q);
-      var pair = await Promise.all([tmGet('/search/multi', 'query=' + q + '&page=1'), tmGetEn('/search/multi', 'query=' + q + '&page=1').catch(function () { return { results: [] }; })]);
+      var pair = await Promise.all([tmGetR('/search/multi', 'query=' + q + '&page=1'), tmGetEn('/search/multi', 'query=' + q + '&page=1').catch(function () { return { results: [] }; })]);
       (pair[1].results || []).forEach(function (x) { en[x.media_type + ':' + x.id] = x; });
       var rg = decRange();
       var seenK = {};
@@ -1990,7 +1999,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var ids = await Promise.all(list.map(function (x) {
       var key = 'tm:' + x.media_type + ':' + x.id;
       if (tmExt[key]) return Promise.resolve(tmExt[key]);
-      return tmGet('/' + x.media_type + '/' + x.id + '/external_ids').then(function (j) {
+      return tmGetR('/' + x.media_type + '/' + x.id + '/external_ids').then(function (j) {
         if (j && j.imdb_id) { tmExt[key] = j.imdb_id; try { localStorage.setItem('watchlist-ext', JSON.stringify(tmExt)); } catch (e) { /* בלי שמירה */ } }
         return j && j.imdb_id;
       }).catch(function () { return ''; });
