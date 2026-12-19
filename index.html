@@ -240,7 +240,7 @@ input::placeholder { color: var(--muted); }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 11';
+  var APP_VERSION = '19.12.2026 גרסה 12';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -512,6 +512,37 @@ input::placeholder { color: var(--muted); }
   var lib = { status: 'all', type: 'all', sort: 'updated', q: '' };
   var selSeason = {};
 
+  var UIKEY = 'watchlist-ui', uiTimer = null;
+  function saveUINow() {
+    try {
+      var he = {};
+      sr.results.slice(0, 30).forEach(function (r) { if (heLabels[r.id]) he[r.id] = heLabels[r.id]; });
+      localStorage.setItem(UIKEY, JSON.stringify({
+        hash: curHash, scrolls: scrolls, lib: lib,
+        search: { q: sr.q, type: sr.type, results: sr.results.slice(0, 30), total: sr.total, page: sr.page, he: he }
+      }));
+    } catch (e) { /* אין אחסון, לא נורא */ }
+  }
+  function saveUI() { clearTimeout(uiTimer); uiTimer = setTimeout(saveUINow, 250); }
+  function restoreUI() {
+    var ui = null;
+    try { ui = JSON.parse(localStorage.getItem(UIKEY) || 'null'); } catch (e) { ui = null; }
+    if (!ui) return;
+    if (ui.scrolls && typeof ui.scrolls === 'object') scrolls = ui.scrolls;
+    if (ui.lib && typeof ui.lib === 'object') ['status', 'type', 'sort', 'q'].forEach(function (k) { if (typeof ui.lib[k] === 'string') lib[k] = ui.lib[k]; });
+    var q = ui.search;
+    if (q && typeof q === 'object') {
+      sr.q = String(q.q || ''); sr.type = q.type === 'series' || q.type === 'movie' ? q.type : '';
+      sr.results = Array.isArray(q.results) ? q.results : []; sr.total = q.total || 0; sr.page = q.page || 1;
+      sr.done = !!(sr.q && sr.results.length);
+      if (q.he && typeof q.he === 'object') Object.keys(q.he).forEach(function (k) { heLabels[k] = q.he[k]; });
+    }
+    // פתיחה בלי כתובת מסוימת (למשל מהאייקון): חוזרים למקום האחרון
+    if (!location.hash && ui.hash && ui.hash !== '/' && /^\/(search|settings|i\/tt\d+)$/.test(ui.hash)) {
+      try { history.replaceState(null, '', '#' + ui.hash); } catch (e) { /* ממשיכים */ }
+    }
+  }
+
   function go() {
     token++;
     var hash = location.hash.replace(/^#/, '') || '/';
@@ -526,10 +557,11 @@ input::placeholder { color: var(--muted); }
     else viewLibrary();
     window.scrollTo(0, page === 'i' || page === 'settings' ? 0 : (scrolls[hash] || 0));
     curHash = hash;
+    saveUI();
   }
   window.addEventListener('hashchange', function () { scrolls[curHash] = window.scrollY; go(); });
   // שומר מיקום גלילה גם כשנכנסים לפריט
-  window.addEventListener('scroll', function () { scrolls[curHash] = window.scrollY; }, { passive: true });
+  window.addEventListener('scroll', function () { scrolls[curHash] = window.scrollY; saveUI(); }, { passive: true });
 
   // ---------- מסך: הספרייה ----------
   function viewLibrary() {
@@ -560,6 +592,7 @@ input::placeholder { color: var(--muted); }
     }
 
     function paintList() {
+      saveUI();
       clear(listWrap);
       var q = lib.q.trim().toLowerCase();
       var list = all.filter(function (i) {
@@ -778,6 +811,7 @@ input::placeholder { color: var(--muted); }
     }
     return out;
   }
+  var plotCache = {};
   var heTried = {};
   async function wdLabelHe(qid) {
     var ej = await wd('action=wbgetentities&props=labels&languages=he&ids=' + qid);
@@ -954,6 +988,7 @@ input::placeholder { color: var(--muted); }
   }
 
   function paintResults() {
+    saveUI();
     if (!resWrap || !document.body.contains(resWrap)) return;
     clear(resWrap);
     if (!db.settings.apiKey) {
@@ -1160,7 +1195,23 @@ input::placeholder { color: var(--muted); }
       if (db.items[it.id]) { db.items[it.id].heTitle = heLabels[it.id]; save(); }
       showTitles();
     });
-    if (it.plot) root.appendChild(h('p', { class: 'plot', dir: 'auto', text: it.plot }));
+    if (it.plot) {
+      var plotEl = h('p', { class: 'plot', dir: 'rtl' });
+      root.appendChild(plotEl);
+      if (it.plotHe && it.plotEn === it.plot) plotEl.textContent = it.plotHe;
+      else if (plotCache[it.plot]) plotEl.textContent = plotCache[it.plot];
+      else {
+        plotEl.textContent = 'מתרגם את התקציר…'; plotEl.classList.add('muted');
+        gtranslate(it.plot).then(function (he) {
+          plotEl.classList.remove('muted');
+          if (!he) { plotEl.textContent = it.plot; plotEl.setAttribute('dir', 'auto'); return; }
+          plotEl.textContent = he;
+          plotCache[it.plot] = he;
+          it.plotHe = he; it.plotEn = it.plot;
+          if (db.items[it.id]) save();
+        });
+      }
+    }
     root.appendChild(actions);
     root.appendChild(eps);
     if (db.items[it.id]) {
@@ -1392,8 +1443,9 @@ input::placeholder { color: var(--muted); }
   async function init() {
     await loadDB();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveNow(); });
-    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { saveNow(); saveUINow(); } });
+    window.addEventListener('pagehide', function () { saveNow(); saveUINow(); });
+    restoreUI();
     go();
   }
   init();
