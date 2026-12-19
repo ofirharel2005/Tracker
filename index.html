@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="45"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="46"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 45';
+  var APP_VERSION = '19.12.2026 גרסה 46';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -472,6 +472,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (it.heTitle && /:\s*[A-Za-z]/.test(it.heTitle)) delete it.heTitle;
       it.ep = it.ep || {};
       it.seasons = it.seasons || {};
+      if (it.tvmSeasons || it.regrouped) {   // ניקוי חלוקת עונות ישנה: חוזרים לנתוני IMDb בלבד
+        var wasRegrouped = !!it.regrouped;
+        it.seasons = {}; it.totalSeasons = 0; delete it.tvmSeasons; delete it.regrouped;
+        if (wasRegrouped) Object.keys(it.ep).forEach(function (k) { if (it.ep[k]) { it.ep[k].s = false; if (!it.ep[k].r) delete it.ep[k]; } });
+      }
       it.rating = it.rating || 0;
       it.updated = it.updated || it.added || 0;
     });
@@ -2289,88 +2294,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     } catch (e) { epImgState[id] = 'none'; return false; }
   }
 
-  // סדרות ארוכות (כמו וואן פיס): OMDb מחזיר עונה אחת קטועה, אז משלימים את כל העונות והפרקים מ־TVmaze
-  var tvmChecked = {};
-  var tvmWhy = {}, regroupedIds = {};
-  function groupEps(list, by) { list.forEach(function (x) { (by[x.s] = by[x.s] || []).push({ e: x.e, t: x.t, d: x.d || '', ir: '' }); }); return by; }
-  async function fetchTvmaze(it) {
-    var show = null;
-    try { show = await tvm('/lookup/shows?imdb=' + encodeURIComponent(it.id)); } catch (e) { show = null; }
-    if (!show || !show.id) {
-      var found = await tvm('/search/shows?q=' + encodeURIComponent(it.title || '')).catch(function () { return []; });
-      var y = String(it.year || '').slice(0, 4);
-      for (var i = 0; i < found.length && !show; i++) {
-        var sh = found[i].show || {};
-        if (sh.externals && sh.externals.imdb === it.id) show = sh;
-      }
-      for (var k = 0; k < found.length && !show; k++) {
-        var sh2 = found[k].show || {};
-        if (sh2.premiered && y && sh2.premiered.slice(0, 4) === y && String(sh2.name).toLowerCase() === String(it.title).toLowerCase()) show = sh2;
-      }
-    }
-    if (!show || !show.id) { tvmWhy[it.id] = 'לא מצאתי את הסדרה ב־TVmaze'; return null; }
-    var eps = await tvm('/shows/' + show.id + '/episodes');
-    var list = [];
-    eps.forEach(function (e) { if (e.season && e.number) list.push({ s: e.season, e: e.number, t: e.name || ('פרק ' + e.number), d: e.airdate }); });
-    return list.length ? list : null;
-  }
-  async function fetchTmdbEps(it) {
-    if (!tmKey()) return null;
-    var f = await tmGet('/find/' + it.id, 'external_source=imdb_id');
-    var tv = (f.tv_results || [])[0];
-    if (!tv) return null;
-    var d = await tmGet('/tv/' + tv.id);
-    var nums = (d.seasons || []).map(function (x) { return x.season_number; }).filter(function (n) { return n >= 1; });
-    var list = [];
-    for (var a = 0; a < nums.length; a += 6) {
-      var part = await Promise.all(nums.slice(a, a + 6).map(function (n) { return tmGet('/tv/' + tv.id + '/season/' + n).catch(function () { return { episodes: [] }; }); }));
-      part.forEach(function (sj, idx) {
-        (sj.episodes || []).forEach(function (e) { list.push({ s: nums[a + idx], e: e.episode_number, t: !e.name || /^(episode|פרק)\s*\d+$/i.test(e.name) ? 'פרק ' + e.episode_number : e.name, d: e.air_date }); });
-      });
-    }
-    return list.length ? list : null;
-  }
-  async function tvmFullSeasons(it, force) {
-    if (tvmChecked[it.id] && !(force && tvmChecked[it.id] === 1)) return false;
-    tvmChecked[it.id] = force ? 2 : 1;
-    tvmWhy[it.id] = '';
-    var list = null, why = [];
-    if (tmKey()) { try { list = await fetchTmdbEps(it); if (!list) why.push('TMDB לא מכיר פרקים לסדרה'); } catch (e) { why.push('TMDB לא ענה'); } }
-    else why.push('אין מפתח TMDB בהגדרות');
-    if (!list) { try { list = await fetchTvmaze(it); if (!list) why.push(tvmWhy[it.id] || 'TVmaze לא מכיר פרקים לסדרה'); } catch (e) { why.push('אין חיבור ל־TVmaze'); } }
-    tvmWhy[it.id] = why.join(' · ');
-    if (!list) return false;
-    // סדרות ארוכות מאוד (כמו וואן פיס): מחלקים לכ־11 עונות של 90 עד 130 פרקים, והפרקים ממוספרים ברצף
-    var regroup = list.length >= 300;
-    if (regroup) {
-      list.sort(function (x, y) { return x.s - y.s || x.e - y.e; });
-      var nSeas = Math.max(2, Math.round(list.length / 105)), per = Math.ceil(list.length / nSeas);
-      list = list.map(function (x, i) { return { s: Math.floor(i / per) + 1, e: i + 1, t: x.t, d: x.d }; });
-    }
-    var by = groupEps(list, {}), total = list.length;
-    var sk = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
-    var haveEps = 0, loaded = Object.keys(it.seasons || {}).length;
-    Object.keys(it.seasons || {}).forEach(function (k) { haveEps += (it.seasons[k] || []).length; });
-    var knownSeasons = Math.max(it.totalSeasons || 0, loaded);
-    var capped = Object.keys(it.seasons || {}).some(function (k) { return (it.seasons[k] || []).length >= 100; });   // OMDb חותך עונות ארוכות ל־100 פרקים
-    var better = force || capped || (regroup && !it.regrouped) || knownSeasons > 60 || sk.length > knownSeasons || (loaded >= knownSeasons && total > haveEps);
-    if (!better) return false;
-    // לא מחליפים אם כבר יש סימונים שלא מתאימים למספור החדש
-    var marks = Object.keys(it.ep || {}).filter(function (k) { return it.ep[k].s; });
-    var fits = marks.every(function (k) { var m = k.split('x'); return by[m[0]] && by[m[0]].some(function (x) { return x.e === +m[1]; }); });
-    if (!fits) { tvmWhy[it.id] = 'יש סימונים קודמים שלא מתאימים לחלוקה לעונות. הסר אותם או כתוב לי'; return false; }
-    sk.forEach(function (n) { by[n].sort(function (a, b) { return a.e - b.e; }); });
-    it.seasons = it.seasons || {};
-    sk.forEach(function (n) { it.seasons[n] = by[n]; });
-    it.totalSeasons = sk[sk.length - 1]; it.tvmSeasons = true; it.regrouped = regroup;
-    if (regroup) regroupedIds[it.id] = 1; else delete regroupedIds[it.id];
-    if (db.items[it.id]) save();
-    return true;
-  }
   // הפרק הבא לצפייה והפרק הקרוב שעוד לא שודר
   function epInfo(it) {
     var m = epMeta[it.id], list = [];
-    if (m && m.e && m.e.length && !it.regrouped) list = m.e.slice();
+    if (m && m.e && m.e.length) list = m.e.slice();
     else if (it.seasons) {
       Object.keys(it.seasons).forEach(function (sn) { (it.seasons[sn] || []).forEach(function (e) { list.push([parseInt(sn, 10), e.e, e.d || '']); }); });
     }
@@ -2382,7 +2309,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (!seen && aired && !next) next = e;
       if (!isNaN(t) && t > t0 && !upcoming) upcoming = e;
     });
-    return { total: it.regrouped ? list.length : (m && m.e ? m.e.length : 0), next: next, upcoming: upcoming };
+    return { total: m && m.e ? m.e.length : 0, next: next, upcoming: upcoming };
   }
   function whenHe(stamp) {
     var d = new Date(stamp);
@@ -2394,7 +2321,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     return (rel ? rel + ' · ' : '') + date + time;
   }
   function epThumb(id, season, e) {
-    var u = (regroupedIds[id] || (db.items[id] && db.items[id].regrouped)) ? '' : safeUrl(epImgs[id] && epImgs[id][season + 'x' + e.e]);
+    var u = safeUrl(epImgs[id] && epImgs[id][season + 'x' + e.e]);
     var box = h('div', { class: 'epimg' }, h('span', { text: String(e.e) }));
     if (u) {
       var img = h('img', { src: u, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
@@ -2521,11 +2448,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       paintActions(); paintEps();
     }
 
-    // מספר העונות להצגה: אם העונות הגיעו מ־TVmaze סומכים עליהן, ומספר לא הגיוני (מעל 60) לא מציגים
+    // מספר העונות להצגה לפי IMDb (דרך OMDb)
     function seasonTotal() {
-      var keys = seasonKeysMax(), t = it.tvmSeasons ? keys : Math.max(it.totalSeasons || 0, keys);
-      if (t > 60) t = keys || 1;
-      return t || 1;
+      return Math.max(it.totalSeasons || 0, seasonKeysMax()) || 1;
     }
     function seasonKeysMax() {
       var m = 0;
@@ -2565,19 +2490,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         if (!db.settings.apiKey) { list.appendChild(h('p', { class: 'muted', text: 'כדי לראות פרקים צריך מפתח בהגדרות.' })); return; }
         if (seasonErr[key]) {
           list.appendChild(h('p', { class: 'err', text: seasonErr[key] }));
-          if (tvmWhy[it.id]) list.appendChild(h('p', { class: 'muted', style: 'font-size:.8rem', text: 'סיבה אפשרית: ' + tvmWhy[it.id] }));
           list.appendChild(h('button', { class: 'btn', onclick: function () { delete seasonErr[key]; paintEps(); } }, 'נסה שוב'));
           return;
         }
         list.appendChild(h('div', { class: 'spin', text: 'טוען עונה ' + sel + '…' }));
         if (!seasonBusy[key]) {
           seasonBusy[key] = true;
-          loadSeason(it, sel).then(function () {
-            var ss = it.seasons[sel];
-            if (ss && ss.length >= 100) return tvmFullSeasons(it, true).catch(function () { /* נשארים עם OMDb */ });
-          }).catch(function (e) {
-            // OMDb לא מכיר את העונה (קורה בסדרות ארוכות): משלימים הכול מ־TVmaze
-            if (e && e.message === 'NOTFOUND') return tvmFullSeasons(it, true).then(function (sw) { if (!sw || !it.seasons[sel]) seasonErr[key] = errText(e); }).catch(function () { seasonErr[key] = errText(e); });
+          loadSeason(it, sel).catch(function (e) {
             seasonErr[key] = errText(e);
           }).then(function () {
             seasonBusy[key] = false;
@@ -2679,7 +2598,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     paintEps();
     if (it.type === 'series') {
       ensureEpImages(it.id, it.title).then(function (got) { if (got && document.body.contains(eps)) paintEps(); });
-      tvmFullSeasons(it).then(function (sw) { if (sw && document.body.contains(eps)) { paintActions(); paintEps(); } }).catch(function () { /* נשארים עם OMDb */ });
     }
   }
 
