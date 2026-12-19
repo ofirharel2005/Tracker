@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="33"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="34"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 33';
+  var APP_VERSION = '19.12.2026 גרסה 34';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1062,7 +1062,20 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var plotCache = trStore.plot;
   function setPlot(en, he) { plotCache[en] = he; trSave(); }
   Object.keys(trStore.he).forEach(function (k) { if (!/:\s*[A-Za-z]/.test(trStore.he[k])) heLabels[k] = trStore.he[k]; });
-  var heTried = {};
+  var heTried = {}, heFail = {};
+  // שם להצגה במסכי הבית והעונתי: תמיד בעברית. עד שהתרגום מגיע מוצג "…" ולא שם באנגלית או ביפנית
+  function homeName(r) {
+    var he = heFix(r.title, heLabels[r.id] || r.he);
+    if (he) return he;
+    if (HE.test(r.title) || heFail[r.id]) return r.title;
+    return '…';
+  }
+  async function tmHeName(id) {
+    var m = String(id).split(':'), j = await tmGet('/' + m[1] + '/' + m[2] + '/translations');
+    var t = (j.translations || []).filter(function (x) { return x.iso_639_1 === 'he'; })[0];
+    var n = t && t.data && (t.data.title || t.data.name);
+    return n && HE.test(n) ? n : '';
+  }
   async function wdLabelHe(qid) {
     var ej = await wd('action=wbgetentities&props=labels&languages=he&ids=' + qid);
     var e = ej && ej.entities && ej.entities[qid];
@@ -1091,7 +1104,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (trCache[text] !== undefined) return trCache[text];
     var out = '';
     try {
-      var r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=iw&dt=t&q=' + encodeURIComponent(text));
+      var r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=iw&dt=t&q=' + encodeURIComponent(text));
       var j = await r.json();
       out = ((j && j[0]) || []).map(function (x) { return x && x[0] ? x[0] : ''; }).join('').trim();
     } catch (e) { out = ''; }
@@ -1147,7 +1160,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     list.forEach(function (x) { heTried[x.id] = 1; });
     var got = false;
     await Promise.all(list.map(async function (x) {
+      if (/^tm:/.test(x.id) && tmKey()) {
+        try { var lt = await tmHeName(x.id); if (lt) { setHe(x.id, lt); got = true; return; } } catch (e) { /* ממשיכים לשלב הבא */ }
+      }
+      if (/^wd:Q\d+$/.test(x.id)) {
+        try { var lq = await wdLabelHe(x.id.slice(3)); if (lq) { setHe(x.id, lq); got = true; return; } } catch (e) { /* ממשיכים */ }
+      }
       try {
+        if (!/^tt\d+$/.test(x.id)) throw new Error('not imdb');
         var j = await wd('action=query&list=search&srlimit=5&srsearch=' + encodeURIComponent('haswbstatement:P345=' + x.id));
         var qids = wdIds(j), l = '';
         if (qids.length) {
@@ -1157,15 +1177,16 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         }
         if (l) { setHe(x.id, l); got = true; return; }
       } catch (e) { /* ממשיכים לשלב הבא */ }
-      if (!x.title) return;
+      if (!x.title) { heFail[x.id] = 1; return; }
       try {
         var l2 = await heFromTitle(x.id, x.title);
         if (l2) { setHe(x.id, l2); got = true; return; }
       } catch (e) { /* ממשיכים לתרגום */ }
       try {
         var l3 = await heMachine(x.title);
-        if (l3) { setHe(x.id, l3); got = true; }
+        if (l3) { setHe(x.id, l3); got = true; return; }
       } catch (e) { /* אין שם בעברית */ }
+      heFail[x.id] = 1;   // לא נמצא שם בעברית בשום דרך: נציג את השם המקורי
     }));
     return got;
   }
@@ -1565,10 +1586,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         tabsEl.appendChild(h('button', { class: seaTab === t[0] ? 'on' : '', onclick: function () { seaTab = t[0]; paintTabs(); paintSea(); backfill(); } }, t[1]));
       });
     }
-    function nameOf(r) {
-      var he = heFix(r.title, heLabels[r.id] || r.he);
-      return he && he !== r.title ? he : r.title;
-    }
+    function nameOf(r) { return homeName(r); }
     function paintSea() {
       clear(listEl); titleEls = {};
       if (io) io.disconnect();
@@ -2012,10 +2030,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   // אריחי פוסטרים משותפים לבית ולדף "הצג הכל"
   function tileKit(alive, paintAgain) {
     var titleEls = {}, io = null;
-    function nameOf(r) {
-      var he = heFix(r.title, heLabels[r.id] || r.he);
-      return he && he !== r.title ? he : r.title;
-    }
+    function nameOf(r) { return homeName(r); }
     function reset() {
       titleEls = {};
       if (io) io.disconnect();
