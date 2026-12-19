@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="86"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="87"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -518,7 +518,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 86';
+  var APP_VERSION = '19.12.2026 גרסה 87';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4354,6 +4354,152 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
     upCheck(false);
     upTimer = setInterval(function () { upCheck(false); }, 5000);
+    var cur = ''; try { cur = localStorage.getItem('watchlist-pal') || ''; } catch (e) { cur = ''; }
+    var palBox = h('div', { class: 'pals' });
+    function paintPals() {
+      clear(palBox);
+      PAL.forEach(function (pl) {
+        palBox.appendChild(h('button', { class: 'pal' + ((cur || 'purple') === pl[0] ? ' on' : ''), 'aria-label': pl[1], onclick: function () {
+          cur = pl[0] === 'purple' ? '' : pl[0];
+          try { if (cur) localStorage.setItem('watchlist-pal', cur); else localStorage.removeItem('watchlist-pal'); } catch (e) { /* ממשיכים */ }
+          applyPalette(cur); paintPals();
+        } }, h('i', { style: 'background:' + pl[2] }), h('span', { text: pl[1] })));
+      });
+    }
+    paintPals();
+    root.appendChild(h('div', { class: 'card' }, h('b', { text: 'צבעי האפליקציה' }), h('p', { class: 'muted', text: 'בחר ערכת צבעים. היא נשמרת בטלפון הזה.' }), palBox));
+
+    var keyIn = h('input', { type: 'text', dir: 'ltr', value: db.settings.apiKey || '', placeholder: 'המפתח שקיבלת במייל',
+      autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    function saveKey() { db.settings.apiKey = keyIn.value.trim(); save(); toast('המפתח נשמר'); }
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'מפתח לשליפת מידע מ־IMDb' }),
+      h('p', { class: 'muted', text: 'המידע על סדרות וסרטים מגיע משירות חינמי בשם OMDb, שמבוסס על IMDb. צריך מפתח אישי, והוא נשלח אליך במייל.' }),
+      h('p', null, h('a', { href: 'https://www.omdbapi.com/apikey.aspx', target: '_blank', rel: 'noopener', text: 'לקבלת מפתח חינמי' })),
+      keyIn,
+      h('div', { class: 'row', style: 'margin-top:8px' },
+        h('button', { class: 'btn primary grow', onclick: saveKey }, 'שמור'),
+        h('button', {
+          class: 'btn grow', onclick: async function () {
+            saveKey();
+            try { await omdb({ i: 'tt0111161' }); toast('המפתח עובד ✓'); } catch (e) { toast(errText(e)); }
+          }
+        }, 'בדוק שהוא עובד'))));
+
+    var tmIn = h('input', { type: 'text', dir: 'ltr', value: db.settings.tmdbKey || '', placeholder: 'מפתח TMDB',
+      autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    function saveTm() { db.settings.tmdbKey = tmIn.value.trim(); save(); homeData.tmdb = null; homeFailed.tmdb = false; homePreloaded = false; toast('המפתח נשמר'); }
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'מפתח לרשימות פופולריים מדויקות (TMDB)' }),
+      h('p', { class: 'muted', text: 'עם המפתח הזה, דף הבית ו"עונתי" מציגים את מה שבאמת פופולרי בעולם: הסדרות והסרטים הכי נצפים השבוע, מה מוקרן בקולנוע, מה יוצא בקרוב, והכי מוכרים אי פעם, עם שמות בעברית ופוסטרים. זה חינמי.' }),
+      h('p', { class: 'muted', text: 'איך מקבלים: נכנסים לקישור, פותחים חשבון חינמי, ואז ב"API" לוחצים "Request an API Key" ובוחרים "Developer". ממלאים את הטופס (אפשר לכתוב שזה לשימוש אישי) ומעתיקים לכאן את ה־API Key.' }),
+      h('p', null, h('a', { href: 'https://www.themoviedb.org/settings/api', target: '_blank', rel: 'noopener', text: 'לקבלת מפתח TMDB' })),
+      tmIn,
+      h('div', { class: 'row', style: 'margin-top:8px' },
+        h('button', { class: 'btn primary grow', onclick: saveTm }, 'שמור'),
+        h('button', { class: 'btn grow', onclick: async function () {
+          saveTm();
+          try { await tmGet('/configuration'); toast('המפתח עובד ✓'); } catch (e) { toast(String(e && e.message) === 'BAD_TMDB_KEY' ? 'המפתח לא תקין' : 'לא הצלחתי להתחבר'); }
+        } }, 'בדוק שהוא עובד')),
+      h('p', { class: 'muted', style: 'font-size:.78rem;margin-top:10px', text: 'המוצר הזה משתמש ב־API של TMDB, אך אינו מאושר או מוסמך על ידי TMDB.' })));
+
+    var AL_ID = '60699';
+    var alBox = h('div');
+    function paintAl() {
+      clear(alBox);
+      if (db.settings.anilistKey) {
+        alBox.appendChild(h('p', { text: 'מחובר ל־AniList ✓' }));
+        alBox.appendChild(h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn grow', onclick: function () { db.settings.anilistKey = ''; save(); paintAl(); toast('נותק מ־AniList'); } }, 'נתק')));
+      } else {
+        alBox.appendChild(h('button', { class: 'btn primary block', onclick: function () {
+          location.href = 'https://anilist.co/api/v2/oauth/authorize?client_id=' + AL_ID + '&response_type=token';
+        } }, 'התחבר ל־AniList'));
+      }
+    }
+    paintAl();
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'חשבון AniList (אופציונלי)' }),
+      h('p', { class: 'muted', text: 'אם תתחבר, האפליקציה תוכל לגשת לרשימה שלך ב־AniList. אתה מאשר באתר של AniList, ואין צורך להעתיק מפתחות.' }),
+      alBox));
+
+    var stTok = h('input', { type: 'text', dir: 'ltr', value: db.settings.syncToken || '', placeholder: 'ghp_… או github_pat_…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'סנכרון בין מכשירים' }),
+      h('p', { class: 'muted', text: 'שומר עותק פרטי של הספרייה שלך בחשבון GitHub שלך, ומעדכן כל מכשיר שמחובר לאותו מפתח. הסדרות והסרטים, הסטטוסים והציונים מסתנכרנים.' }),
+      h('p', { class: 'muted', text: 'איך מחברים: נכנסים לקישור, בוחרים Generate new token (classic), כותבים שם, מסמנים רק את התיבה gist, ומעתיקים לכאן את המפתח. את אותו מפתח מדביקים בכל מכשיר.' }),
+      h('p', null, h('a', { href: 'https://github.com/settings/tokens/new?scopes=gist&description=tracker-sync', target: '_blank', rel: 'noopener', text: 'ליצירת מפתח סנכרון' })),
+      stTok,
+      h('p', { class: 'muted', id: 'sync-info', text: syncInfo() }),
+      h('div', { class: 'row', style: 'margin-top:8px' },
+        h('button', { class: 'btn primary grow', onclick: function () { db.settings.syncToken = stTok.value.trim(); if (!db.settings.syncToken) { db.settings.syncGist = ''; } save(); syncSt.last = 0; syncNow(true); } }, 'חבר וסנכרן'),
+        h('button', { class: 'btn grow', onclick: function () { db.settings.syncToken = ''; db.settings.syncGist = ''; db.settings.syncLast = 0; stTok.value = ''; save(); syncSt.msg = ''; document.getElementById('sync-info').textContent = syncInfo(); toast('הסנכרון כובה'); } }, 'נתק'))));
+
+    var trashBox = h('div', { class: 'card' });
+    function paintTrash() {
+      clear(trashBox);
+      trashBox.appendChild(h('b', { text: 'נמחקו לאחרונה' }));
+      var ks = Object.keys(db.trash || {}).sort(function (a, b) { return db.trash[b].t - db.trash[a].t; });
+      if (!ks.length) { trashBox.appendChild(h('p', { class: 'muted', text: 'פריטים שתסיר מהספרייה יישמרו כאן 30 יום, ואפשר יהיה להחזיר אותם.' })); return; }
+      ks.slice(0, 30).forEach(function (k) {
+        var e = db.trash[k], days = Math.floor((now() - e.t) / 86400000);
+        trashBox.appendChild(h('div', { class: 'trow' },
+          h('div', { class: 'grow' }, h('b', null, h('bdi', { text: heFix(e.it.title, e.it.heTitle) || e.it.title })), h('div', { class: 'muted', text: days < 1 ? 'נמחק היום' : 'נמחק לפני ' + days + ' ימים' })),
+          h('button', { class: 'btn', onclick: function () { if (restoreFromTrash(k)) { saveNow(); toast('הוחזר לספרייה'); paintTrash(); } } }, 'שחזר')));
+      });
+    }
+    paintTrash();
+    root.appendChild(trashBox);
+
+    var impMsg = h('p', { class: 'muted', text: 'בחר קובץ אחד או כמה.' });
+    var impIn = h('input', { type: 'file', multiple: 'multiple', accept: '.json,.xml,application/json,text/xml', style: 'display:none', onchange: function () { importFiles(impIn.files, impMsg); impIn.value = ''; } });
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'ייבוא מאפליקציות אחרות' }),
+      h('p', { class: 'muted', text: 'Trakt: קובצי JSON של צפיות, דירוגים ורשימת מעקב. MyAnimeList: קובץ ה־XML של רשימת האנימה. הפריטים שכבר אצלך לא נדרסים.' }),
+      impIn, impMsg,
+      h('button', { class: 'btn block', onclick: function () { impIn.click(); } }, 'בחר קובץ לייבוא')));
+
+    var restoreIn = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: onRestoreFile });
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'גיבוי ושחזור' }),
+      h('p', { class: 'muted', id: 'backup-info', text: backupInfo() }),
+      h('p', { class: 'muted', text: 'הנתונים שמורים רק בטלפון. מומלץ לגבות מדי פעם ולשמור את הקובץ בדרייב או לשלוח אותו לעצמך.' }),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn primary grow', onclick: function () { backupNow(true); } }, 'גבה עכשיו'),
+        h('button', { class: 'btn grow', onclick: function () { backupNow(false); } }, 'הורד כקובץ')),
+      h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn block', onclick: function () { restoreIn.click(); } }, 'שחזר מקובץ גיבוי'), restoreIn)));
+
+    var imdbIn = h('input', { type: 'file', accept: '.csv,text/csv', style: 'display:none', onchange: onImdbFile });
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'ייבוא מחשבון IMDb' }),
+      h('p', { class: 'muted', text: 'אפשר להביא את הדירוגים או רשימת הצפייה שלך מ־IMDb. באתר IMDb: הפרופיל שלך ← "Your ratings" או "Watchlist" ← שלוש נקודות ← Export. מתקבל קובץ CSV, ואותו בוחרים כאן.' }),
+      h('button', { class: 'btn block', onclick: function () { imdbIn.click(); } }, 'בחר קובץ CSV מ־IMDb'), imdbIn));
+
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'השלמת פוסטרים ופרטים' }),
+      h('p', { class: 'muted', text: 'פריטים שיובאו מגיעים בלי פוסטר. כאן מושכים להם את הפוסטר והפרטים (בקשה אחת לכל פריט).' }),
+      h('p', { id: 'enrich-info', text: '' }),
+      h('button', { class: 'btn block', id: 'enrich-btn', onclick: startEnrich }, 'השלם פוסטרים ופרטים')));
+
+    var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (!standalone) {
+      var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      root.appendChild(h('div', { class: 'card' },
+        h('b', { text: 'התקנה על מסך הבית' }),
+        h('p', { class: 'muted', text: ios ? 'בספארי: לחץ על כפתור השיתוף (ריבוע עם חץ) ← "הוסף למסך הבית". חשוב: להתקין לפני שמכניסים נתונים, כי לאפליקציה המותקנת יש אחסון נפרד מהדפדפן.' : 'בתפריט הדפדפן (שלוש נקודות) ← "התקן אפליקציה" או "הוסף למסך הבית".' }),
+        deferredInstall ? h('button', { class: 'btn primary block', onclick: function () { deferredInstall.prompt(); } }, 'התקן עכשיו') : null));
+    }
+
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'מחיקת הכול' }),
+      h('p', { class: 'muted', text: 'מוחק את כל הספרייה מהטלפון. אי אפשר לבטל, אלא משחזור מגיבוי.' }),
+      h('button', {
+        class: 'btn danger block', onclick: function () {
+          if (!confirm('למחוק את כל הספרייה?')) return;
+          if (!confirm('בטוח? אם אין גיבוי, אי אפשר להחזיר.')) return;
+          db.items = {}; saveNow(); toast('הכול נמחק'); go();
+        }
+      }, 'מחק את כל הנתונים')));
+
     root.appendChild(h('p', { class: 'muted', style: 'text-align:center;font-size:12px;margin-top:24px', text: 'גרסה: ' + APP_VERSION }));
     setView(root);
     tick();
