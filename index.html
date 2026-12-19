@@ -240,7 +240,7 @@ input::placeholder { color: var(--muted); }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 8';
+  var APP_VERSION = '19.12.2026 גרסה 9';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -349,6 +349,7 @@ input::placeholder { color: var(--muted); }
       it.id = it.id || k;
       it.title = it.title || k;
       it.type = it.type === 'series' ? 'series' : 'movie';
+      if (it.heTitle && /:\s*[A-Za-z]/.test(it.heTitle)) delete it.heTitle;
       it.ep = it.ep || {};
       it.seasons = it.seasons || {};
       it.rating = it.rating || 0;
@@ -758,7 +759,6 @@ input::placeholder { color: var(--muted); }
     var m = title.match(/^(.+?)\s*[:\u2013\-]\s+(.+)$/);
     var base = m ? m[1] : '';
     var qs = [wd('action=wbsearchentities&type=item&limit=6&language=en&uselang=en&search=' + encodeURIComponent(title))];
-    if (base) qs.push(wd('action=wbsearchentities&type=item&limit=6&language=en&uselang=en&search=' + encodeURIComponent(base)));
     var rs = await Promise.all(qs.map(function (p) { return p.catch(function () { return null; }); }));
     var ids = [];
     rs.forEach(function (r) { wdIds(r).forEach(function (q) { if (ids.indexOf(q) < 0) ids.push(q); }); });
@@ -768,14 +768,6 @@ input::placeholder { color: var(--muted); }
     for (k = 0; k < ids.length; k++) {
       en = ents[ids[k]];
       if (en && imdbOfEntity(en) === id && en.labels && en.labels.he) return en.labels.he.value;
-    }
-    if (base) {
-      for (k = 0; k < ids.length; k++) {
-        en = ents[ids[k]];
-        if (en && en.labels && en.labels.en && en.labels.he && en.labels.en.value.toLowerCase() === base.toLowerCase()) {
-          return en.labels.he.value + ': ' + m[2];
-        }
-      }
     }
     return '';
   }
