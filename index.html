@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="41"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="42"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 41';
+  var APP_VERSION = '19.12.2026 גרסה 42';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2310,7 +2310,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     Object.keys(it.seasons || {}).forEach(function (k) { haveEps += (it.seasons[k] || []).length; });
     var knownSeasons = Math.max(it.totalSeasons || 0, loaded);
     var capped = Object.keys(it.seasons || {}).some(function (k) { return (it.seasons[k] || []).length >= 100; });   // OMDb חותך עונות ארוכות ל־100 פרקים
-    var better = force || capped || sk.length > knownSeasons || (loaded >= knownSeasons && total > haveEps);
+    var better = force || capped || knownSeasons > 60 || sk.length > knownSeasons || (loaded >= knownSeasons && total > haveEps);
     if (!better) return false;
     // לא מחליפים אם כבר יש סימונים שלא מתאימים למספור החדש
     var marks = Object.keys(it.ep || {}).filter(function (k) { return it.ep[k].s; });
@@ -2319,7 +2319,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     sk.forEach(function (n) { by[n].sort(function (a, b) { return a.e - b.e; }); });
     it.seasons = it.seasons || {};
     sk.forEach(function (n) { it.seasons[n] = by[n]; });
-    it.totalSeasons = Math.max(sk[sk.length - 1], it.totalSeasons || 0);
+    it.totalSeasons = sk[sk.length - 1]; it.tvmSeasons = true;
     if (db.items[it.id]) save();
     return true;
   }
@@ -2444,7 +2444,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     async function markAllSeries(on) {
       if (markBusy) return;
       ensureItem(it);
-      var total = Math.max(it.totalSeasons || 0, seasonKeysMax()) || 1;
+      var total = seasonTotal();
       try {
         if (on) {
           for (var n = 1; n <= total; n++) {
@@ -2477,6 +2477,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       paintActions(); paintEps();
     }
 
+    // מספר העונות להצגה: אם העונות הגיעו מ־TVmaze סומכים עליהן, ומספר לא הגיוני (מעל 60) לא מציגים
+    function seasonTotal() {
+      var keys = seasonKeysMax(), t = it.tvmSeasons ? keys : Math.max(it.totalSeasons || 0, keys);
+      if (t > 60) t = keys && keys <= 60 ? keys : 60;
+      return t || 1;
+    }
     function seasonKeysMax() {
       var m = 0;
       Object.keys(it.seasons || {}).forEach(function (k) { m = Math.max(m, parseInt(k, 10) || 0); });
@@ -2492,7 +2498,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       clear(eps);
       if (it.type !== 'series') return;
       eps.appendChild(h('h2', { text: 'עונות ופרקים' }));
-      var total = Math.max(it.totalSeasons || 0, seasonKeysMax()) || 1;
+      var total = seasonTotal();
       var sel = selSeason[it.id] || defaultSeason();
       if (sel > total) sel = 1;
       var chips = h('div', { class: 'seasons' });
