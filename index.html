@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="31"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="32"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <meta name="theme-color" content="#06131a">
 <meta name="color-scheme" content="dark light">
@@ -359,7 +359,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 31';
+  var APP_VERSION = '19.12.2026 גרסה 32';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1907,9 +1907,29 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     } catch (e) { /* בשקט */ }
     bgBusy = false;
   }
+  // אפליקציה שנשארת פתוחה ברקע: בודקים גרסה חדשה גם כשחוזרים אליה וגם כל כמה דקות, ועוברים אליה מיד
+  function selfUpdate() {
+    if (document.visibilityState === 'hidden' || navigator.onLine === false) return;
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value) return;   // באמצע הקלדה, ננסה שוב בעוד רגע
+    var mm = document.querySelector('meta[name="app-version"]'), mine = mm && mm.content;
+    if (!mine) return;
+    fetch(location.pathname.replace(/[^\/]*$/, '') + 'version.txt?c=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+        v = (v || '').trim();
+        if (!v || v === mine) return;
+        var tried = ''; try { tried = sessionStorage.getItem('watchlist-reload') || ''; } catch (e) { /* ממשיכים */ }
+        if (tried === v) return;
+        try { sessionStorage.setItem('watchlist-reload', v); } catch (e) { /* ממשיכים */ }
+        saveNow(); saveUINow();
+        location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+      }).catch(function () { /* אין אינטרנט */ });
+  }
   function startBgRefresh() {
-    setInterval(bgRefresh, 10 * 60 * 1000);   // בודק כל 10 דקות אם עבר מספיק זמן (שעה) מהרענון האחרון
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(bgRefresh, 1500); });
+    setInterval(function () { selfUpdate(); bgRefresh(); }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { selfUpdate(); setTimeout(bgRefresh, 1500); } });
+    window.addEventListener('focus', selfUpdate);
+    window.addEventListener('online', selfUpdate);
   }
   var homePreloaded = false;
   async function homePreload() {
