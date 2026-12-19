@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="52"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="53"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -275,6 +275,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .cast .ph { position: relative; width: 76px; height: 76px; border-radius: 50%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; margin-bottom: 6px; color: var(--muted); font-weight: 700; font-size: 1.3rem; }
 .cast .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
+.cont { margin: 14px 0; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); }
+.cont b { display: block; margin-bottom: 4px; }
+.cont p { margin: 0; white-space: pre-line; line-height: 1.5; }
+.cont.yes { border-color: var(--watched); }
+.cont.rumor { border-color: var(--accent); }
+
 </style>
 </head>
 <body>
@@ -372,7 +378,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 52';
+  var APP_VERSION = '19.12.2026 גרסה 53';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1954,11 +1960,43 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var extrasStore = {};
   try { extrasStore = JSON.parse(localStorage.getItem('watchlist-extras') || '{}'); } catch (e) { extrasStore = {}; }
   function extrasSave() { try { localStorage.setItem('watchlist-extras', JSON.stringify(extrasStore)); } catch (e) { /* בלי שמירה */ } }
+  // המשך: האם הוכרז המשך, ואם יש שמועות (לפי TMDB)
+  async function contInfo(kind, tid) {
+    var d = await tmGet('/' + kind + '/' + tid), today = ymd(new Date());
+    var fd = function (x) { return fmtDate(x); };
+    if (kind === 'tv') {
+      var st = d.status || '', nx = d.next_episode_to_air;
+      if (nx && nx.air_date) return { k: 'yes', t: 'יש המשך: ' + (nx.season_number > 1 && nx.episode_number === 1 ? 'עונה ' + nx.season_number + ' יוצאת ב־' : 'הפרק הבא (עונה ' + nx.season_number + ', פרק ' + nx.episode_number + ') יוצא ב־') + fd(nx.air_date) };
+      var fut = (d.seasons || []).filter(function (x) { return x.season_number > 0 && x.air_date && x.air_date > today; })[0];
+      if (fut) return { k: 'yes', t: 'הוכרזה עונה ' + fut.season_number + ', תתחיל ב־' + fd(fut.air_date) };
+      if (st === 'Canceled') return { k: 'no', t: 'הסדרה בוטלה. אין המשך מוכרז.' };
+      if (st === 'Ended') return { k: 'no', t: 'הסדרה הסתיימה. אין המשך מוכרז.' };
+      if (st === 'Planned') return { k: 'rumor', t: 'הסדרה בתכנון. עוד לא נקבע תאריך.' };
+      if (st === 'In Production' || st === 'Pilot') return { k: 'yes', t: 'הסדרה בהפקה. עוד לא נקבע תאריך.' };
+      if (d.in_production || st === 'Returning Series') return { k: 'yes', t: 'הסדרה ממשיכה, אבל עוד לא פורסם תאריך לפרק או לעונה הבאה.' };
+      return null;
+    }
+    var col = d.belongs_to_collection;
+    if (!col) return { k: 'no', t: 'לא נמצאה הכרזה על סרט המשך.' };
+    var c = await tmGet('/collection/' + col.id);
+    var upcoming = (c.parts || []).filter(function (p) { return p.id !== d.id && (!p.release_date || p.release_date >= today); });
+    if (!upcoming.length) return { k: 'no', t: 'לא נמצאה הכרזה על סרט המשך.' };
+    var lines = [], rumors = 0;
+    for (var i = 0; i < Math.min(upcoming.length, 3); i++) {
+      var p = upcoming[i], md = await tmGet('/movie/' + p.id).catch(function () { return {}; }), ms = md.status || '';
+      var name = md.title || p.title || '';
+      if (ms === 'Rumored') { lines.push('שמועה על סרט המשך: ' + name); rumors++; }
+      else if (ms === 'Canceled') continue;
+      else lines.push('הוכרז: ' + name + (p.release_date ? ' (' + fd(p.release_date) + ')' : ' (עוד לא נקבע תאריך)'));
+    }
+    if (!lines.length) return { k: 'no', t: 'לא נמצאה הכרזה על סרט המשך.' };
+    return { k: rumors === lines.length ? 'rumor' : 'yes', t: lines.join('\n') };
+  }
   async function loadExtras(it) {
     if (!tmKey()) return null;
     if (extrasMem[it.id]) return extrasMem[it.id];
     var c = extrasStore[it.id];
-    if (c && c.v === 1 && Date.now() - c.t < 14 * DAY) return (extrasMem[it.id] = c);
+    if (c && c.v === 2 && Date.now() - c.t < 2 * DAY) return (extrasMem[it.id] = c);
     var kind = it.type === 'series' ? 'tv' : 'movie', tid = null, m = /^tm:(tv|movie):(\d+)/.exec(it.id);
     if (m) { kind = m[1]; tid = m[2]; }
     else if (/^tt\d+$/.test(it.id)) {
@@ -1977,7 +2015,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var best = vids.filter(function (v) { return v.type === 'Trailer' && v.iso_639_1 === 'he'; })[0]
       || vids.filter(function (v) { return v.type === 'Trailer' && v.official; })[0]
       || vids.filter(function (v) { return v.type === 'Trailer'; })[0] || vids.filter(function (v) { return v.type === 'Teaser'; })[0] || null;
-    var out = { v: 1, t: Date.now(), cast: cast, trailer: best ? best.key : '' };
+    var out = { v: 2, t: Date.now(), cast: cast, trailer: best ? best.key : '' };
+    out.cont = await contInfo(kind, tid).catch(function () { return null; });
     await Promise.all(out.cast.map(function (p) {
       if (HE.test(p.n)) { p.h = p.n; return null; }
       return Promise.race([gtranslate(p.n).catch(function () { return ''; }), new Promise(function (ok) { setTimeout(function () { ok(''); }, 2500); })]).then(function (he) { p.h = he || ''; });
@@ -2755,6 +2794,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     function paintExtras(x) {
       clear(extrasBox);
       if (!x) return;
+      if (x.cont) extrasBox.appendChild(h('div', { class: 'cont ' + x.cont.k }, h('b', { text: 'המשך' }), h('p', { text: x.cont.t })));
       if (x.trailer) {
         extrasBox.appendChild(h('a', { class: 'trailer', href: 'https://www.youtube.com/watch?v=' + encodeURIComponent(x.trailer), target: '_blank', rel: 'noopener' },
           h('img', { src: 'https://i.ytimg.com/vi/' + encodeURIComponent(x.trailer) + '/hqdefault.jpg', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }),
