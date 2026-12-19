@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="69"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="70"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -378,6 +378,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 @keyframes shim { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .epskel i, .epskel .epimg, .epskel .name b, .epskel .name span { animation: none; } }
 
+.psrc { font-size: .72rem; margin: 2px 0 8px; }
+.plotskel { height: 4.2em; border-radius: 10px; background: linear-gradient(90deg, var(--surface2) 25%, var(--line) 50%, var(--surface2) 75%); background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .plotskel { animation: none; } }
+
 </style>
 </head>
 <body>
@@ -475,7 +479,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 69';
+  var APP_VERSION = '19.12.2026 גרסה 70';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1231,8 +1235,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         if (got && document.body.contains(listWrap)) paintList();
       }
     })();
-    prefetchPlots(all.filter(function (it) { return it.plot && !(it.plotHe && it.plotEn === it.plot); }).map(function (it) { return { plot: it.plot, id: it.id }; }),
-      function (x, he) { var it = db.items[x.id]; if (it && it.plot === x.plot) { it.plotHe = he; it.plotEn = x.plot; save(); } });
+    (async function () {
+      var pl = all.filter(function (i) { return /^tt\d+$/.test(i.id) && !plotBestCached(i.id); }).sort(function (a, b) { return (b.status === 'watching') - (a.status === 'watching'); }).slice(0, 12);
+      for (var i = 0; i < pl.length; i++) { await bestPlot(pl[i]); await sleep(250); }
+    })();
     var missing = Object.keys(db.items).map(function (k) { return db.items[k]; })
       .filter(function (it) { return !it.heTitle && !heLabels[it.id] && !heTried[it.id]; }).slice(0, 12);
     if (missing.length) fetchHeLabels(missing.map(function (it) { return { id: it.id, title: it.title }; })).then(function (got) {
@@ -1494,6 +1500,54 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   function setHe(id, label) { label = cleanHe(label); if (!HE.test(label)) return; heLabels[id] = label; trStore.he[id] = label; trSave(); }
   var plotCache = trStore.plot;
   function setPlot(en, he) { plotCache[en] = he; trSave(); }
+  // תקציר בעברית ממקור אמין: TMDB בעברית, ואם אין, ויקיפדיה בעברית. תרגום אוטומטי רק כמוצא אחרון
+  var PLOT_SRC = { t: 'מקור התקציר: TMDB', w: 'מקור התקציר: ויקיפדיה (CC BY-SA)' };
+  var PLOTKEY = 'watchlist-plotbest', plotBest = {}, plotPending = {}, plotMiss = {}, plotSaveT = 0;
+  try { plotBest = JSON.parse(localStorage.getItem(PLOTKEY) || '{}') || {}; } catch (e) { plotBest = {}; }
+  function plotBestCached(id) { var c = plotBest[id]; return c && c.x && now() - c.t < 30 * 86400000 ? c : null; }
+  function plotBestSave() {
+    clearTimeout(plotSaveT);
+    plotSaveT = setTimeout(function () {
+      var ks = Object.keys(plotBest); if (ks.length > 300) ks.sort(function (a, b) { return plotBest[a].t - plotBest[b].t; }).slice(0, ks.length - 300).forEach(function (k) { delete plotBest[k]; });
+      try { localStorage.setItem(PLOTKEY, JSON.stringify(plotBest)); } catch (e) { /* אין מקום */ }
+    }, 800);
+  }
+  async function wikiHe(imdb) {
+    var j = await wd('action=query&list=search&srsearch=' + encodeURIComponent('haswbstatement:P345=' + imdb));
+    var q = j && j.query && j.query.search && j.query.search[0] && j.query.search[0].title;
+    if (!/^Q\d+$/.test(q || '')) return '';
+    var e = await wd('action=wbgetentities&ids=' + q + '&props=sitelinks&sitefilter=hewiki');
+    var sl = e && e.entities && e.entities[q] && e.entities[q].sitelinks && e.entities[q].sitelinks.hewiki;
+    if (!sl || !sl.title) return '';
+    var r = await (await fetch('https://he.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(sl.title.replace(/ /g, '_')))).json();
+    var x = String((r && r.extract) || '').replace(/\s*\([^)]*[A-Za-z][^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    if (!HE.test(x) || x.length < 40) return '';
+    var parts = x.split(/(?<=[.!?])\s+/), out = '';
+    for (var i = 0; i < parts.length && out.length < 260; i++) out += (out ? ' ' : '') + parts[i];
+    return out.length > 520 ? out.slice(0, 500).replace(/\s+\S*$/, '') + '…' : out;
+  }
+  function bestPlot(it) {
+    if (!/^tt\d+$/.test(it.id)) return Promise.resolve(null);
+    var c = plotBestCached(it.id); if (c) return Promise.resolve(c);
+    if (plotPending[it.id]) return plotPending[it.id];
+    if (plotMiss[it.id] && now() - plotMiss[it.id] < 6 * 3600 * 1000) return Promise.resolve(null);
+    return (plotPending[it.id] = (async function () {
+      var out = null;
+      try {
+        if (tmKey()) {
+          var ref = await tmFind(it);
+          if (ref) { var d = await tmGet('/' + ref.k + '/' + ref.id), ov = String(d.overview || '').trim(); if (HE.test(ov) && ov.length >= 25) out = { s: 't', x: ov }; }
+        }
+      } catch (e) { /* ננסה את ויקיפדיה */ }
+      if (!out) { try { var w = await wikiHe(it.id); if (w) out = { s: 'w', x: w }; } catch (e) { /* אין */ } }
+      delete plotPending[it.id];
+      if (out) {
+        out.t = now(); plotBest[it.id] = out; plotBestSave();
+        var di = db.items[it.id]; if (di) { di.plotHe = out.x; di.plotEn = di.plot; }
+      } else plotMiss[it.id] = now();
+      return out;
+    })());
+  }
   Object.keys(trStore.he).forEach(function (k) { if (!/:\s*[A-Za-z]/.test(trStore.he[k])) heLabels[k] = trStore.he[k]; });
   var heTried = {}, heFail = {};
   // שם להצגה במסכי הבית והעונתי: תמיד בעברית. עד שהתרגום מגיע מוצג "…" ולא שם באנגלית או ביפנית
@@ -3457,23 +3511,26 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (db.items[it.id]) { db.items[it.id].heTitle = heLabels[it.id]; save(); }
       showTitles();
     });
-    if (it.plot) {
-      var plotEl = h('p', { class: 'plot', dir: 'rtl' });
-      root.appendChild(plotEl);
-      if (it.plotHe && it.plotEn === it.plot) plotEl.textContent = it.plotHe;
-      else if (plotCache[it.plot]) plotEl.textContent = plotCache[it.plot];
-      else {
-        plotEl.textContent = 'מתרגם את התקציר…'; plotEl.classList.add('muted');
+    var plotEl = h('p', { class: 'plot', dir: 'rtl' }), srcEl = h('p', { class: 'muted psrc' });
+    root.appendChild(plotEl); root.appendChild(srcEl);
+    (function showPlotBlock() {
+      var pb = plotBestCached(it.id);
+      function put(x, label) { plotEl.className = 'plot'; plotEl.setAttribute('dir', 'rtl'); plotEl.textContent = x; srcEl.textContent = label || ''; }
+      function fallback() {
+        if (!it.plot) { plotEl.remove(); srcEl.remove(); return; }
+        if (plotCache[it.plot]) { put(plotCache[it.plot], 'תורגם אוטומטית מאנגלית'); return; }
         gtranslate(it.plot).then(function (he) {
-          plotEl.classList.remove('muted');
-          if (!he) { plotEl.textContent = it.plot; plotEl.setAttribute('dir', 'auto'); return; }
-          plotEl.textContent = he;
-          setPlot(it.plot, he);
-          it.plotHe = he; it.plotEn = it.plot;
-          if (db.items[it.id]) save();
+          if (t !== token || !document.body.contains(plotEl)) return;
+          if (!he) { plotEl.className = 'plot'; plotEl.setAttribute('dir', 'auto'); plotEl.textContent = it.plot; return; }
+          put(he, 'תורגם אוטומטית מאנגלית'); setPlot(it.plot, he);
         });
       }
-    }
+      if (pb) { put(pb.x, PLOT_SRC[pb.s]); return; }
+      if (plotMiss[it.id] && now() - plotMiss[it.id] < 6 * 3600 * 1000) { fallback(); return; }
+      plotEl.className = 'plot plotskel'; plotEl.textContent = ' ';
+      bestPlot(it).then(function (r) { if (t !== token || !document.body.contains(plotEl)) return; if (r) put(r.x, PLOT_SRC[r.s]); else fallback(); })
+        .catch(function () { if (t === token && document.body.contains(plotEl)) fallback(); });
+    })();
     root.appendChild(actions);
     var extrasBox = h('div');
     root.appendChild(extrasBox);
@@ -3752,9 +3809,21 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       facts.appendChild(h('span', { text: it.type === 'series' ? 'פרק של כ־' + minsOf(it) + ' דק׳' : durHe(minsOf(it)) }));
       if (it.imdb) facts.appendChild(h('span', { text: '★ ' + it.imdb }));
       var plot = h('p', { class: 'plot', dir: 'rtl' });
-      var pl = it.plotHe || (it.plot && plotCache[it.plot]) || '';
+      var pbT = plotBestCached(it.id), pl = pbT ? pbT.x : '';
       if (pl) plot.textContent = pl;
-      else if (it.plot) { plot.textContent = it.plot; plot.setAttribute('dir', 'auto'); gtranslate(it.plot).then(function (he) { if (he && document.body.contains(plot)) { plot.textContent = he; plot.setAttribute('dir', 'rtl'); setPlot(it.plot, he); } }); }
+      else {
+        plot.className = 'plot plotskel'; plot.textContent = ' ';
+        bestPlot(it).then(function (r) {
+          if (!document.body.contains(plot)) return;
+          plot.className = 'plot';
+          if (r) { plot.textContent = r.x; return; }
+          var old = (it.plot && plotCache[it.plot]) || '';
+          if (old) { plot.textContent = old; return; }
+          if (!it.plot) { plot.remove(); return; }
+          plot.textContent = it.plot; plot.setAttribute('dir', 'auto');
+          gtranslate(it.plot).then(function (he) { if (he && document.body.contains(plot)) { plot.textContent = he; plot.setAttribute('dir', 'rtl'); setPlot(it.plot, he); } });
+        });
+      }
       var why = it.status === 'watching' ? (info && info.next ? 'להמשיך: עונה ' + info.next[0] + ' פרק ' + info.next[1] : 'להמשיך לצפות') : 'מהרשימה שלך';
       pickBox.appendChild(h('div', { class: 'tcard' },
         h('a', { href: '#/i/' + it.id, class: 'tposter' }, poster(it)),
