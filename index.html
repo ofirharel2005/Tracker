@@ -240,7 +240,7 @@ input::placeholder { color: var(--muted); }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 7';
+  var APP_VERSION = '19.12.2026 גרסה 8';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -715,8 +715,8 @@ input::placeholder { color: var(--muted); }
     }));
     // נמצא בעברית אבל בלי מזהה IMDb: מחפשים לפי השם האנגלי
     var extra = [];
-    if (metas.filter(Boolean).length < 4 && noTT.length) {
-      var ex = await Promise.all(noTT.slice(0, 2).map(function (n) {
+    if (noTT.length) {
+      var ex = await Promise.all(noTT.slice(0, 3).map(function (n) {
         var p = { s: n.en }; if (sr.type) p.type = sr.type;
         return omdb(p).then(function (j) { return { n: n, list: (j.Search || []).slice(0, 3) }; }).catch(function (e) {
           if (e && (e.message === 'BAD_KEY' || e.message === 'NO_KEY' || e.message === 'LIMIT')) throw e;
