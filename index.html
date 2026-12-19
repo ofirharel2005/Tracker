@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="64"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="65"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -308,6 +308,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .headrow h1 { font-size: 1.7rem; white-space: nowrap; margin-inline-end: 4px; }
 .headrow .statlink { padding: 7px 10px; font-size: .8rem; white-space: nowrap; margin-inline-end: 0; }
 
+.tc { margin-top: 2px; font-size: .72rem; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+
 </style>
 </head>
 <body>
@@ -405,7 +407,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 64';
+  var APP_VERSION = '19.12.2026 גרסה 65';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -837,7 +839,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           setEp(it, info.next[0] + 'x' + info.next[1], { s: true }); toast('סומן: עונה ' + info.next[0] + ' פרק ' + info.next[1]); paintList();
         } }, '+'));
       }
-      return h('a', { class: 'tile', href: '#/i/' + it.id }, box, h('div', { class: 'tt' }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })));
+      var cnt = null;
+      if (info) {
+        var sn = countSeen(it), tt = info.total;
+        if (sn || tt) cnt = h('div', { class: 'tc', text: tt ? sn + '/' + tt + ' פרקים' : sn + ' פרקים נצפו' });
+      }
+      return h('a', { class: 'tile', href: '#/i/' + it.id }, box, h('div', { class: 'tt' }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })), cnt);
     }
     // מסך סקירה: שורה של פוסטרים לכל סטטוס, כמו במסך הבית
     function paintOverview() {
