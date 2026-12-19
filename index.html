@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="37"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="38"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 37';
+  var APP_VERSION = '19.12.2026 גרסה 38';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1050,9 +1050,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (_t && typeof _t === 'object') {
       trStore.he = _t.he || {}; trStore.plot = _t.plot || {};
       // גרסת תרגומים: שמות מדף הבית שתורגמו בעבר בצורה גרועה (ONE PIECE ← "או פיצה") נמחקים ומחושבים מחדש
-      if ((_t.v || 0) < 2) { Object.keys(trStore.he).forEach(function (k) { if (!/^tt\d+$/.test(k)) delete trStore.he[k]; }); }
+      if ((_t.v || 0) < 3) { Object.keys(trStore.he).forEach(function (k) { if (!/^tt\d+$/.test(k)) delete trStore.he[k]; }); }
+      Object.keys(trStore.he).forEach(function (k) { if (/[A-Za-z\u00C0-\u024F]/.test(trStore.he[k]) && !/^[A-Z]{2,4}$/.test(trStore.he[k])) delete trStore.he[k]; });
     }
-    trStore.v = 2;
+    trStore.v = 3;
   } catch (e) { /* מתחילים בלי זיכרון */ }
   function trSave() {
     clearTimeout(trTimer);
@@ -1064,17 +1065,29 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       try { localStorage.setItem(TRKEY, JSON.stringify(trStore)); } catch (e) { /* אין מקום, לא נורא */ }
     }, 400);
   }
-  function setHe(id, label) { heLabels[id] = label; trStore.he[id] = label; trSave(); }
+  function setHe(id, label) { label = cleanHe(label); if (!HE.test(label)) return; heLabels[id] = label; trStore.he[id] = label; trSave(); }
   var plotCache = trStore.plot;
   function setPlot(en, he) { plotCache[en] = he; trSave(); }
   Object.keys(trStore.he).forEach(function (k) { if (!/:\s*[A-Za-z]/.test(trStore.he[k])) heLabels[k] = trStore.he[k]; });
   var heTried = {}, heFail = {};
   // שם להצגה במסכי הבית והעונתי: תמיד בעברית. עד שהתרגום מגיע מוצג "…" ולא שם באנגלית או ביפנית
   function homeName(r) {
-    var he = heFix(r.title, heLabels[r.id] || r.he);
+    var he = cleanHe(heFix(r.title, heLabels[r.id] || r.he));
     if (he) return he;
-    if (HE.test(r.title) || heFail[r.id]) return r.title;
+    if (HE.test(r.title)) return cleanHe(r.title);
+    if (heFail[r.id]) return r.title;
     return '…';
+  }
+
+  var LATINX = /[A-Za-z\u00C0-\u024F]/;
+  // שם בעברית שנשארו בו מילים באותיות לטיניות (למשל "אşרף"): מתעתקים אותן לעברית, כדי שלא יהיה ערבוב. קיצורים כמו TV או CSI נשארים
+  function cleanHe(label) {
+    var t = String(label || '');
+    if (!LATINX.test(t) || !HE.test(t)) return t;
+    return t.replace(/[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'’]*/g, function (w) {
+      if (/^[A-Z]{2,4}$/.test(w)) return w;
+      return latinToHe(w) || w;
+    });
   }
 
   // גיבוי אחרון לשם בכתב לטיני שאין לו תרגום: תעתיק לאותיות עבריות, כדי שלא יוצג שום דבר באנגלית
@@ -1112,10 +1125,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   // תעתיק של גוגל (אותיות לטיניות לעברית), אם השירות זמין. אחרת נשארים עם התעתיק המקומי
   async function gtranslit(text) {
     try {
-      var r = await fetch('https://inputtools.google.com/request?itc=he-t-i0-und&num=1&cp=0&cs=1&ie=utf-8&oe=utf-8&text=' + encodeURIComponent(text));
+      var plain = String(text).replace(/[şŞ]/g, 'sh').replace(/[çÇ]/g, 'ch').replace(/[ğĞ]/g, 'g').replace(/[ıİ]/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      var r = await fetch('https://inputtools.google.com/request?itc=he-t-i0-und&num=1&cp=0&cs=1&ie=utf-8&oe=utf-8&text=' + encodeURIComponent(plain));
       var j = await r.json();
       var o = j && j[0] === 'SUCCESS' && j[1] && j[1][0] && j[1][0][1] && j[1][0][1][0];
-      return o && HE.test(o) && !/[A-Za-z]/.test(o) ? o : '';
+      return o && HE.test(o) && !LATINX.test(o) ? o : '';
     } catch (e) { return ''; }
   }
   async function tmHeName(id) {
@@ -1240,7 +1254,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         var l3 = await heMachine(x.title);
         if (l3) { setHe(x.id, l3); got = true; return; }
       } catch (e) { /* אין שם בעברית */ }
-      var l4 = (/^[^\u0590-\u05FF]*[A-Za-z\u00C0-\u024F]/.test(x.title) && !/[\u3040-\u9fff\uac00-\ud7af]/.test(x.title) ? await gtranslit(x.title) : '') || latinToHe(x.title);   // אין תרגום: תעתיק לעברית
+      var l4 = latinToHe(x.title);   // אין תרגום: תעתיק מקומי לעברית (יציב ותמיד באותיות עבריות)
       if (l4) { setHe(x.id, l4); got = true; return; }
       heFail[x.id] = 1;   // כתב שאי אפשר לתעתק (יפנית וכו') ולא נמצא תרגום: נציג את השם המקורי
     }));
