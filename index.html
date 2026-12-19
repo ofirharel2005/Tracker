@@ -229,6 +229,18 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .res.sea { position: relative; }
 .res.sea .rank { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; z-index: 2; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--accent-fg); font-size: .78rem; font-weight: 800; display: grid; place-items: center; }
 
+/* עונתי: רשת פוסטרים */
+.seg3 button { padding: 10px 6px; }
+.sgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+@media (min-width: 560px) { .sgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.tile { display: block; text-decoration: none; color: inherit; min-width: 0; }
+.tp { position: relative; }
+.tp .poster { width: 100%; border-radius: 14px; }
+.tw { position: absolute; inset-inline: 0; bottom: 0; padding: 18px 6px 6px; text-align: center; font-size: .72rem; font-weight: 700; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.78)); border-radius: 0 0 14px 14px; z-index: 2; }
+.tm { position: absolute; inset-block-start: 6px; inset-inline-start: 6px; z-index: 2; font-size: .66rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); }
+.tt { margin-top: 6px; font-size: .84rem; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ts { font-size: .74rem; color: var(--muted); }
+
 </style>
 </head>
 <body>
@@ -325,7 +337,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 19';
+  var APP_VERSION = '19.12.2026 גרסה 20';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1245,9 +1257,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
 
   // ---------- מסך: עונתי (הכי מצופים בקרוב) ----------
-  var SEAKEY = 'watchlist-season', seaTab = 'series', seaState = { loading: false };
-  function seaLoad() { try { var d = JSON.parse(localStorage.getItem(SEAKEY) || 'null'); if (d && d.t && d.series) return d; } catch (e) { /* בלי זיכרון */ } return null; }
-  function seaSave(d) { try { localStorage.setItem(SEAKEY, JSON.stringify(d)); } catch (e) { /* אין מקום */ } }
+  var SEAKEY = 'watchlist-season2', seaTab = 'series', seaBusy = { tv: false, mv: false }, seaErr = { tv: '', mv: '' };
+  var seaData = { tv: null, mv: null };
+  try { var _sd = JSON.parse(localStorage.getItem(SEAKEY) || 'null'); if (_sd) seaData = { tv: _sd.tv || null, mv: _sd.mv || null }; } catch (e) { /* בלי זיכרון */ }
+  function seaSave() { try { localStorage.setItem(SEAKEY, JSON.stringify(seaData)); } catch (e) { /* אין מקום */ } }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   async function tvmRetry(path) {
     for (var i = 0; i < 3; i++) {
@@ -1258,12 +1271,19 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
     throw new Error('HTTP 429');
   }
-  // סדרות: פרקים ראשונים של עונה בשבועיים הקרובים (TVmaze), ממוינים לפי פופולריות
+  function isAnime(sh) {
+    var g = sh.genres || [];
+    if (g.indexOf('Anime') >= 0) return true;
+    var jp = sh.language === 'Japanese' || (sh.network && sh.network.country && sh.network.country.code === 'JP') || (sh.webChannel && sh.webChannel.country && sh.webChannel.country.code === 'JP');
+    return !!jp && (sh.type === 'Animation' || g.indexOf('Animation') >= 0);
+  }
+  // סדרות ואנימה: פרקים ראשונים של עונה בשבועיים הקרובים (TVmaze), ממוינים לפי פופולריות
   async function seaSeries() {
-    var days = [], base = new Date();
-    for (var i = 0; i < 14; i++) days.push(ymd(new Date(base.getTime() + i * DAY)));
-    var jobs = [];
-    days.forEach(function (d) { jobs.push('/schedule?country=US&date=' + d); jobs.push('/schedule/web?date=' + d); });
+    var base = new Date(), jobs = [];
+    for (var i = 0; i < 14; i++) {
+      var d = ymd(new Date(base.getTime() + i * DAY));
+      jobs.push('/schedule?country=US&date=' + d); jobs.push('/schedule/web?date=' + d); jobs.push('/schedule?country=JP&date=' + d);
+    }
     var eps = [], idx = 0, fails = 0;
     async function worker() {
       while (idx < jobs.length) {
@@ -1273,29 +1293,36 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
     await Promise.all([worker(), worker(), worker()]);
     if (!eps.length && fails) throw new Error('tvmaze');
-    var byShow = {};
+    var by = {};
     eps.forEach(function (e) {
       var sh = e.show || (e._embedded && e._embedded.show);
       if (!sh || e.number !== 1 || e.type !== 'regular') return;
-      var imdb = sh.externals && sh.externals.imdb;
-      if (!imdb) return;
+      var imdb = sh.externals && sh.externals.imdb, id = imdb || 'tvm:' + sh.id;
       var date = e.airdate || '';
-      if (byShow[imdb] && byShow[imdb].date <= date) return;
-      byShow[imdb] = {
-        id: imdb, title: sh.name, poster: sh.image && (sh.image.medium || sh.image.original) ? String(sh.image.medium || sh.image.original).replace(/^http:/, 'https:') : '',
-        date: date, season: e.season, w: sh.weight || 0, type: 'series'
-      };
+      if (by[id] && by[id].date <= date) return;
+      var img = sh.image && (sh.image.medium || sh.image.original);
+      by[id] = { id: id, title: sh.name, poster: img ? String(img).replace(/^http:/, 'https:') : '', date: date, season: e.season, w: sh.weight || 0, type: 'series', anime: isAnime(sh), year: (sh.premiered || '').slice(0, 4) };
     });
-    return Object.keys(byShow).map(function (k) { return byShow[k]; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 24);
+    var all = Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; });
+    return {
+      t: Date.now(),
+      series: all.filter(function (x) { return !x.anime; }).slice(0, 36),
+      anime: all.filter(function (x) { return x.anime; }).slice(0, 36)
+    };
   }
   // סרטים: מויקינתונים, סרטים שיוצאים ב־75 הימים הקרובים, לפי כמות השפות שיש להם ערך
   async function seaMovies() {
     var a = new Date(), z = new Date(Date.now() + 75 * DAY);
     var q = 'SELECT ?imdb ?fLabel ?d ?s WHERE { ?f wdt:P31 wd:Q11424; wdt:P577 ?d; wdt:P345 ?imdb; wikibase:sitelinks ?s. ' +
       'FILTER(?d >= "' + ymd(a) + 'T00:00:00Z"^^xsd:dateTime && ?d <= "' + ymd(z) + 'T00:00:00Z"^^xsd:dateTime) FILTER(STRSTARTS(?imdb,"tt")) ' +
-      'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY DESC(?s) LIMIT 120';
-    var r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' } });
-    if (!r.ok) throw new Error('HTTP');
+      'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY DESC(?s) LIMIT 150';
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 50000);
+    var r;
+    try {
+      r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' }, signal: ctl ? ctl.signal : undefined });
+    } finally { clearTimeout(timer); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     var j = await r.json(), by = {};
     ((j.results && j.results.bindings) || []).forEach(function (b) {
       var id = b.imdb.value, date = String(b.d.value).slice(0, 10), title = b.fLabel && b.fLabel.value;
@@ -1303,81 +1330,106 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (by[id] && by[id].date <= date) return;
       by[id] = { id: id, title: title, poster: '', date: date, w: parseInt(b.s.value, 10) || 0, type: 'movie' };
     });
-    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; }).slice(0, 20);
+    var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; }).slice(0, 30);
+    if (!list.length) throw new Error('empty');
+    return { t: Date.now(), movies: list };
   }
   async function seaPosters(list) {
     if (!db.settings.apiKey) return false;
     var got = false;
-    for (var i = 0; i < list.length && i < 12; i++) {
+    for (var i = 0; i < list.length; i++) {
       if (list[i].poster) continue;
       try { var j = await omdb({ i: list[i].id }); var p = na(j.Poster); if (p) { list[i].poster = p; got = true; } } catch (e) { break; }
     }
     return got;
   }
+  // פריט בלי קוד IMDb (בעיקר אנימה): מחפשים אותו לפי שם ופותחים
+  async function openByTitle(r) {
+    toast('מחפש…');
+    try {
+      var j = await omdb({ t: r.title, type: 'series', y: r.year || '' });
+      if (j && j.imdbID) { location.hash = '#/i/' + j.imdbID; return; }
+      var j2 = await omdb({ s: r.title, type: 'series' });
+      if (j2 && j2.Search && j2.Search[0]) { location.hash = '#/i/' + j2.Search[0].imdbID; return; }
+    } catch (e) { /* נופלים להודעה */ }
+    toast('לא מצאתי את הסדרה ב־IMDb');
+  }
   function viewSeasonal() {
     var root = h('div', { class: 'view' });
-    var data = seaLoad();
     var tabsEl = h('div', { class: 'seg3' });
-    var listEl = h('div', { class: 'sealist' });
-    var note = h('p', { class: 'muted', style: 'font-size:.85rem;margin:6px 2px 12px', text: 'הכי מצופים בזמן הקרוב: סדרות שעונה חדשה שלהן יוצאת בשבועיים הקרובים, וסרטים שיוצאים ב־75 הימים הקרובים.' });
+    var listEl = h('div');
     root.appendChild(h('h1', { text: 'עונתי' }));
-    root.appendChild(note); root.appendChild(tabsEl); root.appendChild(listEl);
+    root.appendChild(h('p', { class: 'muted', style: 'font-size:.85rem;margin:6px 2px 12px', text: 'הכי מצופים בזמן הקרוב: סדרות ואנימה שעונה חדשה שלהן יוצאת בשבועיים הקרובים, וסרטים שיוצאים ב־75 הימים הקרובים.' }));
+    root.appendChild(tabsEl); root.appendChild(listEl);
     setView(root);
+    var alive = function () { return document.body.contains(listEl); };
 
     function paintTabs() {
       clear(tabsEl);
-      [['series', 'סדרות'], ['movie', 'סרטים']].forEach(function (t) {
+      [['series', 'סדרות'], ['anime', 'אנימה'], ['movie', 'סרטים']].forEach(function (t) {
         tabsEl.appendChild(h('button', { class: seaTab === t[0] ? 'on' : '', onclick: function () { seaTab = t[0]; paintTabs(); paintSea(); } }, t[1]));
       });
     }
     function paintSea() {
       clear(listEl);
-      var list = data ? (seaTab === 'series' ? data.series : data.movies) : null;
-      if (!list) { listEl.appendChild(h('div', { class: 'spin', text: 'טוען…' })); return; }
-      if (!list.length) {
-        listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום כרגע' }), h('p', { text: 'נסה שוב בעוד כמה דקות.' })));
+      var key = seaTab === 'movie' ? 'mv' : 'tv';
+      var d = seaData[key];
+      var list = d ? (seaTab === 'movie' ? d.movies : seaTab === 'anime' ? d.anime : d.series) : null;
+      if (!list) {
+        if (seaErr[key] && !seaBusy[key]) {
+          listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון' }), h('p', { text: 'בדוק חיבור לאינטרנט ונסה שוב. (' + seaErr[key] + ')' }),
+            h('button', { class: 'btn primary', onclick: function () { load(key, true); paintSea(); } }, 'נסה שוב')));
+        } else listEl.appendChild(h('div', { class: 'spin', text: seaTab === 'movie' ? 'טוען סרטים… זה יכול לקחת כמה שניות' : 'טוען…' }));
         return;
       }
-      list.forEach(function (r, i) {
+      if (!list.length) { listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום כרגע' }))); return; }
+      var grid = h('div', { class: 'sgrid' });
+      list.forEach(function (r) {
         var he = heFix(r.title, heLabels[r.id]);
-        var hasHe = he && he !== r.title;
-        var when = r.date ? whenHe(r.date + 'T12:00:00') .replace(/,\s.*$/, '') : '';
-        var sub = r.type === 'series' ? (r.season > 1 ? 'עונה ' + r.season : 'סדרה חדשה') : 'סרט';
+        var name = he && he !== r.title ? he : r.title;
+        var when = r.date ? whenHe(r.date + 'T12:00:00').replace(/,\s.*$/, '').split(' · ')[0] : '';
+        var sub = r.type === 'series' ? (r.season > 1 ? 'עונה ' + r.season : 'חדשה') : '';
         var mine = db.items[r.id];
-        var info = h('div', { class: 'info' },
-          h('b', null, h('bdi', { text: hasHe ? he : r.title })),
-          hasHe ? h('div', { class: 'muted' }, h('bdi', { text: r.title })) : null,
-          h('div', { class: 'muted' }, h('span', { class: 'tag', text: sub })),
-          when ? h('div', { class: 'upc-when', text: when }) : null,
-          mine && mine.status ? h('div', { style: 'margin-top:6px' }, h('span', { class: 'tag s-' + mine.status, text: STATUS[mine.status] })) : null);
-        listEl.appendChild(h('a', { class: 'res sea', href: '#/i/' + r.id }, h('span', { class: 'rank', text: String(i + 1) }), poster(r), info));
+        var tile = h('a', { class: 'tile', href: r.id.indexOf('tvm:') === 0 ? '#/seasonal' : '#/i/' + r.id },
+          h('div', { class: 'tp' }, poster(r),
+            when ? h('span', { class: 'tw', text: when }) : null,
+            mine && mine.status ? h('span', { class: 'tm s-' + mine.status, text: STATUS[mine.status] }) : null),
+          h('div', { class: 'tt' }, h('bdi', { text: name })),
+          sub ? h('div', { class: 'ts', text: sub }) : null);
+        if (r.id.indexOf('tvm:') === 0) tile.addEventListener('click', function (e) { e.preventDefault(); openByTitle(r); });
+        grid.appendChild(tile);
       });
+      listEl.appendChild(grid);
     }
     paintTabs(); paintSea();
 
-    var fresh = data && (Date.now() - data.t < 12 * 3600 * 1000);
-    if (fresh || seaState.loading) { if (data) backfill(); return; }
-    seaState.loading = true;
-    (async function () {
-      var out = { t: Date.now(), series: data ? data.series : null, movies: data ? data.movies : null, errS: '', errM: '' };
-      var res = await Promise.all([
-        seaSeries().catch(function () { return null; }),
-        seaMovies().catch(function () { return null; })
-      ]);
-      if (res[0]) out.series = res[0]; if (res[1]) out.movies = res[1];
-      out.series = out.series || []; out.movies = out.movies || [];
-      seaState.loading = false;
-      data = out; seaSave(out);
-      if (document.body.contains(listEl)) { paintSea(); backfill(); }
-      if (await seaPosters(out.movies)) { seaSave(out); if (document.body.contains(listEl)) paintSea(); }
-    })();
-
     function backfill() {
-      var all = (data.series || []).concat(data.movies || []);
+      var all = [];
+      ['tv', 'mv'].forEach(function (k) {
+        var d = seaData[k]; if (!d) return;
+        all = all.concat(d.series || [], d.anime || [], d.movies || []);
+      });
       fetchHeLabels(all.map(function (r) { return { id: r.id, title: r.title }; })).then(function (got) {
-        if (got && document.body.contains(listEl)) paintSea();
+        if (got && alive()) paintSea();
       });
     }
+    async function load(key, force) {
+      var d = seaData[key];
+      if (d && !force && Date.now() - d.t < 12 * 3600 * 1000) return;
+      if (seaBusy[key]) return;
+      seaBusy[key] = true; seaErr[key] = '';
+      try {
+        var out = key === 'tv' ? await seaSeries() : await seaMovies();
+        seaData[key] = out; seaSave();
+      } catch (e) { seaErr[key] = String((e && e.message) || e).slice(0, 40); }
+      seaBusy[key] = false;
+      if (alive()) { paintSea(); backfill(); }
+      if (key === 'mv' && seaData.mv && await seaPosters(seaData.mv.movies)) { seaSave(); if (alive()) paintSea(); }
+    }
+    if (seaData.tv || seaData.mv) backfill();
+    load('tv'); load('mv');
+    // סרטים ששמורים בלי פוסטרים (למשל בגלל תקלה קודמת): משלימים
+    if (seaData.mv && !seaBusy.mv) seaPosters(seaData.mv.movies).then(function (g) { if (g) { seaSave(); if (alive()) paintSea(); } });
   }
 
   // ---------- תמונות פרקים (TVmaze, חינמי ובלי מפתח) ----------
