@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="32"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="33"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -359,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 32';
+  var APP_VERSION = '19.12.2026 גרסה 33';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2728,6 +2729,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   async function init() {
     await loadDB();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        return navigator.serviceWorker.ready.then(function () {
+          // עדכון ברקע גם כשהאפליקציה סגורה (עובד רק כשהאפליקציה מותקנת, ו-Chrome קובע את התדירות)
+          if (reg.periodicSync && reg.periodicSync.register) return reg.periodicSync.register('refresh', { minInterval: 60 * 60 * 1000 });
+        });
+      }).catch(function () { /* לא נתמך, ממשיכים רגיל */ });
+    }
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { saveNow(); saveUINow(); } });
     window.addEventListener('pagehide', function () { saveNow(); saveUINow(); });
     restoreUI();
