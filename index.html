@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="74"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="75"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -354,9 +354,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .trow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .trow:first-of-type { border-top: 0; }
 .offbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; text-align: center; font-size: .82rem; background: var(--surface2); color: var(--fg); border-bottom: 1px solid var(--line); }
-.brand .tonbtn, .brand .calbtn { width: 44px; height: 44px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--accent-ink); display: grid; place-items: center; }
+.brand .tonbtn, .brand .calbtn, .brand .seabtn { width: 44px; height: 44px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--accent-ink); display: grid; place-items: center; }
 .brand .tonbtn { margin-inline-start: auto; }
 .brand .tonbtn + .calbtn { margin-inline-start: 0; }
+.brand .calbtn + .seabtn { margin-inline-start: 0; }
 .resume { margin: 12px 0 4px; padding: 12px 14px; border-radius: var(--r); background: var(--surface2); border: 1px solid var(--line); }
 .resume .rtxt { display: flex; flex-direction: column; margin-bottom: 10px; }
 .resume .rtxt b { font-size: 1.05rem; }
@@ -415,7 +416,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 <nav id="nav" aria-label="ניווט ראשי">
   <a href="#/" data-tab="home"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V19a1 1 0 0 0 1 1h3.5v-5h3v5H17a1 1 0 0 0 1-1V9.5"/></svg><span>בית</span></a>
   <a href="#/library" data-tab="lib"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>הספרייה</span></a>
-  <a href="#/seasonal" data-tab="seasonal"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>עונתי</span></a>
   <a href="#/search" data-tab="search"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>חיפוש</span></a>
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
@@ -506,7 +506,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 74';
+  var APP_VERSION = '19.12.2026 גרסה 75';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2992,7 +2992,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var kit = tileKit(alive);
     var hs = h('a', { class: 'homesearch', href: '#/search' });
     hs.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>חיפוש סדרה, סרט או אנימה…</span>';
-    root.appendChild(h('div', { class: 'brand' }, h('img', { src: 'wl-192.png', alt: '', width: '44', height: '44' }), h('b', { text: 'Watchlist' }), h('a', { class: 'tonbtn', href: '#/tonight', 'aria-label': 'מה לראות הערב', title: 'מה לראות הערב' }), h('a', { class: 'calbtn', href: '#/week', 'aria-label': 'לוח פרקים', title: 'לוח פרקים' })));
+    root.appendChild(h('div', { class: 'brand' }, h('img', { src: 'wl-192.png', alt: '', width: '44', height: '44' }), h('b', { text: 'Watchlist' }), h('a', { class: 'tonbtn', href: '#/tonight', 'aria-label': 'מה לראות הערב', title: 'מה לראות הערב' }), h('a', { class: 'calbtn', href: '#/week', 'aria-label': 'לוח פרקים', title: 'לוח פרקים' }), h('a', { class: 'seabtn', href: '#/seasonal', 'aria-label': 'עונתי', title: 'עונתי' })));
     root.appendChild(hs); root.appendChild(tabsEl); root.appendChild(body);
     setView(root);
     function paintTabs() {
@@ -3082,6 +3082,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     paintTabs(); paint();
     var tb = root.querySelector('.tonbtn');
     if (tb) tb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>';
+    var sb = root.querySelector('.seabtn');
+    if (sb) sb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>';
     var cb = root.querySelector('.calbtn');
     if (cb) cb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>';
     homeCb = function () { if (alive()) paint(); else homeCb = null; };
