@@ -340,7 +340,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 23';
+  var APP_VERSION = '19.12.2026 גרסה 24';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -895,6 +895,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   async function searchHebrew(my) {
     var q = sr.q, lists;
     var safe = function (p) { return p.catch(function () { return null; }); };
+    var variants = heVariants(q);
+    var varP = Promise.all(variants.map(function (v) {
+      return Promise.all([
+        safe(wd('action=wbsearchentities&type=item&limit=6&language=he&uselang=he&search=' + encodeURIComponent(v))),
+        safe(wd('action=query&list=search&srlimit=6&srsearch=' + encodeURIComponent(v + ' haswbstatement:P31=Q5398426')))
+      ]);
+    }));
     lists = await Promise.all([
       safe(wd('action=wbsearchentities&type=item&limit=10&language=he&uselang=he&search=' + encodeURIComponent(q))),
       safe(wd('action=query&list=search&srlimit=10&srsearch=' + encodeURIComponent(q + ' haswbstatement:P31=Q5398426'))),
@@ -905,18 +912,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var a = wdIds(lists[0]), se = wdIds(lists[1]), m = wdIds(lists[2]);
     var wk = wikiPages(lists[3]), wq = [], wkHe = {};
     wk.forEach(function (p) { if (p.q) { wq.push(p.q); wkHe[p.q] = p.he; } });
-    var vars = await Promise.all(heVariants(q).map(function (v) {
-      return Promise.all([
-        safe(wd('action=wbsearchentities&type=item&limit=6&language=he&uselang=he&search=' + encodeURIComponent(v))),
-        safe(wd('action=query&list=search&srlimit=6&srsearch=' + encodeURIComponent(v + ' haswbstatement:P31=Q5398426')))
-      ]);
-    }));
+    var vars = await varP;
     vars.forEach(function (p) { a = a.concat(wdIds(p[0])); se = se.concat(wdIds(p[1])); });
     // סדרות ראשונות כשמבקשים סדרות, אחרת ערבוב כדי שלא יישארו רק סרטים
     var order = [];
     var srcs = sr.type === 'series' ? [se, a, wq, m] : (sr.type === 'movie' ? [m, a, wq, se] : [a, se, wq, m]);
     for (var k = 0; k < 10; k++) srcs.forEach(function (l) { if (l[k] && order.indexOf(l[k]) < 0) order.push(l[k]); });
-    order = order.slice(0, 20);
+    order = order.slice(0, 14);
     sr.diag = 'ויקינתונים ' + a.length + '/' + se.length + '/' + m.length + ' | ויקיפדיה ' + wk.length + ' | פריטים ' + order.length;
     if (!order.length && !wk.length) throw new Error('NOTFOUND');
     var ents = {};
@@ -933,10 +935,18 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (!tt && en && en.labels && en.labels.en && noTT.length < 3 && !noTT.some(function (n) { return n.en === en.labels.en.value; })) noTT.push({ en: en.labels.en.value, he: (en.labels.he && en.labels.he.value) || '' });
       if (!tt || seenId[tt]) return;
       seenId[tt] = 1;
-      hits.push({ id: tt, label: (en.labels && en.labels.he && en.labels.he.value) || wkHe[qid] || '' });
+      var isSer = !!(en.claims && en.claims.P31 && en.claims.P31.some(function (c) { var v = c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value; return v && (v.id === 'Q5398426' || v.id === 'Q63952888'); }));
+      hits.push({ id: tt, type: isSer ? 'series' : 'movie', label: (en.labels && en.labels.he && en.labels.he.value) || wkHe[qid] || '' });
     });
     hits = hits.slice(0, 8);
     sr.diag += ' | עם IMDb ' + hits.length;
+    // מראים מיד את מה שכבר ידוע (שם בעברית), ואת הפוסטרים והפרטים משלימים כשמגיעים מ־OMDb
+    if (my === sr.seq && hits.length) {
+      if (sr.reset) { sr.results = []; sr.reset = false; }
+      sr.results = hits.map(function (x) { return { id: x.id, type: x.type, title: x.label || x.id, year: '', poster: '', he: x.label, pending: true }; })
+        .filter(function (x) { return !sr.type || x.type === sr.type; });
+      sr.loading = true; paintResults();
+    }
     var metas = await Promise.all(hits.map(function (x) {
       return omdb({ i: x.id, plot: 'short' }).then(function (d) { return { x: x, d: d }; }).catch(function (e) {
         if (e && (e.message === 'BAD_KEY' || e.message === 'NO_KEY' || e.message === 'LIMIT')) throw e;
@@ -958,6 +968,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     sr.diag += ' | בלי IMDb ' + noTT.length + ' | נוספו ' + extra.length;
     if (my !== sr.seq) return;
     if (sr.reset) { sr.results = []; sr.reset = false; }
+    sr.results = sr.results.filter(function (x) { return !x.pending; });
     extra.forEach(function (x) {
       var r = x.r;
       if (r.Type !== 'movie' && r.Type !== 'series') return;
@@ -1176,7 +1187,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     sr.seq++;
     // מראה "מחפש…" מיד, ושולח את הבקשה אחרי הפסקה קצרה בהקלדה
     sr.loading = true; sr.err = ''; sr.errCode = ''; sr.diag = ''; sr.done = false; paintResults();
-    searchTimer = setTimeout(function () { startSearch(false); }, now ? 0 : (HE.test(q) ? 450 : 300));
+    searchTimer = setTimeout(function () { startSearch(false); }, now ? 0 : (HE.test(q) ? 350 : 220));
   }
 
   async function startSearch(more) {
@@ -1463,6 +1474,32 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     out = out.filter(function (r) { var k = String(r.title).toLowerCase().replace(/[^a-z0-9]/g, ''); if (k && seenT[k]) return false; seenT[k] = 1; return true; });
     return out.slice(0, 150);
   }
+  var seaCb = null;
+  async function seaLoadKey(key, force) {
+    var d = seaData[key];
+    if (d && !force && Date.now() - d.t < 12 * 3600 * 1000) return;
+    if (seaBusy[key]) return;
+    seaBusy[key] = true; seaErr[key] = '';
+    try {
+      var out = key === 'tv' ? await seaSeries() : key === 'mv' ? await seaMovies() : await seaFuture();
+      seaData[key] = out; seaSave();
+    } catch (e) { seaErr[key] = String((e && e.message) || e).slice(0, 40); }
+    seaBusy[key] = false;
+    if (seaCb) seaCb();
+  }
+  // נתונים מוכנים מראש (נבנים אוטומטית פעם ביום בשרת של GitHub), נטענים מיד ובלי המתנה
+  async function seaPrefetch() {
+    try {
+      var r = await fetch('season.json?t=' + Math.floor(Date.now() / 3600000), { cache: 'no-cache' });
+      if (!r.ok) throw new Error('none');
+      var j = await r.json(), got = false;
+      ['tv', 'wd', 'mv'].forEach(function (k) {
+        if (j[k] && j[k].t && (!seaData[k] || j[k].t > seaData[k].t)) { seaData[k] = j[k]; got = true; }
+      });
+      if (got) { seaSave(); if (seaCb) seaCb(); }
+    } catch (e) { /* אין קובץ מוכן, נטען ישירות */ }
+    seaLoadKey('tv'); seaLoadKey('wd'); seaLoadKey('mv');
+  }
   function viewSeasonal() {
     var root = h('div', { class: 'view' });
     var tabsEl = h('div', { class: 'seg3' });
@@ -1500,10 +1537,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var busy = keys.some(function (k) { return seaBusy[k]; });
       var errs = keys.filter(function (k) { return seaErr[k] && !seaData[k]; });
       if (!list.length) {
-        if (busy) listEl.appendChild(h('div', { class: 'spin', text: 'טוען… בפעם הראשונה זה יכול לקחת כמה שניות' }));
+        if (busy) listEl.appendChild(h('div', { class: 'spin', text: 'טוען…' }));
         else if (errs.length) {
           listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון' }), h('p', { text: 'בדוק חיבור לאינטרנט ונסה שוב. (' + seaErr[errs[0]] + ')' }),
-            h('button', { class: 'btn primary', onclick: function () { keys.forEach(function (k) { load(k, true); }); paintSea(); } }, 'נסה שוב')));
+            h('button', { class: 'btn primary', onclick: function () { keys.forEach(function (k) { seaLoadKey(k, true); }); paintSea(); } }, 'נסה שוב')));
         } else listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום כרגע' })));
         return;
       }
@@ -1545,20 +1582,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       } catch (e) { /* ממשיכים */ }
       heBusy = false;
     }
-    async function load(key, force) {
-      var d = seaData[key];
-      if (d && !force && Date.now() - d.t < 12 * 3600 * 1000) return;
-      if (seaBusy[key]) return;
-      seaBusy[key] = true; seaErr[key] = '';
-      try {
-        var out = key === 'tv' ? await seaSeries() : key === 'mv' ? await seaMovies() : await seaFuture();
-        seaData[key] = out; seaSave();
-      } catch (e) { seaErr[key] = String((e && e.message) || e).slice(0, 40); }
-      seaBusy[key] = false;
-      if (alive()) { paintSea(); backfill(); }
-    }
+    seaCb = function () { if (alive()) { paintSea(); backfill(); } else seaCb = null; };
     backfill();
-    load('tv'); load('wd'); load('mv');
+    seaLoadKey('tv'); seaLoadKey('wd'); seaLoadKey('mv');
   }
 
   // ---------- תמונות פרקים (TVmaze, חינמי ובלי מפתח) ----------
@@ -2067,6 +2093,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     restoreUI();
     go();
     checkNewVersion();
+    setTimeout(seaPrefetch, 1500);
   }
   // בודק מול השרת אם יש גרסה חדשה יותר, ואם כן טוען אותה לבד (כדי שלא תצטרך ?v=)
   function checkNewVersion() {
