@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="44"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="45"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 44';
+  var APP_VERSION = '19.12.2026 גרסה 45';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2291,7 +2291,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   // סדרות ארוכות (כמו וואן פיס): OMDb מחזיר עונה אחת קטועה, אז משלימים את כל העונות והפרקים מ־TVmaze
   var tvmChecked = {};
-  var tvmWhy = {};
+  var tvmWhy = {}, regroupedIds = {};
   function groupEps(list, by) { list.forEach(function (x) { (by[x.s] = by[x.s] || []).push({ e: x.e, t: x.t, d: x.d || '', ir: '' }); }); return by; }
   async function fetchTvmaze(it) {
     var show = null;
@@ -2340,13 +2340,20 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (!list) { try { list = await fetchTvmaze(it); if (!list) why.push(tvmWhy[it.id] || 'TVmaze לא מכיר פרקים לסדרה'); } catch (e) { why.push('אין חיבור ל־TVmaze'); } }
     tvmWhy[it.id] = why.join(' · ');
     if (!list) return false;
+    // סדרות ארוכות מאוד (כמו וואן פיס): מחלקים לכ־11 עונות של 90 עד 130 פרקים, והפרקים ממוספרים ברצף
+    var regroup = list.length >= 300;
+    if (regroup) {
+      list.sort(function (x, y) { return x.s - y.s || x.e - y.e; });
+      var nSeas = Math.max(2, Math.round(list.length / 105)), per = Math.ceil(list.length / nSeas);
+      list = list.map(function (x, i) { return { s: Math.floor(i / per) + 1, e: i + 1, t: x.t, d: x.d }; });
+    }
     var by = groupEps(list, {}), total = list.length;
     var sk = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
     var haveEps = 0, loaded = Object.keys(it.seasons || {}).length;
     Object.keys(it.seasons || {}).forEach(function (k) { haveEps += (it.seasons[k] || []).length; });
     var knownSeasons = Math.max(it.totalSeasons || 0, loaded);
     var capped = Object.keys(it.seasons || {}).some(function (k) { return (it.seasons[k] || []).length >= 100; });   // OMDb חותך עונות ארוכות ל־100 פרקים
-    var better = force || capped || knownSeasons > 60 || sk.length > knownSeasons || (loaded >= knownSeasons && total > haveEps);
+    var better = force || capped || (regroup && !it.regrouped) || knownSeasons > 60 || sk.length > knownSeasons || (loaded >= knownSeasons && total > haveEps);
     if (!better) return false;
     // לא מחליפים אם כבר יש סימונים שלא מתאימים למספור החדש
     var marks = Object.keys(it.ep || {}).filter(function (k) { return it.ep[k].s; });
@@ -2355,14 +2362,15 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     sk.forEach(function (n) { by[n].sort(function (a, b) { return a.e - b.e; }); });
     it.seasons = it.seasons || {};
     sk.forEach(function (n) { it.seasons[n] = by[n]; });
-    it.totalSeasons = sk[sk.length - 1]; it.tvmSeasons = true;
+    it.totalSeasons = sk[sk.length - 1]; it.tvmSeasons = true; it.regrouped = regroup;
+    if (regroup) regroupedIds[it.id] = 1; else delete regroupedIds[it.id];
     if (db.items[it.id]) save();
     return true;
   }
   // הפרק הבא לצפייה והפרק הקרוב שעוד לא שודר
   function epInfo(it) {
     var m = epMeta[it.id], list = [];
-    if (m && m.e && m.e.length) list = m.e.slice();
+    if (m && m.e && m.e.length && !it.regrouped) list = m.e.slice();
     else if (it.seasons) {
       Object.keys(it.seasons).forEach(function (sn) { (it.seasons[sn] || []).forEach(function (e) { list.push([parseInt(sn, 10), e.e, e.d || '']); }); });
     }
@@ -2374,7 +2382,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (!seen && aired && !next) next = e;
       if (!isNaN(t) && t > t0 && !upcoming) upcoming = e;
     });
-    return { total: m && m.e ? m.e.length : 0, next: next, upcoming: upcoming };
+    return { total: it.regrouped ? list.length : (m && m.e ? m.e.length : 0), next: next, upcoming: upcoming };
   }
   function whenHe(stamp) {
     var d = new Date(stamp);
@@ -2386,7 +2394,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     return (rel ? rel + ' · ' : '') + date + time;
   }
   function epThumb(id, season, e) {
-    var u = safeUrl(epImgs[id] && epImgs[id][season + 'x' + e.e]);
+    var u = (regroupedIds[id] || (db.items[id] && db.items[id].regrouped)) ? '' : safeUrl(epImgs[id] && epImgs[id][season + 'x' + e.e]);
     var box = h('div', { class: 'epimg' }, h('span', { text: String(e.e) }));
     if (u) {
       var img = h('img', { src: u, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
