@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="48"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="49"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 48';
+  var APP_VERSION = '19.12.2026 גרסה 49';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2405,7 +2405,16 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       ['want', 'watching', 'watched'].forEach(function (k) {
         st.appendChild(h('button', {
           class: k + (it.status === k ? ' on' : ''), 'aria-pressed': it.status === k ? 'true' : 'false',
-          onclick: function () { ensureItem(it); it.status = k; touch(it); paintActions(); toast('נשמר: ' + STATUS[k]); }
+          onclick: function () {
+            ensureItem(it);
+            if (it.status === k) {   // לחיצה שנייה על אותה אפשרות מורידה אותה
+              it.status = '';
+              var hasMarks = Object.keys(it.ep || {}).some(function (q) { return it.ep[q] && (it.ep[q].s || it.ep[q].r); });
+              if (!it.rating && !hasMarks) { delete db.items[it.id]; saveNow(); toast('הוסר מהרשימות'); }
+              else { touch(it); toast('הסטטוס הוסר'); }
+            } else { it.status = k; touch(it); toast('נשמר: ' + STATUS[k]); }
+            paintActions();
+          }
         }, STATUS[k]));
       });
       actions.appendChild(st);
@@ -2415,6 +2424,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           class: 'btn seenall' + (markBusy ? ' busy' : ''), disabled: markBusy ? 'disabled' : null,
           onclick: function () { markAllSeries(!allDone); }
         }, markBusy ? 'מסמן… (' + markBusy + ')' : allDone ? 'בטל סימון של כל הסדרה' : 'ראיתי הכל (כל הפרקים)'));
+        if (!allDone && !markBusy && Object.keys(it.ep || {}).some(function (q) { return it.ep[q] && it.ep[q].s; })) {
+          actions.appendChild(h('button', { class: 'btn block', onclick: function () { markAllSeries(false); } }, 'בטל סימון של כל הפרקים'));
+        }
       }
       actions.appendChild(h('div', { class: 'myrate' }, h('b', { text: 'הציון שלי' }),
         h('button', {
