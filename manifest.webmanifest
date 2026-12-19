@@ -1,31 +1,79 @@
 {
- "name": "המעקב שלי",
- "short_name": "המעקב שלי",
+ "name": "Watchlist",
+ "short_name": "Watchlist",
  "lang": "he",
  "dir": "rtl",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#06131a",
- "theme_color": "#06131a",
+ "background_color": "#000000",
+ "theme_color": "#06050f",
  "icons": [
   {
    "src": "icon-192.png",
    "sizes": "192x192",
    "type": "image/png",
-   "purpose": "any maskable"
+   "purpose": "any"
   },
   {
    "src": "icon-512.png",
    "sizes": "512x512",
    "type": "image/png",
-   "purpose": "any maskable"
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
   }
  ],
  "shortcuts": [
-  {"name": "חיפוש", "url": "./#/search", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
-  {"name": "הספרייה שלי", "url": "./#/library", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
-  {"name": "סטטיסטיקות", "url": "./#/stats", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
-  {"name": "עונתי", "url": "./#/seasonal", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
+  {
+   "name": "חיפוש",
+   "url": "./#/search",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "הספרייה שלי",
+   "url": "./#/library",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "סטטיסטיקות",
+   "url": "./#/stats",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "עונתי",
+   "url": "./#/seasonal",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
  ]
 }
