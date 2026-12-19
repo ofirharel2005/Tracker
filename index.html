@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="68"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="69"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -370,6 +370,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .mvs { display: inline-flex; gap: 6px; }
 .rc-btn.mv { font-size: .8rem; }
 
+.epskel { pointer-events: none; }
+.epskel i, .epskel .epimg, .epskel .name b, .epskel .name span { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--surface2) 25%, var(--line) 50%, var(--surface2) 75%); background-size: 200% 100%; animation: shim 1.2s linear infinite; color: transparent; }
+.epskel i { width: 26px; height: 26px; border-radius: 50%; }
+.epskel .name b { height: 14px; width: 70%; margin-bottom: 6px; }
+.epskel .name span { height: 10px; width: 40%; }
+@keyframes shim { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .epskel i, .epskel .epimg, .epskel .name b, .epskel .name span { animation: none; } }
+
 </style>
 </head>
 <body>
@@ -467,7 +475,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 68';
+  var APP_VERSION = '19.12.2026 גרסה 69';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -733,8 +741,49 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       return r;
     }).catch(function (e) { delete tidPending[it.id]; throw e; }));
   }
-  async function loadSeason(it, n) {
+  // מטמון עונות: פתיחה שנייה של סדרה מיידית, והטעינה מתחילה כבר ברגע שנוגעים בסדרה
+  var SEAKEY2 = 'watchlist-seacache', seaCache = {}, seaPending = {}, seaT = 0;
+  try { seaCache = JSON.parse(localStorage.getItem(SEAKEY2) || '{}') || {}; } catch (e) { seaCache = {}; }
+  function seaStore(it, n, eps, tm) {
+    var c = seaCache[it.id] || (seaCache[it.id] = { s: {}, tm: false, t: 0 });
+    c.s[n] = { t: now(), e: eps }; c.tm = c.tm || !!tm; c.t = now();
+    clearTimeout(seaT);
+    seaT = setTimeout(seaFlush, 600);
+  }
+  function seaFlush() {
+    clearTimeout(seaT);
+    var ks = Object.keys(seaCache).sort(function (a, b) { return seaCache[b].t - seaCache[a].t; });
+    ks.slice(30).forEach(function (k) { delete seaCache[k]; });
+    var txt = JSON.stringify(seaCache);
+    while (txt.length > 1500000 && ks.length > 3) { delete seaCache[ks.pop()]; txt = JSON.stringify(seaCache); }
+    try { localStorage.setItem(SEAKEY2, txt); } catch (e) { /* אין מקום */ }
+  }
+  function seaApply(it, n) {
+    var c = seaCache[it.id], x = c && c.s && c.s[n];
+    if (!x || now() - x.t > 12 * 3600 * 1000) return false;
     it.seasons = it.seasons || {};
+    it.seasons[n] = x.e.map(function (e) { return Object.assign({}, e); });
+    if (c.tm) it.tmdbSeasons = true;
+    return true;
+  }
+  function prefetchSeason(id, n) {
+    var base = db.items[id] || metaCache[id] || stubs[id];
+    if (!base || base.type !== 'series' || !/^tt\d+$/.test(id)) return Promise.resolve();
+    n = n || 1;
+    var pk = id + ':' + n;
+    if (seaPending[pk]) return seaPending[pk];
+    var tmp = { id: id, type: 'series', title: base.title, seasons: {}, ep: {} };
+    if ((db.items[id] && db.items[id].seasons && db.items[id].seasons[n]) || seaApply(tmp, n)) return Promise.resolve();
+    if (!tmKey() && !db.settings.apiKey) return Promise.resolve();
+    return (seaPending[pk] = loadSeason(tmp, n, true).catch(function () { /* ננסה בפתיחה */ }).then(function () { delete seaPending[pk]; }));
+  }
+  async function loadSeason(it, n, noWait) {
+    it.seasons = it.seasons || {};
+    if (it.type === 'series') {
+      var pk = it.id + ':' + n;
+      if (!noWait && seaPending[pk]) { try { await seaPending[pk]; } catch (e) { /* ממשיכים */ } }
+      if (!it.seasons[n] && seaApply(it, n)) return;
+    }
     if (tmKey() && it.type === 'series') {
       try {
         var ref = await tmFind(it);
@@ -747,6 +796,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
               return { e: e.episode_number, t: !e.name || /^(episode|פרק)\s*\d+$/i.test(e.name) ? 'פרק ' + e.episode_number : e.name, d: e.air_date || '', ir: (o && o.ir) || '', im: e.still_path ? 'https://image.tmdb.org/t/p/w300' + e.still_path : '' };
             });
             it.tmdbSeasons = true;
+            seaStore(it, n, it.seasons[n], true);
             if (db.items[it.id]) save();
             return;
           }
@@ -758,7 +808,19 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       return { e: parseInt(e.Episode, 10) || 0, t: na(e.Title) || 'פרק ' + e.Episode, d: na(e.Released), ir: na(e.imdbRating) };
     });
     if (!it.totalSeasons) it.totalSeasons = parseInt(j.totalSeasons, 10) || 0;
+    seaStore(it, n, it.seasons[n], false);
     if (db.items[it.id]) save();
+  }
+  // מחמם ברקע את העונה הנוכחית של הסדרות שבספרייה, כדי שייפתחו מיד
+  async function seasonWarm() {
+    if (!tmKey() || navigator.onLine === false) return;
+    var list = Object.keys(db.items).map(function (k) { return db.items[k]; }).filter(function (i) { return i.type === 'series' && (i.status === 'watching' || i.status === 'want') && /^tt\d+$/.test(i.id); })
+      .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }).slice(0, 16);
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i], sn = 1;
+      Object.keys(it.ep || {}).forEach(function (k) { if (it.ep[k].s) sn = Math.max(sn, parseInt(k, 10) || 1); });
+      if (!(it.seasons && it.seasons[sn])) { try { await loadSeason(it, sn, true); } catch (e) { /* ממשיכים */ } await sleep(150); }
+    }
   }
   // מספר העונות האמיתי (מ־TMDB), כדי שגם סדרות ארוכות יציגו את כל העונות
   async function tmSeasonCount(it) {
@@ -3322,7 +3384,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           list.appendChild(h('button', { class: 'btn', onclick: function () { delete seasonErr[key]; paintEps(); } }, 'נסה שוב'));
           return;
         }
-        list.appendChild(h('div', { class: 'spin', text: 'טוען עונה ' + sel + '…' }));
+        for (var sk = 0; sk < 5; sk++) list.appendChild(h('div', { class: 'ep epskel', 'aria-hidden': 'true' }, h('i'), h('div', { class: 'epimg' }), h('div', { class: 'name' }, h('b', { text: ' ' }), h('span', { text: ' ' }))));
         if (!seasonBusy[key]) {
           seasonBusy[key] = true;
           loadSeason(it, sel).catch(function (e) {
@@ -4173,8 +4235,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         });
       }).catch(function () { /* לא נתמך, ממשיכים רגיל */ });
     }
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { saveNow(); saveUINow(); } });
-    window.addEventListener('pagehide', function () { saveNow(); saveUINow(); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { saveNow(); saveUINow(); seaFlush(); } });
+    window.addEventListener('pagehide', function () { saveNow(); saveUINow(); seaFlush(); });
     restoreUI();
     try { var sp = localStorage.getItem('watchlist-pal'); if (sp) applyPalette(sp); } catch (e) { /* ממשיכים */ }
     // פס "אין אינטרנט": האפליקציה ממשיכה לעבוד עם מה ששמור בטלפון
@@ -4186,6 +4248,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     syncNow(false);
     checkNewVersion();
     startBgRefresh();
+    document.addEventListener('pointerdown', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href^="#/i/tt"]') : null;
+      if (a) prefetchSeason(a.getAttribute('href').slice(4));
+    }, true);
+    setTimeout(seasonWarm, 2500);
     setTimeout(seaPrefetch, 1500);
     setTimeout(homePreload, 800);
   }
