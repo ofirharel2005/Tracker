@@ -241,6 +241,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .tt { margin-top: 6px; font-size: .84rem; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ts { font-size: .74rem; color: var(--muted); }
 
+.sgh { font-size: 1.05rem; margin: 20px 2px 10px; color: var(--accent-ink); }
+.sgh:first-child { margin-top: 6px; }
+
 </style>
 </head>
 <body>
@@ -337,7 +340,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 20';
+  var APP_VERSION = '19.12.2026 גרסה 21';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1256,11 +1259,21 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   }
 
 
-  // ---------- מסך: עונתי (הכי מצופים בקרוב) ----------
-  var SEAKEY = 'watchlist-season2', seaTab = 'series', seaBusy = { tv: false, mv: false }, seaErr = { tv: '', mv: '' };
-  var seaData = { tv: null, mv: null };
-  try { var _sd = JSON.parse(localStorage.getItem(SEAKEY) || 'null'); if (_sd) seaData = { tv: _sd.tv || null, mv: _sd.mv || null }; } catch (e) { /* בלי זיכרון */ }
+  // ---------- מסך: עונתי (כל מה שהוכרז ומוכר, גם לשנה-שנתיים קדימה) ----------
+  var SEAKEY = 'watchlist-season3', SPKEY = 'watchlist-sposter';
+  var seaTab = 'series', seaBusy = { tv: false, mv: false, wd: false }, seaErr = { tv: '', mv: '', wd: '' };
+  var seaData = { tv: null, mv: null, wd: null }, spCache = {};
+  try { var _sd = JSON.parse(localStorage.getItem(SEAKEY) || 'null'); if (_sd) seaData = { tv: _sd.tv || null, mv: _sd.mv || null, wd: _sd.wd || null }; } catch (e) { /* בלי זיכרון */ }
+  try { spCache = JSON.parse(localStorage.getItem(SPKEY) || '{}') || {}; } catch (e) { spCache = {}; }
   function seaSave() { try { localStorage.setItem(SEAKEY, JSON.stringify(seaData)); } catch (e) { /* אין מקום */ } }
+  var spSaveT = 0;
+  function spSave() {
+    clearTimeout(spSaveT);
+    spSaveT = setTimeout(function () {
+      var k = Object.keys(spCache); if (k.length > 400) k.slice(0, k.length - 400).forEach(function (x) { delete spCache[x]; });
+      try { localStorage.setItem(SPKEY, JSON.stringify(spCache)); } catch (e) { /* אין מקום */ }
+    }, 800);
+  }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   async function tvmRetry(path) {
     for (var i = 0; i < 3; i++) {
@@ -1306,60 +1319,112 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var all = Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; });
     return {
       t: Date.now(),
-      series: all.filter(function (x) { return !x.anime; }).slice(0, 36),
-      anime: all.filter(function (x) { return x.anime; }).slice(0, 36)
+      series: all.filter(function (x) { return !x.anime; }).slice(0, 40).map(function (x) { x.src = 'tv'; return x; }),
+      anime: all.filter(function (x) { return x.anime; }).slice(0, 40).map(function (x) { x.src = 'tv'; return x; })
     };
   }
-  // סרטים: מויקינתונים, סרטים שיוצאים ב־75 הימים הקרובים, לפי כמות השפות שיש להם ערך
-  async function seaMovies() {
-    var a = new Date(), z = new Date(Date.now() + 75 * DAY);
-    var q = 'SELECT ?imdb ?fLabel ?d ?s WHERE { ?f wdt:P31 wd:Q11424; wdt:P577 ?d; wdt:P345 ?imdb; wikibase:sitelinks ?s. ' +
-      'FILTER(?d >= "' + ymd(a) + 'T00:00:00Z"^^xsd:dateTime && ?d <= "' + ymd(z) + 'T00:00:00Z"^^xsd:dateTime) FILTER(STRSTARTS(?imdb,"tt")) ' +
-      'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY DESC(?s) LIMIT 150';
+  async function sparql(q) {
     var ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 50000);
-    var r;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 55000);
     try {
-      r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' }, signal: ctl ? ctl.signal : undefined });
+      var r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' }, signal: ctl ? ctl.signal : undefined });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var j = await r.json();
+      return (j.results && j.results.bindings) || [];
     } finally { clearTimeout(timer); }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    var j = await r.json(), by = {};
-    ((j.results && j.results.bindings) || []).forEach(function (b) {
-      var id = b.imdb.value, date = String(b.d.value).slice(0, 10), title = b.fLabel && b.fLabel.value;
+  }
+  // כל מה שהוכרז ב־Wikidata בשנתיים הקרובות ויש לו מספיק ערכים בשפות (מדד לכך שהוא מוכר)
+  async function seaWikidata(kind) {
+    var types = { movie: 'wd:Q11424', series: 'wd:Q5398426', anime: 'wd:Q63952888' };
+    var a = new Date(Date.now() - 2 * DAY), z = new Date(Date.now() + 730 * DAY);
+    var dateProp = kind === 'movie' ? 'wdt:P577' : 'wdt:P580|wdt:P577';
+    var q = 'SELECT ?f ?imdb ?fLabel ?heL ?d ?s ?img WHERE { ?f wdt:P31 ' + types[kind] + '; ' + dateProp + ' ?d; wikibase:sitelinks ?s. FILTER(?s >= 5) ' +
+      'FILTER(?d >= "' + ymd(a) + 'T00:00:00Z"^^xsd:dateTime && ?d <= "' + ymd(z) + 'T00:00:00Z"^^xsd:dateTime) ' +
+      (kind === 'series' ? 'MINUS { ?f wdt:P31 wd:Q63952888 } ' : '') +
+      'OPTIONAL { ?f wdt:P345 ?imdb } OPTIONAL { ?f wdt:P18 ?img } OPTIONAL { ?f rdfs:label ?heL FILTER(LANG(?heL) = "he") } ' +
+      'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY DESC(?s) LIMIT 250';
+    var rows = await sparql(q), by = {};
+    rows.forEach(function (b) {
+      var qid = String(b.f.value).split('/').pop();
+      var imdb = b.imdb && /^tt\d+$/.test(b.imdb.value) ? b.imdb.value : '';
+      var id = imdb || 'wd:' + qid, date = String(b.d.value).slice(0, 10), title = b.fLabel && b.fLabel.value;
       if (!title || /^Q\d+$/.test(title)) return;
-      if (by[id] && by[id].date <= date) return;
-      by[id] = { id: id, title: title, poster: '', date: date, w: parseInt(b.s.value, 10) || 0, type: 'movie' };
+      var img = b.img && b.img.value ? String(b.img.value).replace(/^http:/, 'https:') + (/\?/.test(b.img.value) ? '' : '?width=300') : '';
+      var prev = by[id];
+      if (prev && prev.date <= date) return;
+      by[id] = { id: id, title: title, he: b.heL && HE.test(b.heL.value) ? b.heL.value : '', poster: img, date: date, w: parseInt(b.s.value, 10) || 0, type: kind === 'movie' ? 'movie' : 'series', anime: kind === 'anime', src: 'wd', year: date.slice(0, 4) };
     });
-    var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; }).slice(0, 30);
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return y.w - x.w; }).slice(0, 80);
+  }
+  async function seaMovies() {
+    var list = await seaWikidata('movie');
     if (!list.length) throw new Error('empty');
     return { t: Date.now(), movies: list };
   }
-  async function seaPosters(list) {
-    if (!db.settings.apiKey) return false;
-    var got = false;
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].poster) continue;
-      try { var j = await omdb({ i: list[i].id }); var p = na(j.Poster); if (p) { list[i].poster = p; got = true; } } catch (e) { break; }
-    }
-    return got;
+  async function seaFuture() {
+    var res = await Promise.all([seaWikidata('series').catch(function () { return null; }), seaWikidata('anime').catch(function () { return null; })]);
+    if (!res[0] && !res[1]) throw new Error('wikidata');
+    return { t: Date.now(), series: res[0] || [], anime: res[1] || [] };
   }
-  // פריט בלי קוד IMDb (בעיקר אנימה): מחפשים אותו לפי שם ופותחים
+  // פריט בלי קוד IMDb: מחפשים אותו לפי שם ופותחים
   async function openByTitle(r) {
     toast('מחפש…');
+    var ty = r.type === 'movie' ? 'movie' : 'series';
     try {
-      var j = await omdb({ t: r.title, type: 'series', y: r.year || '' });
+      var j = await omdb({ t: r.title, type: ty });
       if (j && j.imdbID) { location.hash = '#/i/' + j.imdbID; return; }
-      var j2 = await omdb({ s: r.title, type: 'series' });
+    } catch (e) { /* ממשיכים לחיפוש */ }
+    try {
+      var j2 = await omdb({ s: r.title, type: ty });
       if (j2 && j2.Search && j2.Search[0]) { location.hash = '#/i/' + j2.Search[0].imdbID; return; }
     } catch (e) { /* נופלים להודעה */ }
-    toast('לא מצאתי את הסדרה ב־IMDb');
+    toast('לא מצאתי את זה ב־IMDb');
+  }
+  var spQueue = [], spRun = false;
+  function spFetch(r, apply) {
+    spQueue.push([r, apply]);
+    if (spRun) return;
+    spRun = true;
+    (async function () {
+      while (spQueue.length) {
+        var it = spQueue.shift(), rr = it[0];
+        try { var j = await omdb({ i: rr.id }); var p = na(j.Poster); if (p) { spCache[rr.id] = p; spSave(); it[1](p); } else { spCache[rr.id] = ''; } }
+        catch (e) { if (String(e && e.message) === 'NO_KEY') break; }
+        await new Promise(function (ok) { setTimeout(ok, 120); });
+      }
+      spRun = false;
+    })();
+  }
+  function bucketOf(date) {
+    var d = (Date.parse(date + 'T12:00:00') - Date.now()) / DAY;
+    return d <= 14 ? 0 : d <= 90 ? 1 : d <= 365 ? 2 : 3;
+  }
+  var BUCKETS = ['בשבועיים הקרובים', 'בשלושת החודשים הקרובים', 'עד שנה מהיום', 'מעבר לשנה'];
+  function dateChip(date, far) {
+    var d = new Date(date + 'T12:00:00');
+    if (isNaN(d.getTime())) return '';
+    var days = (d.getTime() - Date.now()) / DAY;
+    if (days < 14) return whenHe(date + 'T12:00:00').replace(/,\s.*$/, '').split(' · ')[0];
+    if (/-01-01$/.test(date)) return String(d.getFullYear());
+    if (/-01$/.test(date)) return d.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
+    return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: far ? 'numeric' : undefined });
+  }
+  function seaList(tab) {
+    var out = [];
+    if (tab === 'movie') { if (seaData.mv) out = seaData.mv.movies.slice(); }
+    else {
+      var k = tab === 'anime' ? 'anime' : 'series', seen = {};
+      [seaData.tv, seaData.wd].forEach(function (d) { if (d && d[k]) d[k].forEach(function (r) { if (!seen[r.id]) { seen[r.id] = 1; out.push(r); } }); });
+    }
+    return out;
   }
   function viewSeasonal() {
     var root = h('div', { class: 'view' });
     var tabsEl = h('div', { class: 'seg3' });
     var listEl = h('div');
+    var titleEls = {}, io = null;
     root.appendChild(h('h1', { text: 'עונתי' }));
-    root.appendChild(h('p', { class: 'muted', style: 'font-size:.85rem;margin:6px 2px 12px', text: 'הכי מצופים בזמן הקרוב: סדרות ואנימה שעונה חדשה שלהן יוצאת בשבועיים הקרובים, וסרטים שיוצאים ב־75 הימים הקרובים.' }));
+    root.appendChild(h('p', { class: 'muted', style: 'font-size:.85rem;margin:6px 2px 12px', text: 'כל מה שהוכרז ומוכר, גם לשנה-שנתיים קדימה: סדרות, אנימה וסרטים, מסודרים לפי מתי הם יוצאים ומהמוכר לפחות מוכר.' }));
     root.appendChild(tabsEl); root.appendChild(listEl);
     setView(root);
     var alive = function () { return document.body.contains(listEl); };
@@ -1367,51 +1432,80 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     function paintTabs() {
       clear(tabsEl);
       [['series', 'סדרות'], ['anime', 'אנימה'], ['movie', 'סרטים']].forEach(function (t) {
-        tabsEl.appendChild(h('button', { class: seaTab === t[0] ? 'on' : '', onclick: function () { seaTab = t[0]; paintTabs(); paintSea(); } }, t[1]));
+        tabsEl.appendChild(h('button', { class: seaTab === t[0] ? 'on' : '', onclick: function () { seaTab = t[0]; paintTabs(); paintSea(); backfill(); } }, t[1]));
       });
     }
+    function nameOf(r) {
+      var he = heFix(r.title, heLabels[r.id] || r.he);
+      return he && he !== r.title ? he : r.title;
+    }
     function paintSea() {
-      clear(listEl);
-      var key = seaTab === 'movie' ? 'mv' : 'tv';
-      var d = seaData[key];
-      var list = d ? (seaTab === 'movie' ? d.movies : seaTab === 'anime' ? d.anime : d.series) : null;
-      if (!list) {
-        if (seaErr[key] && !seaBusy[key]) {
-          listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון' }), h('p', { text: 'בדוק חיבור לאינטרנט ונסה שוב. (' + seaErr[key] + ')' }),
-            h('button', { class: 'btn primary', onclick: function () { load(key, true); paintSea(); } }, 'נסה שוב')));
-        } else listEl.appendChild(h('div', { class: 'spin', text: seaTab === 'movie' ? 'טוען סרטים… זה יכול לקחת כמה שניות' : 'טוען…' }));
+      clear(listEl); titleEls = {};
+      if (io) io.disconnect();
+      io = (typeof IntersectionObserver === 'function') ? new IntersectionObserver(function (es) {
+        es.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          io.unobserve(en.target);
+          var r = en.target.__r; if (!r || r.poster || spCache[r.id] !== undefined || !/^tt\d+$/.test(r.id) || !db.settings.apiKey) return;
+          spFetch(r, function (p) { var box = en.target.querySelector('.tp'); if (box && !box.querySelector('img')) { var im = h('img', { src: p, alt: '', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); box.querySelector('.poster').appendChild(im); } });
+        });
+      }, { rootMargin: '400px' }) : null;
+      var keys = seaTab === 'movie' ? ['mv'] : ['tv', 'wd'];
+      var list = seaList(seaTab);
+      var busy = keys.some(function (k) { return seaBusy[k]; });
+      var errs = keys.filter(function (k) { return seaErr[k] && !seaData[k]; });
+      if (!list.length) {
+        if (busy) listEl.appendChild(h('div', { class: 'spin', text: 'טוען… בפעם הראשונה זה יכול לקחת כמה שניות' }));
+        else if (errs.length) {
+          listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון' }), h('p', { text: 'בדוק חיבור לאינטרנט ונסה שוב. (' + seaErr[errs[0]] + ')' }),
+            h('button', { class: 'btn primary', onclick: function () { keys.forEach(function (k) { load(k, true); }); paintSea(); } }, 'נסה שוב')));
+        } else listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום כרגע' })));
         return;
       }
-      if (!list.length) { listEl.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום כרגע' }))); return; }
-      var grid = h('div', { class: 'sgrid' });
-      list.forEach(function (r) {
-        var he = heFix(r.title, heLabels[r.id]);
-        var name = he && he !== r.title ? he : r.title;
-        var when = r.date ? whenHe(r.date + 'T12:00:00').replace(/,\s.*$/, '').split(' · ')[0] : '';
-        var sub = r.type === 'series' ? (r.season > 1 ? 'עונה ' + r.season : 'חדשה') : '';
-        var mine = db.items[r.id];
-        var tile = h('a', { class: 'tile', href: r.id.indexOf('tvm:') === 0 ? '#/seasonal' : '#/i/' + r.id },
-          h('div', { class: 'tp' }, poster(r),
-            when ? h('span', { class: 'tw', text: when }) : null,
-            mine && mine.status ? h('span', { class: 'tm s-' + mine.status, text: STATUS[mine.status] }) : null),
-          h('div', { class: 'tt' }, h('bdi', { text: name })),
-          sub ? h('div', { class: 'ts', text: sub }) : null);
-        if (r.id.indexOf('tvm:') === 0) tile.addEventListener('click', function (e) { e.preventDefault(); openByTitle(r); });
-        grid.appendChild(tile);
+      var groups = [[], [], [], []];
+      list.forEach(function (r) { groups[bucketOf(r.date)].push(r); });
+      groups.forEach(function (g, gi) {
+        if (!g.length) return;
+        g.sort(function (x, y) { return (x.src === 'tv' ? 0 : 1) - (y.src === 'tv' ? 0 : 1) || y.w - x.w; });
+        listEl.appendChild(h('h2', { class: 'sgh', text: BUCKETS[gi] }));
+        var grid = h('div', { class: 'sgrid' });
+        g.forEach(function (r) {
+          var when = r.date ? dateChip(r.date, gi >= 2) : '';
+          var sub = r.type === 'series' && r.season > 1 ? 'עונה ' + r.season : '';
+          var mine = db.items[r.id];
+          var pimg = r.poster || spCache[r.id] || '';
+          var tt = h('div', { class: 'tt' }, h('bdi', { text: nameOf(r) }));
+          titleEls[r.id] = tt;
+          var tile = h('a', { class: 'tile', href: /^tt\d+$/.test(r.id) ? '#/i/' + r.id : '#/seasonal' },
+            h('div', { class: 'tp' }, poster({ title: nameOf(r), poster: pimg }),
+              when ? h('span', { class: 'tw', text: when }) : null,
+              mine && mine.status ? h('span', { class: 'tm s-' + mine.status, text: STATUS[mine.status] }) : null),
+            tt, sub ? h('div', { class: 'ts', text: sub }) : null);
+          if (!/^tt\d+$/.test(r.id)) tile.addEventListener('click', function (e) { e.preventDefault(); openByTitle(r); });
+          tile.__r = r;
+          if (io && !pimg) io.observe(tile);
+          grid.appendChild(tile);
+        });
+        listEl.appendChild(grid);
       });
-      listEl.appendChild(grid);
     }
     paintTabs(); paintSea();
 
-    function backfill() {
-      var all = [];
-      ['tv', 'mv'].forEach(function (k) {
-        var d = seaData[k]; if (!d) return;
-        all = all.concat(d.series || [], d.anime || [], d.movies || []);
-      });
-      fetchHeLabels(all.map(function (r) { return { id: r.id, title: r.title }; })).then(function (got) {
-        if (got && alive()) paintSea();
-      });
+    var heBusy = false;
+    async function backfill() {
+      if (heBusy) return; heBusy = true;
+      try {
+        var list = seaList(seaTab).filter(function (r) { return !heLabels[r.id] && !r.he; });
+        for (var i = 0; i < list.length && alive(); i += 10) {
+          var chunk = list.slice(i, i + 10);
+          await fetchHeLabels(chunk.map(function (r) { return { id: r.id, title: r.title }; }));
+          chunk.forEach(function (r) {
+            var el = titleEls[r.id], nm = nameOf(r);
+            if (el && el.firstChild && el.firstChild.textContent !== nm) el.firstChild.textContent = nm;
+          });
+        }
+      } catch (e) { /* ממשיכים */ }
+      heBusy = false;
     }
     async function load(key, force) {
       var d = seaData[key];
@@ -1419,17 +1513,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (seaBusy[key]) return;
       seaBusy[key] = true; seaErr[key] = '';
       try {
-        var out = key === 'tv' ? await seaSeries() : await seaMovies();
+        var out = key === 'tv' ? await seaSeries() : key === 'mv' ? await seaMovies() : await seaFuture();
         seaData[key] = out; seaSave();
       } catch (e) { seaErr[key] = String((e && e.message) || e).slice(0, 40); }
       seaBusy[key] = false;
       if (alive()) { paintSea(); backfill(); }
-      if (key === 'mv' && seaData.mv && await seaPosters(seaData.mv.movies)) { seaSave(); if (alive()) paintSea(); }
     }
-    if (seaData.tv || seaData.mv) backfill();
-    load('tv'); load('mv');
-    // סרטים ששמורים בלי פוסטרים (למשל בגלל תקלה קודמת): משלימים
-    if (seaData.mv && !seaBusy.mv) seaPosters(seaData.mv.movies).then(function (g) { if (g) { seaSave(); if (alive()) paintSea(); } });
+    backfill();
+    load('tv'); load('wd'); load('mv');
   }
 
   // ---------- תמונות פרקים (TVmaze, חינמי ובלי מפתח) ----------
