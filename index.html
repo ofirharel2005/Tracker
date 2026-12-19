@@ -561,7 +561,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 100';
+  var APP_VERSION = '19.12.2026 גרסה 101';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -905,11 +905,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   async function fillTotals() {
     if (navigator.onLine === false) return;
     var list = Object.keys(db.items).map(function (k) { return db.items[k]; })
-      .filter(function (i) { return i.type === 'series' && /^tt\d+$/.test(i.id) && !totTried[i.id] && totalEps(i) === 0; });
+      .filter(function (i) { return i.type === 'series' && /^tt\d+$/.test(i.id) && !totTried[i.id] && (totalEps(i) === 0 || tmKey()); });
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
       totTried[it.id] = true;
       try {
+        // TMDB קובע את מספר העונות האמיתי (IMDb/OMDb לפעמים מחזירים רק עונה 1)
+        if (tmKey()) { try { await tmSeasonCount(it); } catch (e) { /* נשארים עם OMDb */ } }
         if (!it.totalSeasons) {
           var j = await omdb({ i: it.id, plot: 'short' });
           it.totalSeasons = parseInt(j.totalSeasons, 10) || 0;
