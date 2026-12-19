@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="35"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="36"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 35';
+  var APP_VERSION = '19.12.2026 גרסה 36';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1046,7 +1046,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var TRKEY = 'watchlist-tr', trStore = { he: {}, plot: {} }, trTimer = null;
   try {
     var _t = JSON.parse(localStorage.getItem(TRKEY) || 'null');
-    if (_t && typeof _t === 'object') { trStore.he = _t.he || {}; trStore.plot = _t.plot || {}; }
+    if (_t && typeof _t === 'object') {
+      trStore.he = _t.he || {}; trStore.plot = _t.plot || {};
+      // גרסת תרגומים: שמות מדף הבית שתורגמו בעבר בצורה גרועה (ONE PIECE ← "או פיצה") נמחקים ומחושבים מחדש
+      if ((_t.v || 0) < 2) { Object.keys(trStore.he).forEach(function (k) { if (!/^tt\d+$/.test(k)) delete trStore.he[k]; }); }
+    }
+    trStore.v = 2;
   } catch (e) { /* מתחילים בלי זיכרון */ }
   function trSave() {
     clearTimeout(trTimer);
@@ -1146,7 +1151,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (trCache[text] !== undefined) return trCache[text];
     var out = '';
     try {
-      var r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=iw&dt=t&q=' + encodeURIComponent(text));
+      var r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + (/^[\u0000-\u024F\u2000-\u206F\s]+$/.test(text) ? 'en' : 'auto') + '&tl=iw&dt=t&q=' + encodeURIComponent(text));
       var j = await r.json();
       out = ((j && j[0]) || []).map(function (x) { return x && x[0] ? x[0] : ''; }).join('').trim();
     } catch (e) { out = ''; }
@@ -1224,6 +1229,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         var l2 = await heFromTitle(x.id, x.title);
         if (l2) { setHe(x.id, l2); got = true; return; }
       } catch (e) { /* ממשיכים לתרגום */ }
+      if (!/^tt\d+$/.test(x.id) && /^[\u0000-\u024F\u2000-\u206F\s]+$/.test(x.title)) {
+        try {   // שם עברי רשמי לפי השם האנגלי המדויק ב־Wikidata (למשל "Attack on Titan")
+          var lb = await heForBase(x.title);
+          if (lb) { setHe(x.id, lb); got = true; return; }
+        } catch (e) { /* ממשיכים */ }
+      }
       try {
         var l3 = await heMachine(x.title);
         if (l3) { setHe(x.id, l3); got = true; return; }
