@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="95"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="96"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -455,6 +455,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   body.detail #view { max-width: 1200px; }
 }
 
+.resrow { align-items: center; }
+.resrow .resmain { display: flex; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.resrow .allseen { min-height: 40px; padding: 0 10px; font-size: .8rem; flex: 0 0 auto; }
+
 </style>
 </head>
 <body>
@@ -552,7 +556,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 95';
+  var APP_VERSION = '19.12.2026 גרסה 96';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2142,6 +2146,41 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     fetchHeLabels(sr.results.map(function (r) { return { id: r.id, title: r.title }; })).then(function (got) { if (got && my === sr.seq) paintResults(); });
   }
 
+  // "ראיתי הכל" ישירות מהחיפוש: מסמן את הפריט, ולסדרה גם את כל הפרקים (בלי להיכנס לעמוד שלו)
+  async function markSeenFromSearch(r) {
+    var base = stubs[r.id] || { id: r.id, type: r.type === 'movie' ? 'movie' : 'series', title: r.title || r.id, year: r.year || '', poster: r.poster || '' };
+    var it = ensureItem(Object.assign({}, base, { ep: {}, seasons: {} }));
+    if (it.type !== 'series') {
+      it.status = 'watched'; if (!it.watchedAt) it.watchedAt = now();
+      touch(it); toast('סומן כ"ראיתי": ' + (r.title || '')); paintResults(); return;
+    }
+    toast('טוען את כל הפרקים…');
+    try {
+      if (!it.totalSeasons) {
+        var j = await omdb({ i: r.id, plot: 'short' });
+        it.totalSeasons = parseInt(j.totalSeasons, 10) || 0;
+        if (!it.year && j.Year) it.year = j.Year;
+      }
+      var total = Math.min(Math.max(it.totalSeasons || 0, 1), 60);
+      for (var n = 1; n <= total; n++) if (!it.seasons[n]) await loadSeason(it, n, true);
+      var future = false, cnt = 0;
+      Object.keys(it.seasons).forEach(function (sn) {
+        (it.seasons[sn] || []).forEach(function (e) {
+          if (e.d && isFuture(e.d)) { future = true; return; }
+          var k = sn + 'x' + e.e;
+          var o = it.ep[k] || (it.ep[k] = {}); if (!o.s) o.at = now(); o.s = true; cnt++;
+        });
+      });
+      it.status = future ? 'watching' : 'watched';
+      if (!future && !it.watchedAt) it.watchedAt = now();
+      touch(it);
+      toast('סומנו ' + cnt + ' פרקים' + (future ? ' (פרקים שטרם שודרו לא סומנו)' : ''));
+    } catch (e) {
+      toast('לא הצלחתי לטעון את כל העונות: ' + errText(e));
+    }
+    paintResults();
+  }
+
   function paintResults() {
     saveUI();
     if (!resWrap || !document.body.contains(resWrap)) return;
@@ -2167,7 +2206,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var mine = db.items[r.id];
       if (mine && mine.status) info.appendChild(h('div', { style: 'margin-top:6px' }, h('span', { class: 'tag s-' + mine.status, text: STATUS[mine.status] })));
       stub(r);
-      resWrap.appendChild(h('a', { class: 'res', href: '#/i/' + r.id }, poster(r), info));
+      var allBtn = /^tt\d+$/.test(r.id) ? h('button', { class: 'btn allseen', onclick: function () { markSeenFromSearch(r); } }, mine && mine.status === 'watched' ? 'ראיתי ✓' : 'ראיתי הכל') : null;
+      resWrap.appendChild(h('div', { class: 'res resrow' }, h('a', { class: 'resmain', href: '#/i/' + r.id }, poster(r), info), allBtn));
     });
     if (sr.loading) resWrap.appendChild(h('div', { class: 'spin', text: 'מחפש…' }));
     if (sr.err) resWrap.appendChild(h('p', { class: 'err', text: sr.err }));
