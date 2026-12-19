@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="49"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="50"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -263,6 +263,19 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .tmbanner span { font-size: .85rem; color: var(--muted); }
 .seenall { width: 100%; margin: 10px 0 0; background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 700; }
 
+.filters2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -10px 0 18px; }
+.filters2 select { min-height: 42px; font-size: .9rem; padding: 0 10px; }
+.trailer { position: relative; display: block; margin: 14px 0; border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); aspect-ratio: 16/9; color: #fff; }
+.trailer img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.trailer .play { position: absolute; inset: 0; margin: auto; width: 58px; height: 58px; border-radius: 50%; background: rgba(0,0,0,.6); display: grid; place-items: center; font-size: 1.4rem; }
+.trailer b { position: absolute; inset: auto 0 0 0; padding: 22px 14px 10px; background: linear-gradient(transparent, rgba(0,0,0,.75)); font-size: .95rem; }
+.cast { display: flex; gap: 12px; overflow-x: auto; padding: 4px 0 12px; scrollbar-width: none; }
+.cast::-webkit-scrollbar { display: none; }
+.cast .cm { flex: 0 0 auto; width: 76px; text-align: center; font-size: .78rem; line-height: 1.25; }
+.cast .ph { position: relative; width: 76px; height: 76px; border-radius: 50%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; margin-bottom: 6px; color: var(--muted); font-weight: 700; font-size: 1.3rem; }
+.cast .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.notebox textarea.note { width: 100%; box-sizing: border-box; min-height: 84px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: inherit; font: inherit; resize: vertical; }
+
 </style>
 </head>
 <body>
@@ -360,7 +373,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 49';
+  var APP_VERSION = '19.12.2026 גרסה 50';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -635,7 +648,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   // ---------- ניווט ----------
   var token = 0, curHash = '', scrolls = {};
-  var lib = { status: 'all', type: 'all', sort: 'updated', q: '', view: 'list' };
+  var lib = { status: 'all', type: 'all', sort: 'updated', q: '', view: 'list', genre: 'all', decade: 'all', myMin: 0, imdbMin: 0 };
   var selSeason = {};
 
   var UIKEY = 'watchlist-ui', uiTimer = null;
@@ -740,6 +753,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         if (lib.status !== 'all' && i.status !== lib.status) return false;
         if (lib.type !== 'all' && i.type !== lib.type) return false;
         if (q && (i.title + ' ' + (i.heTitle || '')).toLowerCase().indexOf(q) < 0) return false;
+        if (lib.genre !== 'all' && genreHe(i.genre).split(', ').indexOf(lib.genre) < 0) return false;
+        if (lib.decade !== 'all') { var yy = parseInt(i.year, 10) || 0; if (!yy || yy < +lib.decade || yy > +lib.decade + 9) return false; }
+        if (lib.myMin && (i.rating || 0) < lib.myMin) return false;
+        if (lib.imdbMin && (parseFloat(i.imdb) || 0) < lib.imdbMin) return false;
         return true;
       });
       list.sort(function (a, b) {
@@ -800,8 +817,22 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var sortSel = h('select', { 'aria-label': 'מיון', onchange: function () { lib.sort = sortSel.value; paintList(); } },
       sel('updated', 'אחרונים', lib.sort), sel('rating', 'לפי ציון', lib.sort), sel('title', 'לפי שם', lib.sort), sel('year', 'לפי שנה', lib.sort));
 
+    var gset = {}, dset = {};
+    all.forEach(function (i) {
+      if (i.genre) genreHe(i.genre).split(', ').forEach(function (g) { if (g && g !== 'N/A') gset[g] = 1; });
+      var y = parseInt(i.year, 10); if (y) dset[Math.floor(y / 10) * 10] = 1;
+    });
+    var genreSel = h('select', { 'aria-label': 'ז׳אנר', onchange: function () { lib.genre = genreSel.value; paintList(); } },
+      [sel('all', 'כל הז׳אנרים', lib.genre)].concat(Object.keys(gset).sort().map(function (g) { return sel(g, g, lib.genre); })));
+    var decSel = h('select', { 'aria-label': 'שנה', onchange: function () { lib.decade = decSel.value; paintList(); } },
+      [sel('all', 'כל השנים', lib.decade)].concat(Object.keys(dset).sort(function (a, b) { return b - a; }).map(function (d) { return sel(d, 'שנות ה־' + d, lib.decade); })));
+    var myMinSel = h('select', { 'aria-label': 'הציון שלי', onchange: function () { lib.myMin = +myMinSel.value; paintList(); } },
+      [sel('0', 'הציון שלי: הכל', String(lib.myMin))].concat([5, 6, 7, 8, 9].map(function (n) { return sel(String(n), 'הציון שלי ' + n + '+', String(lib.myMin)); })));
+    var imdbMinSel = h('select', { 'aria-label': 'ציון IMDb', onchange: function () { lib.imdbMin = +imdbMinSel.value; paintList(); } },
+      [sel('0', 'ציון IMDb: הכל', String(lib.imdbMin))].concat([6, 7, 8, 9].map(function (n) { return sel(String(n), 'IMDb ' + n + '+', String(lib.imdbMin)); })));
     root.appendChild(segWrap);
     root.appendChild(h('div', { class: 'filters' }, qIn, typeSel, sortSel));
+    root.appendChild(h('div', { class: 'filters2' }, genreSel, decSel, myMinSel, imdbMinSel));
     root.appendChild(countEl);
     root.appendChild(listWrap);
     root.appendChild(upcWrap);
@@ -1919,6 +1950,43 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     out.series = res[0] || []; out.movies = res[1] || [];
     return out;
   }
+  // ---------- צוות שחקנים וטריילר (TMDB) ----------
+  var extrasMem = {};
+  var extrasStore = {};
+  try { extrasStore = JSON.parse(localStorage.getItem('watchlist-extras') || '{}'); } catch (e) { extrasStore = {}; }
+  function extrasSave() { try { localStorage.setItem('watchlist-extras', JSON.stringify(extrasStore)); } catch (e) { /* בלי שמירה */ } }
+  async function loadExtras(it) {
+    if (!tmKey()) return null;
+    if (extrasMem[it.id]) return extrasMem[it.id];
+    var c = extrasStore[it.id];
+    if (c && c.v === 1 && Date.now() - c.t < 14 * DAY) return (extrasMem[it.id] = c);
+    var kind = it.type === 'series' ? 'tv' : 'movie', tid = null, m = /^tm:(tv|movie):(\d+)/.exec(it.id);
+    if (m) { kind = m[1]; tid = m[2]; }
+    else if (/^tt\d+$/.test(it.id)) {
+      var f = await tmGet('/find/' + it.id, 'external_source=imdb_id');
+      var tvr = f.tv_results || [], mvr = f.movie_results || [];
+      var first = kind === 'tv' ? tvr : mvr, second = kind === 'tv' ? mvr : tvr;
+      if (first[0]) tid = first[0].id; else if (second[0]) { tid = second[0].id; kind = kind === 'tv' ? 'movie' : 'tv'; }
+    }
+    if (!tid) return null;
+    var res = await Promise.all([
+      tmGet('/' + kind + '/' + tid + (kind === 'tv' ? '/aggregate_credits' : '/credits')).catch(function () { return { cast: [] }; }),
+      tmGet('/' + kind + '/' + tid + '/videos', 'include_video_language=he,en,null').catch(function () { return { results: [] }; })
+    ]);
+    var cast = (res[0].cast || []).slice(0, 14).map(function (p) { return { n: p.name || '', p: p.profile_path || '' }; }).filter(function (p) { return p.n; });
+    var vids = (res[1].results || []).filter(function (v) { return v.site === 'YouTube' && v.key; });
+    var best = vids.filter(function (v) { return v.type === 'Trailer' && v.iso_639_1 === 'he'; })[0]
+      || vids.filter(function (v) { return v.type === 'Trailer' && v.official; })[0]
+      || vids.filter(function (v) { return v.type === 'Trailer'; })[0] || vids.filter(function (v) { return v.type === 'Teaser'; })[0] || null;
+    var out = { v: 1, t: Date.now(), cast: cast, trailer: best ? best.key : '' };
+    for (var i = 0; i < out.cast.length; i++) {
+      if (!HE.test(out.cast[i].n)) { var he = await gtranslate(out.cast[i].n).catch(function () { return ''; }); out.cast[i].h = he || ''; }
+      else out.cast[i].h = out.cast[i].n;
+    }
+    extrasMem[it.id] = out; extrasStore[it.id] = out; extrasSave();
+    return out;
+  }
+
   // ---------- TMDB (מפתח אישי חינמי): הנתונים הכי מדויקים לפופולרי ----------
   function tmKey() { return String(db.settings.tmdbKey || '').trim(); }
   async function tmGet(path, params) {
@@ -2643,7 +2711,44 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       }
     }
     root.appendChild(actions);
+    var extrasBox = h('div');
+    root.appendChild(extrasBox);
+    var noteBox = h('div', { class: 'notebox' });
+    var noteTa = h('textarea', { class: 'note', rows: '3', dir: 'auto', placeholder: 'כתוב כאן הערה אישית…', 'aria-label': 'הערות שלי' });
+    noteTa.value = it.note || '';
+    var noteT;
+    noteTa.addEventListener('input', function () {
+      clearTimeout(noteT);
+      noteT = setTimeout(function () {
+        var v = noteTa.value.trim();
+        if (!v && !(db.items[it.id] && db.items[it.id].note)) return;
+        ensureItem(it); it.note = v; touch(it);
+      }, 400);
+    });
+    noteBox.appendChild(h('h2', { text: 'ההערות שלי' }));
+    noteBox.appendChild(noteTa);
+    root.appendChild(noteBox);
     root.appendChild(eps);
+    function paintExtras(x) {
+      clear(extrasBox);
+      if (!x) return;
+      if (x.trailer) {
+        extrasBox.appendChild(h('a', { class: 'trailer', href: 'https://www.youtube.com/watch?v=' + encodeURIComponent(x.trailer), target: '_blank', rel: 'noopener' },
+          h('img', { src: 'https://i.ytimg.com/vi/' + encodeURIComponent(x.trailer) + '/hqdefault.jpg', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }),
+          h('span', { class: 'play', text: '▶' }), h('b', { text: 'צפה בטריילר' })));
+      }
+      if (x.cast && x.cast.length) {
+        extrasBox.appendChild(h('h2', { text: 'צוות שחקנים' }));
+        var row = h('div', { class: 'cast' });
+        x.cast.forEach(function (p) {
+          var ph = h('div', { class: 'ph' }, h('span', { text: (p.h || p.n).charAt(0) }));
+          if (p.p) { var im = h('img', { src: 'https://image.tmdb.org/t/p/w185' + p.p, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); ph.appendChild(im); }
+          row.appendChild(h('div', { class: 'cm' }, ph, h('bdi', { text: p.h || p.n })));
+        });
+        extrasBox.appendChild(row);
+      }
+    }
+    loadExtras(it).then(function (x) { if (x && t === token) paintExtras(x); }).catch(function () { /* בלי תוספות */ });
     if (db.items[it.id]) {
       root.appendChild(h('div', { style: 'margin-top:28px' }, h('button', {
         class: 'btn danger block', onclick: function () {
