@@ -325,7 +325,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 18';
+  var APP_VERSION = '19.12.2026 גרסה 19';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1885,6 +1885,23 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     window.addEventListener('pagehide', function () { saveNow(); saveUINow(); });
     restoreUI();
     go();
+    checkNewVersion();
+  }
+  // בודק מול השרת אם יש גרסה חדשה יותר, ואם כן טוען אותה לבד (כדי שלא תצטרך ?v=)
+  function checkNewVersion() {
+    try {
+      fetch(location.pathname + '?chk=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+        var m = t.match(/var APP_VERSION = '([^']+)'/);
+        if (!m || m[1] === APP_VERSION) return;
+        var tried = '';
+        try { tried = sessionStorage.getItem('watchlist-reload') || ''; } catch (e) { /* ממשיכים */ }
+        if (tried === m[1]) return;   // כבר ניסינו, בלי לולאה
+        try { sessionStorage.setItem('watchlist-reload', m[1]); } catch (e) { /* ממשיכים */ }
+        saveNow(); saveUINow();
+        toast('יש גרסה חדשה, מרענן…');
+        setTimeout(function () { location.replace(location.pathname + '?v=' + Date.now() + location.hash); }, 600);
+      }).catch(function () { /* בלי אינטרנט */ });
+    } catch (e) { /* ממשיכים */ }
   }
   init();
 })();
