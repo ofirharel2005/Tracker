@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="43"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="44"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 43';
+  var APP_VERSION = '19.12.2026 גרסה 44';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2318,14 +2318,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (!tmKey()) return null;
     var f = await tmGet('/find/' + it.id, 'external_source=imdb_id');
     var tv = (f.tv_results || [])[0];
-    if (!tv) { tvmWhy[it.id] += ' · לא נמצאה ב־TMDB'; return null; }
+    if (!tv) return null;
     var d = await tmGet('/tv/' + tv.id);
     var nums = (d.seasons || []).map(function (x) { return x.season_number; }).filter(function (n) { return n >= 1; });
     var list = [];
     for (var a = 0; a < nums.length; a += 6) {
       var part = await Promise.all(nums.slice(a, a + 6).map(function (n) { return tmGet('/tv/' + tv.id + '/season/' + n).catch(function () { return { episodes: [] }; }); }));
       part.forEach(function (sj, idx) {
-        (sj.episodes || []).forEach(function (e) { list.push({ s: nums[a + idx], e: e.episode_number, t: e.name || ('פרק ' + e.episode_number), d: e.air_date }); });
+        (sj.episodes || []).forEach(function (e) { list.push({ s: nums[a + idx], e: e.episode_number, t: !e.name || /^(episode|פרק)\s*\d+$/i.test(e.name) ? 'פרק ' + e.episode_number : e.name, d: e.air_date }); });
       });
     }
     return list.length ? list : null;
@@ -2334,9 +2334,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (tvmChecked[it.id] && !(force && tvmChecked[it.id] === 1)) return false;
     tvmChecked[it.id] = force ? 2 : 1;
     tvmWhy[it.id] = '';
-    var list = null;
-    try { list = await fetchTvmaze(it); } catch (e) { tvmWhy[it.id] = 'אין חיבור ל־TVmaze'; }
-    if (!list) { try { list = await fetchTmdbEps(it); } catch (e) { tvmWhy[it.id] += ' · TMDB לא ענה'; } }
+    var list = null, why = [];
+    if (tmKey()) { try { list = await fetchTmdbEps(it); if (!list) why.push('TMDB לא מכיר פרקים לסדרה'); } catch (e) { why.push('TMDB לא ענה'); } }
+    else why.push('אין מפתח TMDB בהגדרות');
+    if (!list) { try { list = await fetchTvmaze(it); if (!list) why.push(tvmWhy[it.id] || 'TVmaze לא מכיר פרקים לסדרה'); } catch (e) { why.push('אין חיבור ל־TVmaze'); } }
+    tvmWhy[it.id] = why.join(' · ');
     if (!list) return false;
     var by = groupEps(list, {}), total = list.length;
     var sk = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
@@ -2514,7 +2516,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     // מספר העונות להצגה: אם העונות הגיעו מ־TVmaze סומכים עליהן, ומספר לא הגיוני (מעל 60) לא מציגים
     function seasonTotal() {
       var keys = seasonKeysMax(), t = it.tvmSeasons ? keys : Math.max(it.totalSeasons || 0, keys);
-      if (t > 60) t = keys && keys <= 60 ? keys : 60;
+      if (t > 60) t = keys || 1;
       return t || 1;
     }
     function seasonKeysMax() {
