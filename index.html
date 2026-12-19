@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="98"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="99"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -561,7 +561,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 98';
+  var APP_VERSION = '19.12.2026 גרסה 99';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1875,7 +1875,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     root.appendChild(h('form', { onsubmit: function (e) { e.preventDefault(); sr.q = input.value.trim(); liveSearch(true); input.blur(); } },
       h('div', { class: 'grow' }, input)));
     var seg = h('div', { class: 'seg', style: 'margin-top:10px' });
-    [['', 'הכל'], ['series', 'סדרות'], ['movie', 'סרטים'], ['person', 'שחקנים']].forEach(function (p) {
+    [['', 'הכל'], ['series', 'סדרות'], ['movie', 'סרטים'], ['anime', 'אנימה'], ['person', 'שחקנים']].forEach(function (p) {
       seg.appendChild(h('button', {
         class: sr.type === p[0] ? 'on' : '',
         onclick: function () {
@@ -1949,7 +1949,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var kinds = sr.type === 'movie' ? ['movie'] : sr.type === 'series' ? ['tv'] : ['movie', 'tv'], r = decRange();
     var lists = await Promise.all(kinds.map(function (k) {
       var p = 'sort_by=popularity.desc&vote_count.gte=150&page=1';
-      if (sr.gen) p += '&with_genres=' + (k === 'tv' ? tvGenre(sr.gen) : sr.gen);
+      if (sr.type === 'anime') p += '&with_genres=16' + (k === 'tv' ? '&with_origin_country=JP' : '&with_original_language=ja');
+      else if (sr.gen) p += '&with_genres=' + (k === 'tv' ? tvGenre(sr.gen) : sr.gen);
       if (sr.min) p += '&vote_average.gte=' + sr.min;
       if (r) { var f = k === 'tv' ? 'first_air_date' : 'primary_release_date'; p += '&' + f + '.gte=' + r[0] + '-01-01&' + f + '.lte=' + r[1] + '-12-31'; }
       return Promise.all([tmGet('/discover/' + k, p), tmGetEn('/discover/' + k, p).catch(function () { return { results: [] }; })]).then(function (pr) {
@@ -1970,7 +1971,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       (pair[1].results || []).forEach(function (x) { en[x.media_type + ':' + x.id] = x; });
       var rg = decRange();
       list = (pair[0].results || []).filter(function (x) { return (x.media_type === 'movie' || x.media_type === 'tv') && x.poster_path; })
-        .filter(function (x) { return !sr.type || (sr.type === 'series' ? x.media_type === 'tv' : x.media_type === 'movie'); })
+        .filter(function (x) {
+          if (sr.type === 'anime') return (x.genre_ids || []).indexOf(16) >= 0 && (x.media_type === 'tv' ? (x.origin_country || []).indexOf('JP') >= 0 : x.original_language === 'ja');
+          return !sr.type || (sr.type === 'series' ? x.media_type === 'tv' : x.media_type === 'movie');
+        })
         .filter(function (x) {
           if (sr.gen && (x.genre_ids || []).indexOf(x.media_type === 'tv' ? tvGenre(sr.gen) : +sr.gen) < 0) return false;
           if (sr.min && (x.vote_average || 0) < sr.min) return false;
@@ -2136,14 +2140,16 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     sr.loading = true; sr.err = ''; sr.done = false;
     paintResults();
     try {
-      if (!more && tmKey() && (sr.q || sFilt())) {
+      if (!more && tmKey() && (sr.q || sFilt() || sr.type === 'anime')) {
         var fast = false;
         var ferr = null;
         try { fast = await searchTm(my); } catch (e) { fast = false; ferr = e; }
         if (my !== sr.seq) return;
-        if (!fast && ferr && sFilt()) { sr.results = []; sr.err = errText(ferr); sr.loading = false; sr.done = true; paintResults(); return; }
+        if (!fast && ferr && (sFilt() || sr.type === 'anime')) { sr.results = []; sr.err = errText(ferr); sr.loading = false; sr.done = true; paintResults(); return; }
+        if (sr.type === 'anime') { sr.loading = false; sr.done = true; paintResults(); return; }
         if (fast || sFilt()) { sr.loading = false; sr.done = true; paintResults(); return; }
       }
+      if (sr.type === 'anime') { sr.results = []; sr.err = 'חיפוש אנימה דורש מפתח TMDB בהגדרות'; sr.loading = false; sr.done = true; paintResults(); return; }
       if (HE.test(sr.q)) {
         await searchHebrew(my);
         if (my !== sr.seq) return;
