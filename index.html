@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="94"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="95"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -433,10 +433,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   .csgrid { grid-template-columns: repeat(auto-fill, 110px); }
   .hero { padding: 22px; }
   .hero .poster { width: 150px; flex: 0 0 150px; }
-  .tsbox { padding: 18px 22px 16px; }
-  .tsbox h2 { font-size: 1.2rem; margin-bottom: 14px; }
-  .tscell { width: 130px; }
-  .tsbox p { font-size: .9rem; }
+  .tsbox { padding: 26px 30px 22px; border-radius: 20px; }
+  .tsbox h2 { font-size: 1.5rem; margin-bottom: 20px; }
+  .tsrow { gap: 22px; }
+  .tscell { width: 190px; }
+  .tscell .poster { border-radius: 16px; }
+  .tsbox p { font-size: 1rem; margin-top: 16px; }
 }
 
 /* תצוגת מחשב: תפריט צד בימין במקום הסרגל התחתון */
@@ -550,7 +552,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 94';
+  var APP_VERSION = '19.12.2026 גרסה 95';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
