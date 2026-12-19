@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="99"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="100"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -561,7 +561,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 99';
+  var APP_VERSION = '19.12.2026 גרסה 100';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1970,7 +1970,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var pair = await Promise.all([tmGet('/search/multi', 'query=' + q + '&page=1'), tmGetEn('/search/multi', 'query=' + q + '&page=1').catch(function () { return { results: [] }; })]);
       (pair[1].results || []).forEach(function (x) { en[x.media_type + ':' + x.id] = x; });
       var rg = decRange();
-      list = (pair[0].results || []).filter(function (x) { return (x.media_type === 'movie' || x.media_type === 'tv') && x.poster_path; })
+      var seenK = {};
+      list = (pair[0].results || []).concat(pair[1].results || []).filter(function (x) {
+        var k = x.media_type + ':' + x.id; if (seenK[k]) return false; seenK[k] = 1; return true;
+      }).filter(function (x) { return (x.media_type === 'movie' || x.media_type === 'tv') && x.poster_path; })
         .filter(function (x) {
           if (sr.type === 'anime') return (x.genre_ids || []).indexOf(16) >= 0 && (x.media_type === 'tv' ? (x.origin_country || []).indexOf('JP') >= 0 : x.original_language === 'ja');
           return !sr.type || (sr.type === 'series' ? x.media_type === 'tv' : x.media_type === 'movie');
