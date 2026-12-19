@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="38"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="39"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 38';
+  var APP_VERSION = '19.12.2026 גרסה 39';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1360,7 +1360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       resWrap.appendChild(h('p', { class: 'muted', style: 'text-align:center;margin-top:24px', text: 'התוצאות יופיעו כאן תוך כדי הקלדה.' }));
       return;
     }
-    sr.results.forEach(function (r) {
+    sr.results.filter(function (r) { return !isHidden(r); }).forEach(function (r) {
       var he = heFix(r.title, heLabels[r.id] || r.he);
       var hasHe = he && he !== r.title;
       var heFirst = HE.test(sr.q);   // חיפוש בעברית: שם עברי ראשי. חיפוש באנגלית: שם אנגלי ראשי, והעברי מתחתיו
@@ -1732,7 +1732,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var g = sh.genres || [];
     return g.indexOf('Children') >= 0 || (sh.type === 'Animation' && g.indexOf('Family') >= 0 && !isAnime(sh));
   }
-  function notKid(r) { return kidCache[r.id] !== 1; }
+  // שמות שהוסרו מהאפליקציה לצמיתות (לא יופיעו ברשימות ובחיפוש)
+  var HIDE = ['esreftek', 'אשרףטק', 'אשרףתיק'];
+  function hideKey(x) { return String(x || '').toLowerCase().replace(/[şŞ]/g, 's').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\u0590-\u05FF]/g, ''); }
+  function isHidden(r) {
+    var ks = [hideKey(r.title), hideKey(r.he), hideKey(heLabels[r.id])];
+    return HIDE.some(function (h) { return ks.some(function (k) { return k && k.indexOf(h) >= 0; }); });
+  }
+  function notKid(r) { return kidCache[r.id] !== 1 && !isHidden(r); }
   function kidQueue(list) {
     list.forEach(function (r) {
       if (r.type === 'series' && !r.anime && /^tt\d+$/.test(r.id) && kidCache[r.id] === undefined && kidQ.indexOf(r.id) < 0) kidQ.push(r.id);
