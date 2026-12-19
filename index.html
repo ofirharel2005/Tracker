@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="55"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="56"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -284,6 +284,19 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .filters3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
 .filters3 select { min-height: 42px; font-size: .88rem; padding: 0 8px; min-width: 0; }
 
+.statlink { font-size: .85rem; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: inherit; text-decoration: none; margin-inline-start: auto; margin-inline-end: 8px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.stile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 6px; text-align: center; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stile b { font-size: 1.5rem; } .stile span { font-size: .75rem; color: var(--muted); }
+.gbar { display: grid; grid-template-columns: 84px 1fr 28px; align-items: center; gap: 8px; margin-top: 8px; font-size: .88rem; }
+.gbar i { display: block; height: 10px; border-radius: 6px; background: var(--accent); min-width: 6px; } .gbar em { font-style: normal; color: var(--muted); text-align: end; }
+.toprow { display: flex; align-items: center; gap: 10px; padding: 8px 0; color: inherit; text-decoration: none; }
+.tq { position: absolute; inset: auto 6px 6px auto; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-fg); font-size: 1.3rem; font-weight: 700; line-height: 1; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.tile .tp { position: relative; }
+.provrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.pchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); font-size: .82rem; }
+.pchip img { width: 24px; height: 24px; border-radius: 6px; }
+
 </style>
 </head>
 <body>
@@ -381,7 +394,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 55';
+  var APP_VERSION = '19.12.2026 גרסה 56';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -476,10 +489,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     return _idb;
   }
   function normalize(v) {
-    var d = { v: 1, settings: { apiKey: '', lastBackup: 0 }, items: {} };
+    var d = { v: 1, settings: { apiKey: '', lastBackup: 0 }, items: {}, removed: {} };
     if (v && typeof v === 'object') {
       if (v.settings) d.settings = Object.assign(d.settings, v.settings);
       if (v.items && typeof v.items === 'object') d.items = v.items;
+      if (v.removed && typeof v.removed === 'object') d.removed = v.removed;
     }
     normalizeItems(d.items);
     return d;
@@ -521,6 +535,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 200); }
   async function saveNow() {
     clearTimeout(saveTimer);
+    syncSoon();
     try {
       var d = await getIDB();
       await new Promise(function (res, rej) {
@@ -750,6 +765,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     else if (page === 'search') viewSearch();
     else if (page === 'settings') viewSettings();
     else if (page === 'seasonal') viewSeasonal();
+    else if (page === 'stats') viewStats();
     else if (page === 'library') viewLibrary();
     else if (page === 'list') viewList(parts[2] || 'all', parseInt(parts[3], 10) || 0);
     else viewHome();
@@ -775,7 +791,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       viewBtn.setAttribute('title', lib.view === 'grid' ? 'תצוגת רשימה' : 'תצוגת פוסטרים');
     }
     paintViewBtn();
-    root.appendChild(h('div', { class: 'headrow' }, h('h1', { text: 'הספרייה שלי' }), viewBtn));
+    root.appendChild(h('div', { class: 'headrow' }, h('h1', { text: 'הספרייה שלי' }), h('a', { class: 'statlink', href: '#/stats' }, 'סטטיסטיקות'), viewBtn));
 
     if (all.length >= 3 && (!db.settings.lastBackup || now() - db.settings.lastBackup > 30 * DAY)) {
       root.appendChild(h('div', { class: 'card warn' },
@@ -2134,8 +2150,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   function loadExtras(it, cb) {
     if (!tmKey()) return;
     var c = extrasMem[it.id] || extrasStore[it.id];
-    if (c && c.v === 2 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
-    var out = { v: 2, t: Date.now(), cast: [], trailer: '', cont: null }, left = 2;
+    if (c && c.v === 3 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
+    var out = { v: 3, t: Date.now(), cast: [], trailer: '', cont: null, prov: null }, left = 3;
     function done() { if (--left === 0) { extrasMem[it.id] = out; extrasStore[it.id] = out; extrasSave(); } }
     tmFind(it).then(function (ref) {
       if (!ref) { cb(null); return; }
@@ -2158,6 +2174,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         })).then(function () { cb(out); });
       }).catch(function () { }).then(done);
       contInfo(kind, tid).catch(function () { return null; }).then(function (ci) { out.cont = ci; cb(out); done(); });
+      tmGet('/' + kind + '/' + tid + '/watch/providers').then(function (j) {
+        var il = (j.results || {}).IL; if (!il) return;
+        var pick = function (a) { return (a || []).slice(0, 6).map(function (p) { return { n: p.provider_name, l: p.logo_path || '' }; }); };
+        out.prov = { flat: pick(il.flatrate), rent: pick(il.rent), buy: pick(il.buy), link: il.link || '' };
+      }).catch(function () { /* אין מידע */ }).then(function () { cb(out); done(); });
     }).catch(function () { cb(null); });
   }
   // ---------- TMDB (מפתח אישי חינמי): הנתונים הכי מדויקים לפופולרי ----------
@@ -2442,7 +2463,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       items.forEach(function (it) {
         var info = it.type === 'series' ? epInfo(it) : null;
         grid.appendChild(h('a', { class: 'tile', href: '#/i/' + it.id },
-          h('div', { class: 'tp' }, poster(it), info && info.next ? h('span', { class: 'tw', text: 'ע׳ ' + info.next[0] + ' פ׳ ' + info.next[1] }) : null),
+          h('div', { class: 'tp' }, poster(it), info && info.next ? h('span', { class: 'tw', text: 'ע׳ ' + info.next[0] + ' פ׳ ' + info.next[1] }) : null,
+            info && info.next ? h('button', { class: 'tq', 'aria-label': 'סמן את הפרק הבא כנצפה', title: 'ראיתי את הפרק הבא', onclick: function (e) {
+              e.preventDefault(); e.stopPropagation();
+              setEp(it, info.next[0] + 'x' + info.next[1], { s: true }); toast('סומן: עונה ' + info.next[0] + ' פרק ' + info.next[1]); paint();
+            } }, '+') : null),
           h('div', { class: 'tt' }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title }))));
       });
       sec.appendChild(grid);
@@ -2452,6 +2477,27 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       clear(body); kit.reset();
       if (!tmKey()) body.appendChild(h('a', { class: 'tmbanner', href: '#/settings' }, h('b', { text: 'רוצה רשימות פופולריים מדויקות?' }), h('span', { text: 'מוסיפים בהגדרות מפתח חינמי של TMDB, ומקבלים את מה שבאמת פופולרי בעולם, עם שמות בעברית.' })));
       var cr = continueRow(); if (cr) body.appendChild(cr);
+      var nbox = h('div'), rbox = h('div');
+      body.appendChild(nbox); body.appendChild(rbox);
+      loadNexts().then(function (list) {
+        if (!alive() || !document.body.contains(nbox) || !list.length) return;
+        var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'יוצא בקרוב מהרשימה שלי' })));
+        list.slice(0, 6).forEach(function (x) {
+          sec.appendChild(h('a', { class: 'upc', href: '#/i/' + x.it.id }, poster(x.it),
+            h('div', { class: 'upc-t' }, h('b', null, h('bdi', { text: heFix(x.it.title, x.it.heTitle) || x.it.title })),
+              h('span', { class: 'muted', text: 'עונה ' + x.n.s + ', פרק ' + x.n.e }),
+              h('span', { class: 'upc-when', text: whenHe(x.n.d + 'T12:00:00') }))));
+        });
+        nbox.appendChild(sec);
+      }).catch(function () { /* בלי הרשימה */ });
+      loadRecs().then(function (list) {
+        if (!alive() || !document.body.contains(rbox) || !list.length) return;
+        var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'המלצות בשבילך' })));
+        var grid = h('div', { class: 'sgrid' });
+        list.slice(0, 6).forEach(function (r) { grid.appendChild(kit.tile(r)); });
+        sec.appendChild(grid); rbox.appendChild(sec);
+        kit.backfill(function () { return list.slice(0, 6); });
+      }).catch(function () { /* בלי המלצות */ });
       var secs = homeSections(homeTab);
       secs.forEach(function (sc, idx) {
         var list = sc[1], sec = h('div', { class: 'hsec' });
@@ -2656,7 +2702,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
             if (it.status === k) {   // לחיצה שנייה על אותה אפשרות מורידה אותה
               it.status = '';
               var hasMarks = Object.keys(it.ep || {}).some(function (q) { return it.ep[q] && (it.ep[q].s || it.ep[q].r); });
-              if (!it.rating && !hasMarks) { delete db.items[it.id]; saveNow(); toast('הוסר מהרשימות'); }
+              if (!it.rating && !hasMarks) { delete db.items[it.id]; (db.removed = db.removed || {})[it.id] = now(); saveNow(); toast('הוסר מהרשימות'); }
               else { touch(it); toast('הסטטוס הוסר'); }
             } else { it.status = k; touch(it); toast('נשמר: ' + STATUS[k]); }
             paintActions();
@@ -2892,6 +2938,21 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       clear(extrasBox);
       if (!x) return;
       if (x.cont) extrasBox.appendChild(h('div', { class: 'cont ' + x.cont.k }, h('b', { text: 'המשך' }), h('p', { text: x.cont.t })));
+      if (x.prov && (x.prov.flat.length || x.prov.rent.length || x.prov.buy.length)) {
+        var pb = h('div', { class: 'card prov' }, h('b', { text: 'איפה לצפות בישראל' }));
+        [['flat', 'במנוי'], ['rent', 'להשכרה'], ['buy', 'לקנייה']].forEach(function (g) {
+          if (!x.prov[g[0]].length) return;
+          var row = h('div', { class: 'provrow' }, h('span', { class: 'muted', text: g[1] }));
+          x.prov[g[0]].forEach(function (p) {
+            var chip = h('span', { class: 'pchip' });
+            if (p.l) { var im = h('img', { src: 'https://image.tmdb.org/t/p/w92' + p.l, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); chip.appendChild(im); }
+            chip.appendChild(h('bdi', { text: p.n })); row.appendChild(chip);
+          });
+          pb.appendChild(row);
+        });
+        pb.appendChild(h('p', { class: 'muted', style: 'font-size:.72rem;margin:8px 0 0', text: 'המידע מ־JustWatch, דרך TMDB.' }));
+        extrasBox.appendChild(pb);
+      }
       if (x.trailer) {
         extrasBox.appendChild(h('a', { class: 'trailer', href: 'https://www.youtube.com/watch?v=' + encodeURIComponent(x.trailer), target: '_blank', rel: 'noopener' },
           h('img', { src: 'https://i.ytimg.com/vi/' + encodeURIComponent(x.trailer) + '/hqdefault.jpg', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }),
@@ -2913,7 +2974,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       root.appendChild(h('div', { style: 'margin-top:28px' }, h('button', {
         class: 'btn danger block', onclick: function () {
           if (!confirm('להסיר מהספרייה? הציונים וסימוני הפרקים יימחקו.')) return;
-          delete db.items[it.id]; saveNow(); toast('הוסר מהספרייה');
+          delete db.items[it.id]; (db.removed = db.removed || {})[it.id] = now(); saveNow(); toast('הוסר מהספרייה');
           if (history.length > 1) history.back(); else location.hash = '#/';
         }
       }, 'הסר מהספרייה')));
@@ -2924,6 +2985,258 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       ensureEpImages(it.id, it.title).then(function (got) { if (got && document.body.contains(eps)) paintEps(); });
       tmSeasonCount(it).then(function (ch) { if (ch && document.body.contains(eps)) paintEps(); }).catch(function () { /* נשארים עם OMDb */ });
     }
+  }
+
+  // ---------- סנכרון בין מכשירים (GitHub Gist פרטי) ----------
+  var SYNC_DESC = 'tracker-sync-data';
+  var syncSt = { busy: false, last: 0, msg: '', timer: null };
+  function syncOn() { return !!(db.settings.syncToken); }
+  async function ghFetch(path, opt) {
+    opt = opt || {};
+    var r = await fetch('https://api.github.com' + path, {
+      method: opt.method || 'GET',
+      headers: { Authorization: 'Bearer ' + db.settings.syncToken, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: opt.body ? JSON.stringify(opt.body) : undefined
+    });
+    if (r.status === 401 || r.status === 403) throw new Error('SYNC_AUTH');
+    if (!r.ok) throw new Error('SYNC_HTTP');
+    return r.json();
+  }
+  function syncPayload() {
+    var items = {};
+    Object.keys(db.items).forEach(function (k) {
+      var c = Object.assign({}, db.items[k]); delete c.seasons; items[k] = c;
+    });
+    return JSON.stringify({ v: 1, t: now(), items: items, removed: db.removed || {} });
+  }
+  function syncMerge(remote) {
+    var changed = false;
+    db.removed = db.removed || {};
+    Object.keys(remote.removed || {}).forEach(function (k) {
+      if (!db.removed[k] || db.removed[k] < remote.removed[k]) db.removed[k] = remote.removed[k];
+    });
+    Object.keys(remote.items || {}).forEach(function (k) {
+      var r = remote.items[k], l = db.items[k];
+      if ((db.removed[k] || 0) > (r.updated || 0)) return;
+      if (!l) { r.seasons = {}; db.items[k] = r; changed = true; }
+      else if ((r.updated || 0) > (l.updated || 0)) { r.seasons = l.seasons || {}; db.items[k] = r; changed = true; }
+    });
+    Object.keys(db.items).forEach(function (k) {
+      if ((db.removed[k] || 0) > (db.items[k].updated || 0)) { delete db.items[k]; changed = true; }
+    });
+    normalizeItems(db.items);
+    return changed;
+  }
+  async function syncNow(manual) {
+    if (!syncOn() || syncSt.busy || navigator.onLine === false) return;
+    syncSt.busy = true;
+    try {
+      var id = db.settings.syncGist;
+      if (!id) {
+        var list = await ghFetch('/gists?per_page=100');
+        var f = (list || []).filter(function (g) { return g.description === SYNC_DESC; })[0];
+        if (f) id = db.settings.syncGist = f.id;
+      }
+      var changed = false;
+      if (id) {
+        var g = await ghFetch('/gists/' + id);
+        var file = g.files && g.files['watchlist.json'];
+        var txt = file ? file.content : '';
+        if (file && file.truncated && file.raw_url) txt = await (await fetch(file.raw_url)).text();
+        if (txt) changed = syncMerge(JSON.parse(txt));
+      }
+      var body = { description: SYNC_DESC, files: { 'watchlist.json': { content: syncSt.payload = syncPayload() } } };
+      if (id) await ghFetch('/gists/' + id, { method: 'PATCH', body: body });
+      else { body.public = false; var c = await ghFetch('/gists', { method: 'POST', body: body }); db.settings.syncGist = c.id; }
+      syncSt.last = now(); db.settings.syncLast = syncSt.last; syncSt.msg = 'מסונכרן ✓';
+      syncSt.skip = true;
+      if (changed) { await saveNow(); if (!/^#\/i\//.test(location.hash)) go(); }
+      else save();
+      if (manual) toast(changed ? 'הנתונים מהמכשיר השני נטענו' : 'מסונכרן');
+    } catch (e) {
+      syncSt.msg = String(e && e.message) === 'SYNC_AUTH' ? 'המפתח לא תקין או שחסרה לו הרשאה' : 'הסנכרון נכשל. ננסה שוב בהמשך.';
+      if (manual) toast(syncSt.msg);
+    }
+    syncSt.busy = false;
+    var el = document.getElementById('sync-info'); if (el) el.textContent = syncInfo();
+  }
+  function syncInfo() {
+    if (!syncOn()) return 'לא מחובר.';
+    return (syncSt.msg || 'מחובר') + (db.settings.syncLast ? ' · עודכן ' + new Date(db.settings.syncLast).toLocaleString('he-IL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+  }
+  function syncSoon() {
+    if (!syncOn()) return;
+    if (syncSt.skip) { syncSt.skip = false; return; }
+    clearTimeout(syncSt.timer);
+    syncSt.timer = setTimeout(function () { syncNow(false); }, 6000);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && syncOn() && now() - syncSt.last > 60000) syncNow(false); });
+
+  // ---------- המלצות לפי מה שדירגת גבוה ----------
+  var RECKEY = 'watchlist-recs';
+  async function loadRecs() {
+    if (!tmKey()) return [];
+    var c = null; try { c = JSON.parse(localStorage.getItem(RECKEY) || 'null'); } catch (e) { c = null; }
+    var sig = Object.keys(db.items).filter(function (k) { return db.items[k].rating >= 8; }).sort().join(',');
+    if (c && c.sig === sig && now() - c.t < 6 * 3600 * 1000) return c.list;
+    var seeds = Object.keys(db.items).map(function (k) { return db.items[k]; }).filter(function (i) { return i.rating >= 8 && /^tt/.test(i.id); })
+      .sort(function (a, b) { return b.rating - a.rating || (b.updated || 0) - (a.updated || 0); }).slice(0, 6);
+    if (!seeds.length) return [];
+    var score = {}, byId = {};
+    await Promise.all(seeds.map(function (it) {
+      return tmFind(it).then(function (ref) {
+        if (!ref) return;
+        return tmGet('/' + ref.k + '/' + ref.id + '/recommendations').then(function (j) {
+          (j.results || []).forEach(function (x) {
+            var r = tmItem(x, ref.k); if (!r) return;
+            score[r.id] = (score[r.id] || 0) + it.rating; byId[r.id] = r;
+          });
+        });
+      }).catch(function () { /* ממשיכים */ });
+    }));
+    var libTitles = {}; Object.keys(db.items).forEach(function (k) { libTitles[String(db.items[k].title).toLowerCase()] = 1; });
+    var list = Object.keys(score).map(function (k) { return byId[k]; })
+      .filter(function (r) { return !tmExt[r.id] || !db.items[tmExt[r.id]]; })
+      .filter(function (r) { return !libTitles[String(r.title).toLowerCase()] && notKid(r); })
+      .sort(function (a, b) { return score[b.id] - score[a.id] || b.pop - a.pop; }).slice(0, 18);
+    try { localStorage.setItem(RECKEY, JSON.stringify({ sig: sig, t: now(), list: list })); } catch (e) { /* בלי שמירה */ }
+    return list;
+  }
+
+  // ---------- מה יוצא בקרוב מהספרייה שלי ----------
+  var NEXTKEY = 'watchlist-nexts';
+  async function loadNexts() {
+    if (!tmKey()) return [];
+    var store = {}; try { store = JSON.parse(localStorage.getItem(NEXTKEY) || '{}'); } catch (e) { store = {}; }
+    var series = Object.keys(db.items).map(function (k) { return db.items[k]; }).filter(function (i) { return i.type === 'series' && (i.status === 'watching' || i.status === 'want' || i.status === 'watched') && /^tt/.test(i.id); })
+      .sort(function (a, b) { return (a.status === 'watching' ? 0 : 1) - (b.status === 'watching' ? 0 : 1) || (b.updated || 0) - (a.updated || 0); }).slice(0, 40);
+    var todo = series.filter(function (i) { return !store[i.id] || now() - store[i.id].t > 6 * 3600 * 1000; });
+    for (var a = 0; a < todo.length; a += 6) {
+      await Promise.all(todo.slice(a, a + 6).map(function (it) {
+        return tmFind(it).then(function (ref) {
+          if (!ref || ref.k !== 'tv') { store[it.id] = { t: now(), n: null }; return; }
+          return tmGet('/tv/' + ref.id).then(function (d) {
+            var n = d.next_episode_to_air;
+            store[it.id] = { t: now(), n: n && n.air_date ? { d: n.air_date, s: n.season_number, e: n.episode_number } : null };
+          });
+        }).catch(function () { /* ממשיכים */ });
+      }));
+    }
+    try { localStorage.setItem(NEXTKEY, JSON.stringify(store)); } catch (e) { /* בלי שמירה */ }
+    var today = ymd(new Date()), lim = ymd(new Date(Date.now() + 14 * DAY)), out = [];
+    series.forEach(function (it) { var n = store[it.id] && store[it.id].n; if (n && n.d >= today && n.d <= lim) out.push({ it: it, n: n }); });
+    out.sort(function (x, y) { return x.n.d < y.n.d ? -1 : 1; });
+    return out;
+  }
+
+  // ---------- סטטיסטיקות וסיכום שנה ----------
+  function minsOf(it) { var m = parseInt(String(it.runtime || '').replace(/[^\d]/g, ''), 10); return m > 0 ? m : (it.type === 'movie' ? 110 : 42); }
+  function viewStats() {
+    var root = h('div', { class: 'view' });
+    root.appendChild(h('a', { class: 'hback', href: '#/library' }, '‹ חזרה'));
+    root.appendChild(h('h1', { text: 'הסטטיסטיקות שלי' }));
+    var items = Object.keys(db.items).map(function (k) { return db.items[k]; });
+    if (!items.length) { root.appendChild(h('div', { class: 'empty' }, h('b', { text: 'עוד אין נתונים' }), h('p', { text: 'הוסף סדרות וסרטים לספרייה, וכאן יופיעו שעות צפייה, ז׳אנרים וציונים.' }))); setView(root); return; }
+    function stat(list) {
+      var movies = 0, series = 0, eps = 0, mins = 0, gen = {}, sum = 0, nr = 0;
+      list.forEach(function (it) {
+        if (it.type === 'movie') { if (it.status === 'watched') { movies++; mins += minsOf(it); } }
+        else { var n = countSeen(it); if (n) series++; eps += n; mins += n * minsOf(it); }
+        if (it.status === 'watched' || (it.status === 'watching' && countSeen(it))) genreHe(it.genre).split(', ').forEach(function (g) { if (g && g !== 'N/A') gen[g] = (gen[g] || 0) + 1; });
+        if (it.rating) { sum += it.rating; nr++; }
+      });
+      return { movies: movies, series: series, eps: eps, hours: Math.round(mins / 60), gen: gen, avg: nr ? (sum / nr).toFixed(1) : '' };
+    }
+    var all = stat(items), yr = new Date().getFullYear();
+    var thisYear = items.filter(function (it) { return new Date(it.updated || 0).getFullYear() === yr && (it.status === 'watched' || it.status === 'watching'); });
+    var ys = stat(thisYear);
+    function tile(v, l) { return h('div', { class: 'stile' }, h('b', { text: String(v) }), h('span', { text: l })); }
+    root.appendChild(h('div', { class: 'stats' }, tile(all.hours, 'שעות צפייה'), tile(all.movies, 'סרטים שנצפו'), tile(all.series, 'סדרות שהתחלתי'), tile(all.eps, 'פרקים שנצפו'), tile(all.avg || '–', 'ציון ממוצע שלי'), tile(items.filter(function (i) { return i.status === 'want'; }).length, 'ברשימת אראה')));
+    var gens = Object.keys(all.gen).sort(function (a, b) { return all.gen[b] - all.gen[a]; }).slice(0, 6);
+    if (gens.length) {
+      var box = h('div', { class: 'card' }, h('b', { text: 'הז׳אנרים שאתה הכי אוהב' }));
+      gens.forEach(function (g) { box.appendChild(h('div', { class: 'gbar' }, h('span', { text: g }), h('i', { style: 'width:' + Math.round(all.gen[g] / all.gen[gens[0]] * 100) + '%' }), h('em', { text: String(all.gen[g]) }))); });
+      root.appendChild(box);
+    }
+    var top = items.filter(function (i) { return i.rating; }).sort(function (a, b) { return b.rating - a.rating; }).slice(0, 5);
+    if (top.length) {
+      var tb = h('div', { class: 'card' }, h('b', { text: 'הציונים הגבוהים שלי' }));
+      top.forEach(function (it) { tb.appendChild(h('a', { class: 'toprow', href: '#/i/' + it.id }, h('span', { class: 'score has', text: '★ ' + it.rating }), h('bdi', { text: heFix(it.title, it.heTitle) || it.title }))); });
+      root.appendChild(tb);
+    }
+    var sum = 'הסיכום שלי ל־' + yr + ': ' + ys.hours + ' שעות צפייה, ' + ys.movies + ' סרטים, ' + ys.series + ' סדרות' + (ys.eps ? ' (' + ys.eps + ' פרקים)' : '') + (Object.keys(ys.gen).length ? '. הז׳אנר האהוב: ' + Object.keys(ys.gen).sort(function (a, b) { return ys.gen[b] - ys.gen[a]; })[0] : '') + '.';
+    root.appendChild(h('div', { class: 'card yearcard' }, h('b', { text: 'הסיכום שלי ל־' + yr }), h('p', { text: sum.replace('הסיכום שלי ל־' + yr + ': ', '') }),
+      h('p', { class: 'muted', style: 'font-size:.78rem', text: 'השנה נקבעת לפי מתי עדכנת כל פריט בפעם האחרונה.' }),
+      h('button', { class: 'btn primary block', onclick: function () {
+        if (navigator.share) navigator.share({ text: sum }).catch(function () { /* בוטל */ });
+        else if (navigator.clipboard) navigator.clipboard.writeText(sum).then(function () { toast('הועתק'); }, function () { toast(sum); });
+        else toast(sum);
+      } }, 'שתף את הסיכום')));
+    setView(root);
+  }
+
+  // ---------- ייבוא מ־Trakt ו־MyAnimeList ----------
+  function importTrakt(arr, fname) {
+    var add = 0, upd = 0;
+    function get(o) {
+      var m = o.movie || o.show || (o.type === 'movie' ? o.movie : o.show);
+      var imdb = m && m.ids && m.ids.imdb; if (!imdb) return null;
+      var it = db.items[imdb];
+      if (!it) { it = db.items[imdb] = { id: imdb, title: m.title || imdb, type: o.movie ? 'movie' : 'series', year: m.year ? String(m.year) : '', status: null, rating: 0, ep: {}, seasons: {}, added: now(), updated: now() }; add++; } else upd++;
+      return it;
+    }
+    arr.forEach(function (o) {
+      if (!o || typeof o !== 'object') return;
+      var it = get(o); if (!it) return;
+      if (o.seasons) { (o.seasons || []).forEach(function (s) { (s.episodes || []).forEach(function (e) { it.ep[s.number + 'x' + e.number] = Object.assign(it.ep[s.number + 'x' + e.number] || {}, { s: true }); }); }); if (!it.status || it.status === 'want') it.status = 'watching'; }
+      else if (o.movie && (o.plays || o.last_watched_at)) it.status = 'watched';
+      else if (o.listed_at && !o.rating && !it.status) it.status = 'want';
+      if (o.rating) { it.rating = o.rating; if (!it.status) it.status = it.type === 'movie' ? 'watched' : 'watching'; }
+      var when = Date.parse(o.last_watched_at || o.rated_at || o.listed_at || ''); if (when) it.updated = Math.max(it.updated || 0, when);
+    });
+    return { add: add, upd: upd };
+  }
+  async function importMal(xml, onProg) {
+    var doc = new DOMParser().parseFromString(xml, 'text/xml'), nodes = [].slice.call(doc.getElementsByTagName('anime'));
+    var res = { add: 0, skip: 0 };
+    var txt = function (n, t) { var e = n.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
+    var list = nodes.map(function (n) { return { title: txt(n, 'series_title'), type: txt(n, 'series_type'), st: txt(n, 'my_status'), sc: parseInt(txt(n, 'my_score'), 10) || 0 }; });
+    var done = 0;
+    for (var a = 0; a < list.length; a += 5) {
+      await Promise.all(list.slice(a, a + 5).map(async function (x) {
+        try {
+          var st = /complet|^2$/i.test(x.st) ? 'watched' : /watching|^1$/i.test(x.st) ? 'watching' : /plan|^6$/i.test(x.st) ? 'want' : /hold|^3$/i.test(x.st) ? 'watching' : '';
+          if (!st) { res.skip++; return; }
+          var mv = /movie/i.test(x.type), kind = mv ? 'movie' : 'tv';
+          var j = await tmGetEn('/search/' + kind, 'query=' + encodeURIComponent(x.title));
+          var hit = (j.results || [])[0]; if (!hit) { res.skip++; return; }
+          var ex = await tmGet('/' + kind + '/' + hit.id + '/external_ids');
+          if (!ex.imdb_id) { res.skip++; return; }
+          var it = db.items[ex.imdb_id];
+          if (!it) { it = db.items[ex.imdb_id] = { id: ex.imdb_id, title: (mv ? hit.title : hit.name) || x.title, type: mv ? 'movie' : 'series', year: ((mv ? hit.release_date : hit.first_air_date) || '').slice(0, 4), poster: hit.poster_path ? 'https://image.tmdb.org/t/p/w342' + hit.poster_path : '', status: st, rating: x.sc, ep: {}, seasons: {}, added: now(), updated: now() }; res.add++; }
+          else { res.skip++; }
+        } catch (e) { res.skip++; }
+        done++; if (onProg) onProg(done, list.length);
+      }));
+    }
+    return res;
+  }
+  function importFiles(files, msgEl) {
+    var say = function (t) { msgEl.textContent = t; };
+    var total = { add: 0, upd: 0 }, pend = files.length;
+    if (!files.length) return;
+    say('קורא…');
+    Promise.all([].map.call(files, function (f) {
+      return f.text().then(async function (txt) {
+        if (/^\s*</.test(txt)) { var r = await importMal(txt, function (d, n) { say('MyAnimeList: ' + d + ' מתוך ' + n); }); total.add += r.add; return; }
+        var j = JSON.parse(txt); var arr = Array.isArray(j) ? j : (j.items || j.movies || j.shows || []);
+        var r2 = importTrakt(arr, f.name); total.add += r2.add; total.upd += r2.upd;
+      }).catch(function () { say('לא הצלחתי לקרוא את ' + f.name); });
+    })).then(function () {
+      normalizeItems(db.items); saveNow();
+      say('הסתיים: נוספו ' + total.add + ' פריטים' + (total.upd ? ', עודכנו ' + total.upd : '') + '. הפוסטרים והפרטים יתמלאו לבד.');
+      if (db.settings.apiKey && !enr.running) startEnrich();
+    });
   }
 
   // ---------- מסך: הגדרות, גיבוי וייבוא ----------
@@ -3108,6 +3421,26 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         } }, 'בדוק שהוא עובד')),
       h('p', { class: 'muted', style: 'font-size:.78rem;margin-top:10px', text: 'המוצר הזה משתמש ב־API של TMDB, אך אינו מאושר או מוסמך על ידי TMDB.' })));
 
+    var stTok = h('input', { type: 'text', dir: 'ltr', value: db.settings.syncToken || '', placeholder: 'ghp_… או github_pat_…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'סנכרון בין מכשירים' }),
+      h('p', { class: 'muted', text: 'שומר עותק פרטי של הספרייה שלך בחשבון GitHub שלך, ומעדכן כל מכשיר שמחובר לאותו מפתח. הסדרות והסרטים, הסטטוסים והציונים מסתנכרנים.' }),
+      h('p', { class: 'muted', text: 'איך מחברים: נכנסים לקישור, בוחרים Generate new token (classic), כותבים שם, מסמנים רק את התיבה gist, ומעתיקים לכאן את המפתח. את אותו מפתח מדביקים בכל מכשיר.' }),
+      h('p', null, h('a', { href: 'https://github.com/settings/tokens/new?scopes=gist&description=tracker-sync', target: '_blank', rel: 'noopener', text: 'ליצירת מפתח סנכרון' })),
+      stTok,
+      h('p', { class: 'muted', id: 'sync-info', text: syncInfo() }),
+      h('div', { class: 'row', style: 'margin-top:8px' },
+        h('button', { class: 'btn primary grow', onclick: function () { db.settings.syncToken = stTok.value.trim(); if (!db.settings.syncToken) { db.settings.syncGist = ''; } save(); syncSt.last = 0; syncNow(true); } }, 'חבר וסנכרן'),
+        h('button', { class: 'btn grow', onclick: function () { db.settings.syncToken = ''; db.settings.syncGist = ''; db.settings.syncLast = 0; stTok.value = ''; save(); syncSt.msg = ''; document.getElementById('sync-info').textContent = syncInfo(); toast('הסנכרון כובה'); } }, 'נתק'))));
+
+    var impMsg = h('p', { class: 'muted', text: 'בחר קובץ אחד או כמה.' });
+    var impIn = h('input', { type: 'file', multiple: 'multiple', accept: '.json,.xml,application/json,text/xml', style: 'display:none', onchange: function () { importFiles(impIn.files, impMsg); impIn.value = ''; } });
+    root.appendChild(h('div', { class: 'card' },
+      h('b', { text: 'ייבוא מאפליקציות אחרות' }),
+      h('p', { class: 'muted', text: 'Trakt: קובצי JSON של צפיות, דירוגים ורשימת מעקב. MyAnimeList: קובץ ה־XML של רשימת האנימה. הפריטים שכבר אצלך לא נדרסים.' }),
+      impIn, impMsg,
+      h('button', { class: 'btn block', onclick: function () { impIn.click(); } }, 'בחר קובץ לייבוא')));
+
     var restoreIn = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: onRestoreFile });
     root.appendChild(h('div', { class: 'card' },
       h('b', { text: 'גיבוי ושחזור' }),
@@ -3171,6 +3504,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     window.addEventListener('pagehide', function () { saveNow(); saveUINow(); });
     restoreUI();
     go();
+    syncNow(false);
     checkNewVersion();
     startBgRefresh();
     setTimeout(seaPrefetch, 1500);

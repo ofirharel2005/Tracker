@@ -21,5 +21,11 @@
    "type": "image/png",
    "purpose": "any maskable"
   }
+ ],
+ "shortcuts": [
+  {"name": "חיפוש", "url": "./#/search", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+  {"name": "הספרייה שלי", "url": "./#/library", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+  {"name": "סטטיסטיקות", "url": "./#/stats", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+  {"name": "עונתי", "url": "./#/seasonal", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
  ]
 }
