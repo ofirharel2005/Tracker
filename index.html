@@ -240,7 +240,7 @@ input::placeholder { color: var(--muted); }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 10';
+  var APP_VERSION = '19.12.2026 גרסה 11';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -621,7 +621,7 @@ input::placeholder { color: var(--muted); }
     var seen = countSeen(it);
     var sub = it.type === 'series' ? (it.status === 'watching' && seen ? seen + ' פרקים נצפו' : 'סדרה') : 'סרט';
     if (it.year && !(it.status === 'watching' && seen)) sub += ', ' + it.year;
-    return h('a', { class: 'item', href: '#/i/' + it.id }, p, h('div', { class: 't' }, h('bdi', { text: it.heTitle || it.title })), h('div', { class: 's', text: sub }));
+    return h('a', { class: 'item', href: '#/i/' + it.id }, p, h('div', { class: 't' }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })), h('div', { class: 's', text: sub }));
   }
 
   // ---------- מסך: חיפוש ----------
@@ -748,6 +748,36 @@ input::placeholder { color: var(--muted); }
   }
 
   // שמות בעברית לתוצאות שנמצאו באנגלית (דרך ויקינתונים, לא עולה ממכסת OMDb)
+  // משלים בשם העברי את מה שמופיע בסוף השם האנגלי (חלק, עונה, פרק, כרך, מספר סרט המשך) כדי ששני פריטים לא ייראו אותו דבר
+  function romanNum(x) {
+    if (/^\d+$/.test(x)) return String(parseInt(x, 10));
+    var map = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
+    return map[x.toLowerCase()] ? String(map[x.toLowerCase()]) : '';
+  }
+  function heFix(en, he) {
+    if (!he || !en) return he || '';
+    var out = he, m, n;
+    var rules = [
+      [/\b(?:part|pt\.?)\s*(\d+|[ivx]+)\s*$/i, 'חלק', /חלק/],
+      [/\bseason\s*(\d+)\s*$/i, 'עונה', /עונה/],
+      [/\bchapter\s*(\d+)\s*$/i, 'פרק', /פרק/],
+      [/\b(?:volume|vol\.?)\s*(\d+)\s*$/i, 'כרך', /כרך/]
+    ];
+    for (var i = 0; i < rules.length; i++) {
+      m = en.match(rules[i][0]);
+      if (m) {
+        n = romanNum(m[1]);
+        if (n && !rules[i][2].test(he) && he.indexOf(n) < 0) out += ' ' + rules[i][1] + ' ' + n;
+        return out;
+      }
+    }
+    m = en.match(/\s(\d{1,2}|II|III|IV|VI|VII|VIII|IX)$/);
+    if (m) {
+      n = romanNum(m[1]);
+      if (n && !/\d/.test(he)) out += ' ' + n;
+    }
+    return out;
+  }
   var heTried = {};
   async function wdLabelHe(qid) {
     var ej = await wd('action=wbgetentities&props=labels&languages=he&ids=' + qid);
@@ -937,7 +967,7 @@ input::placeholder { color: var(--muted); }
       return;
     }
     sr.results.forEach(function (r) {
-      var he = heLabels[r.id] || r.he;
+      var he = heFix(r.title, heLabels[r.id] || r.he);
       var hasHe = he && he !== r.title;
       var heFirst = HE.test(sr.q);   // חיפוש בעברית: שם עברי ראשי. חיפוש באנגלית: שם אנגלי ראשי, והעברי מתחתיו
       var main = heFirst && he ? he : r.title, second = hasHe ? (heFirst ? r.title : he) : '';
@@ -1111,10 +1141,10 @@ input::placeholder { color: var(--muted); }
     if (it.year) facts.appendChild(h('span', { text: it.year }));
     if (it.runtime) facts.appendChild(h('span', { text: runtimeHe(it.runtime) }));
     if (it.imdb) facts.appendChild(h('span', { text: '★ ' + it.imdb + ' ב־IMDb' }));
-    var h1el = h('h1', null, h('bdi', { text: it.heTitle || it.title }));
+    var h1el = h('h1', null, h('bdi', { text: heFix(it.title, it.heTitle) || it.title }));
     var engEl = h('div', { class: 'muted', style: 'margin:-4px 0 8px' });
     function showTitles() {
-      var he = it.heTitle || heLabels[it.id];
+      var he = heFix(it.title, it.heTitle || heLabels[it.id]);
       h1el.firstChild.textContent = he || it.title;
       clear(engEl);
       if (he && he !== it.title) engEl.appendChild(h('bdi', { text: it.title }));
