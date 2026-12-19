@@ -259,6 +259,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
 .tmbanner { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; margin-bottom: 14px; border-radius: 16px; border: 1.5px dashed var(--accent); color: var(--fg); text-decoration: none; }
 .tmbanner span { font-size: .85rem; color: var(--muted); }
+.seenall { width: 100%; margin: 10px 0 0; background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 700; }
 
 </style>
 </head>
@@ -357,7 +358,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 28';
+  var APP_VERSION = '19.12.2026 גרסה 29';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2225,6 +2226,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         }, STATUS[k]));
       });
       actions.appendChild(st);
+      if (it.type === 'series') {
+        var allDone = seriesAllSeen();
+        actions.appendChild(h('button', {
+          class: 'btn seenall' + (markBusy ? ' busy' : ''), disabled: markBusy ? 'disabled' : null,
+          onclick: function () { markAllSeries(!allDone); }
+        }, markBusy ? 'מסמן… (' + markBusy + ')' : allDone ? 'בטל סימון של כל הסדרה' : 'ראיתי הכל (כל הפרקים)'));
+      }
       actions.appendChild(h('div', { class: 'myrate' }, h('b', { text: 'הציון שלי' }),
         h('button', {
           class: 'rate-pill big' + (it.rating ? ' has' : ''), 'aria-label': 'דרג',
@@ -2239,6 +2247,56 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
             });
           }
         }, it.rating ? String(it.rating) : 'דרג')));
+    }
+
+    var markBusy = '';
+    function seriesAllSeen() {
+      var ks = Object.keys(it.seasons || {});
+      if (!ks.length || ks.length < (it.totalSeasons || 1)) return false;
+      var any = false;
+      for (var i = 0; i < ks.length; i++) {
+        var s = it.seasons[ks[i]] || [];
+        for (var j = 0; j < s.length; j++) {
+          if (s[j].d && isFuture(s[j].d)) continue;
+          any = true;
+          if (!(it.ep[ks[i] + 'x' + s[j].e] || {}).s) return false;
+        }
+      }
+      return any;
+    }
+    async function markAllSeries(on) {
+      if (markBusy) return;
+      ensureItem(it);
+      var total = it.totalSeasons || seasonKeysMax() || 1;
+      try {
+        if (on) {
+          for (var n = 1; n <= total; n++) {
+            if (!it.seasons[n]) {
+              markBusy = n + '/' + total; paintActions();
+              await loadSeason(it, n);
+            }
+          }
+        }
+        var future = false, cnt = 0;
+        Object.keys(it.seasons).forEach(function (sn) {
+          (it.seasons[sn] || []).forEach(function (e) {
+            var k = sn + 'x' + e.e;
+            if (on) {
+              if (e.d && isFuture(e.d)) { future = true; return; }
+              var o = it.ep[k] || (it.ep[k] = {}); o.s = true; cnt++;
+            } else if (it.ep[k]) {
+              it.ep[k].s = false; if (!it.ep[k].r) delete it.ep[k]; cnt++;
+            }
+          });
+        });
+        if (on) it.status = future ? 'watching' : 'watched';
+        touch(it);
+        toast(on ? 'סומנו ' + cnt + ' פרקים' + (future ? ' (פרקים שטרם שודרו לא סומנו)' : '') : 'הסימון בוטל');
+      } catch (e) {
+        toast('לא הצלחתי לטעון את כל העונות: ' + errText(e));
+      }
+      markBusy = '';
+      paintActions(); paintEps();
     }
 
     function seasonKeysMax() {
