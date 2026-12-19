@@ -240,7 +240,7 @@ input::placeholder { color: var(--muted); }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 12';
+  var APP_VERSION = '19.12.2026 גרסה 13';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -636,6 +636,8 @@ input::placeholder { color: var(--muted); }
     setView(root);
     paintSeg();
     paintList();
+    prefetchPlots(all.filter(function (it) { return it.plot && !(it.plotHe && it.plotEn === it.plot); }).map(function (it) { return { plot: it.plot, id: it.id }; }),
+      function (x, he) { var it = db.items[x.id]; if (it && it.plot === x.plot) { it.plotHe = he; it.plotEn = x.plot; save(); } });
     var missing = Object.keys(db.items).map(function (k) { return db.items[k]; })
       .filter(function (it) { return !it.heTitle && !heLabels[it.id] && !heTried[it.id]; }).slice(0, 12);
     if (missing.length) fetchHeLabels(missing.map(function (it) { return { id: it.id, title: it.title }; })).then(function (got) {
@@ -766,15 +768,15 @@ input::placeholder { color: var(--muted); }
       var r = x.r;
       if (r.Type !== 'movie' && r.Type !== 'series') return;
       if (sr.results.some(function (y) { return y.id === r.imdbID; })) return;
-      if (x.he) heLabels[r.imdbID] = x.he;
+      if (x.he) setHe(r.imdbID, x.he);
       sr.results.push({ id: r.imdbID, type: r.Type, title: r.Title, year: na(r.Year), poster: na(r.Poster), he: x.he });
     });
     metas.forEach(function (mm) {
       if (!mm || (mm.d.Type !== 'movie' && mm.d.Type !== 'series')) return;
       if (sr.type && mm.d.Type !== sr.type) return;
-      if (mm.x.label) heLabels[mm.x.id] = mm.x.label;
+      if (mm.x.label) setHe(mm.x.id, mm.x.label);
       if (sr.results.some(function (y) { return y.id === mm.d.imdbID; })) return;
-      sr.results.push({ id: mm.d.imdbID, type: mm.d.Type, title: mm.d.Title, year: na(mm.d.Year), poster: na(mm.d.Poster), he: mm.x.label });
+      sr.results.push({ id: mm.d.imdbID, type: mm.d.Type, title: mm.d.Title, year: na(mm.d.Year), poster: na(mm.d.Poster), plot: na(mm.d.Plot), he: mm.x.label });
     });
     sr.total = sr.results.length;
     if (!sr.results.length) throw new Error('NOTFOUND');
@@ -811,7 +813,26 @@ input::placeholder { color: var(--muted); }
     }
     return out;
   }
-  var plotCache = {};
+  // זיכרון קבוע לתרגומים: שמות ותקצירים, כדי שלא יתורגמו שוב בכל כניסה
+  var TRKEY = 'watchlist-tr', trStore = { he: {}, plot: {} }, trTimer = null;
+  try {
+    var _t = JSON.parse(localStorage.getItem(TRKEY) || 'null');
+    if (_t && typeof _t === 'object') { trStore.he = _t.he || {}; trStore.plot = _t.plot || {}; }
+  } catch (e) { /* מתחילים בלי זיכרון */ }
+  function trSave() {
+    clearTimeout(trTimer);
+    trTimer = setTimeout(function () {
+      ['he', 'plot'].forEach(function (k) {
+        var keys = Object.keys(trStore[k]);
+        if (keys.length > 500) keys.slice(0, keys.length - 400).forEach(function (x) { delete trStore[k][x]; });
+      });
+      try { localStorage.setItem(TRKEY, JSON.stringify(trStore)); } catch (e) { /* אין מקום, לא נורא */ }
+    }, 400);
+  }
+  function setHe(id, label) { heLabels[id] = label; trStore.he[id] = label; trSave(); }
+  var plotCache = trStore.plot;
+  function setPlot(en, he) { plotCache[en] = he; trSave(); }
+  Object.keys(trStore.he).forEach(function (k) { if (!/:\s*[A-Za-z]/.test(trStore.he[k])) heLabels[k] = trStore.he[k]; });
   var heTried = {};
   async function wdLabelHe(qid) {
     var ej = await wd('action=wbgetentities&props=labels&languages=he&ids=' + qid);
@@ -848,6 +869,23 @@ input::placeholder { color: var(--muted); }
     if (!/[\u0590-\u05FF]/.test(out)) out = '';
     trCache[text] = out;
     return out;
+  }
+  // מתרגם תקצירים ברקע (בזה אחר זה) כדי שיהיו מוכנים כשפותחים את הפריט
+  var plotQueue = [], plotBusy = false;
+  function prefetchPlots(list, onItem) {
+    list.forEach(function (x) { if (x.plot && !plotCache[x.plot] && plotQueue.every(function (y) { return y.plot !== x.plot; })) plotQueue.push(x); });
+    if (plotBusy) return;
+    plotBusy = true;
+    (async function () {
+      var n = 0;
+      while (plotQueue.length && n < 12) {
+        var x = plotQueue.shift(); n++;
+        if (plotCache[x.plot]) continue;
+        var he = await gtranslate(x.plot);
+        if (he) { setPlot(x.plot, he); if (onItem) onItem(x, he); }
+      }
+      plotQueue = []; plotBusy = false;
+    })();
   }
   async function heForBase(base) {
     var r = await wd('action=wbsearchentities&type=item&limit=6&language=en&uselang=en&search=' + encodeURIComponent(base)).catch(function () { return null; });
@@ -888,16 +926,16 @@ input::placeholder { color: var(--muted); }
           var es = (ej && ej.entities) || {};
           for (var z = 0; z < qids.length && !l; z++) l = (es[qids[z]] && es[qids[z]].labels && es[qids[z]].labels.he && es[qids[z]].labels.he.value) || '';
         }
-        if (l) { heLabels[x.id] = l; got = true; return; }
+        if (l) { setHe(x.id, l); got = true; return; }
       } catch (e) { /* ממשיכים לשלב הבא */ }
       if (!x.title) return;
       try {
         var l2 = await heFromTitle(x.id, x.title);
-        if (l2) { heLabels[x.id] = l2; got = true; return; }
+        if (l2) { setHe(x.id, l2); got = true; return; }
       } catch (e) { /* ממשיכים לתרגום */ }
       try {
         var l3 = await heMachine(x.title);
-        if (l3) { heLabels[x.id] = l3; got = true; }
+        if (l3) { setHe(x.id, l3); got = true; }
       } catch (e) { /* אין שם בעברית */ }
     }));
     return got;
@@ -961,6 +999,7 @@ input::placeholder { color: var(--muted); }
         await searchHebrew(my);
         if (my !== sr.seq) return;
         sr.loading = false; sr.done = true; paintResults();
+        prefetchPlots(sr.results.map(function (r) { return { plot: r.plot }; }));
         fetchHeLabels(sr.results.filter(function (r) { return !(heLabels[r.id] || r.he); }).map(function (r) { return { id: r.id, title: r.title }; }))
           .then(function (got) { if (got && my === sr.seq) paintResults(); });
         return;
@@ -1206,7 +1245,7 @@ input::placeholder { color: var(--muted); }
           plotEl.classList.remove('muted');
           if (!he) { plotEl.textContent = it.plot; plotEl.setAttribute('dir', 'auto'); return; }
           plotEl.textContent = he;
-          plotCache[it.plot] = he;
+          setPlot(it.plot, he);
           it.plotHe = he; it.plotEn = it.plot;
           if (db.items[it.id]) save();
         });
