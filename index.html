@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="53"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="54"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -378,7 +378,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 53';
+  var APP_VERSION = '19.12.2026 גרסה 54';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -592,14 +592,59 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (m.totalSeasons) it.totalSeasons = m.totalSeasons;
     it.enriched = true;
   }
+  // קוד TMDB לפי קוד IMDb (נשמר בטלפון)
+  var tidCache = {};
+  try { tidCache = JSON.parse(localStorage.getItem('watchlist-tid') || '{}'); } catch (e) { tidCache = {}; }
+  var tidPending = {};
+  function tmFind(it) {
+    if (tidCache[it.id]) return Promise.resolve(tidCache[it.id]);
+    if (!tmKey() || !/^tt\d+$/.test(it.id)) return Promise.resolve(null);
+    if (tidPending[it.id]) return tidPending[it.id];
+    var want = it.type === 'series' ? 'tv' : 'movie';
+    return (tidPending[it.id] = tmGet('/find/' + it.id, 'external_source=imdb_id').then(function (f) {
+      var tvr = f.tv_results || [], mvr = f.movie_results || [], first = want === 'tv' ? tvr : mvr, second = want === 'tv' ? mvr : tvr, r = null;
+      if (first[0]) r = { k: want, id: first[0].id }; else if (second[0]) r = { k: want === 'tv' ? 'movie' : 'tv', id: second[0].id };
+      if (r) { tidCache[it.id] = r; try { localStorage.setItem('watchlist-tid', JSON.stringify(tidCache)); } catch (e) { /* בלי שמירה */ } }
+      delete tidPending[it.id];
+      return r;
+    }).catch(function (e) { delete tidPending[it.id]; throw e; }));
+  }
   async function loadSeason(it, n) {
-    var j = await omdb({ i: it.id, Season: n });
     it.seasons = it.seasons || {};
+    if (tmKey() && it.type === 'series') {
+      try {
+        var ref = await tmFind(it);
+        if (ref && ref.k === 'tv') {
+          var sj = await tmGet('/tv/' + ref.id + '/season/' + n);
+          if (sj.episodes && sj.episodes.length) {
+            var old = it.seasons[n] || [];
+            it.seasons[n] = sj.episodes.map(function (e) {
+              var o = old.filter(function (y) { return y.e === e.episode_number; })[0];
+              return { e: e.episode_number, t: !e.name || /^(episode|פרק)\s*\d+$/i.test(e.name) ? 'פרק ' + e.episode_number : e.name, d: e.air_date || '', ir: (o && o.ir) || '', im: e.still_path ? 'https://image.tmdb.org/t/p/w300' + e.still_path : '' };
+            });
+            it.tmdbSeasons = true;
+            if (db.items[it.id]) save();
+            return;
+          }
+        }
+      } catch (e) { /* ממשיכים ל־OMDb */ }
+    }
+    var j = await omdb({ i: it.id, Season: n });
     it.seasons[n] = (j.Episodes || []).map(function (e) {
       return { e: parseInt(e.Episode, 10) || 0, t: na(e.Title) || 'פרק ' + e.Episode, d: na(e.Released), ir: na(e.imdbRating) };
     });
     if (!it.totalSeasons) it.totalSeasons = parseInt(j.totalSeasons, 10) || 0;
     if (db.items[it.id]) save();
+  }
+  // מספר העונות האמיתי (מ־TMDB), כדי שגם סדרות ארוכות יציגו את כל העונות
+  async function tmSeasonCount(it) {
+    if (!tmKey() || it.type !== 'series') return false;
+    var ref = await tmFind(it);
+    if (!ref || ref.k !== 'tv') return false;
+    var d = await tmGet('/tv/' + ref.id);
+    var mx = 0; (d.seasons || []).forEach(function (x) { if (x.season_number > mx) mx = x.season_number; });
+    if (mx && mx !== it.totalSeasons) { it.totalSeasons = mx; if (db.items[it.id]) save(); return true; }
+    return false;
   }
 
   // ---------- פעולות על פריטים ----------
@@ -1346,6 +1391,43 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     searchTimer = setTimeout(function () { startSearch(false); }, now ? 0 : (HE.test(q) ? 120 : 90));
   }
 
+  // חיפוש מהיר דרך TMDB: שם בעברית ובאנגלית, פוסטרים וקוד IMDb, בלי שרשרת בקשות
+  async function tmGetEn(path, params) {
+    var k = tmKey(), bearer = k.length > 60;
+    var u = 'https://api.themoviedb.org/3' + path + '?language=en-US&include_adult=false' + (bearer ? '' : '&api_key=' + encodeURIComponent(k)) + (params ? '&' + params : '');
+    var r = await fetch(u, bearer ? { headers: { Authorization: 'Bearer ' + k } } : undefined);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+  async function searchTm(my) {
+    var q = encodeURIComponent(sr.q);
+    var pair = await Promise.all([tmGet('/search/multi', 'query=' + q + '&page=1'), tmGetEn('/search/multi', 'query=' + q + '&page=1').catch(function () { return { results: [] }; })]);
+    var en = {}; (pair[1].results || []).forEach(function (x) { en[x.media_type + ':' + x.id] = x; });
+    var list = (pair[0].results || []).filter(function (x) { return (x.media_type === 'movie' || x.media_type === 'tv') && x.poster_path; })
+      .filter(function (x) { return !sr.type || (sr.type === 'series' ? x.media_type === 'tv' : x.media_type === 'movie'); }).slice(0, 10);
+    var ids = await Promise.all(list.map(function (x) {
+      var key = 'tm:' + x.media_type + ':' + x.id;
+      if (tmExt[key]) return Promise.resolve(tmExt[key]);
+      return tmGet('/' + x.media_type + '/' + x.id + '/external_ids').then(function (j) {
+        if (j && j.imdb_id) { tmExt[key] = j.imdb_id; try { localStorage.setItem('watchlist-ext', JSON.stringify(tmExt)); } catch (e) { /* בלי שמירה */ } }
+        return j && j.imdb_id;
+      }).catch(function () { return ''; });
+    }));
+    if (my !== sr.seq) return false;
+    var out = [], seen = {};
+    list.forEach(function (x, i) {
+      var tt = ids[i]; if (!tt || seen[tt]) return; seen[tt] = 1;
+      var mv = x.media_type === 'movie', e = en[x.media_type + ':' + x.id] || {};
+      var heT = (mv ? x.title : x.name) || '', enT = (mv ? e.title : e.name) || (mv ? x.original_title : x.original_name) || heT;
+      var date = (mv ? x.release_date : x.first_air_date) || '';
+      if (HE.test(heT)) setHe(tt, heT);
+      out.push({ id: tt, type: mv ? 'movie' : 'series', title: HE.test(enT) && !HE.test(heT) ? heT : enT, year: date.slice(0, 4), poster: 'https://image.tmdb.org/t/p/w185' + x.poster_path, he: HE.test(heT) ? heT : '' });
+    });
+    if (!out.length) return false;
+    sr.results = out; sr.reset = false; sr.total = out.length;
+    return true;
+  }
+
   async function startSearch(more) {
     if (!sr.q) return;
     if (!db.settings.apiKey) { paintResults(); return; }
@@ -1356,6 +1438,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     sr.loading = true; sr.err = ''; sr.done = false;
     paintResults();
     try {
+      if (!more && tmKey()) {
+        var fast = false;
+        try { fast = await searchTm(my); } catch (e) { fast = false; }
+        if (my !== sr.seq) return;
+        if (fast) { sr.loading = false; sr.done = true; paintResults(); return; }
+      }
       if (HE.test(sr.q)) {
         await searchHebrew(my);
         if (my !== sr.seq) return;
@@ -1992,39 +2080,35 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (!lines.length) return { k: 'no', t: 'לא נמצאה הכרזה על סרט המשך.' };
     return { k: rumors === lines.length ? 'rumor' : 'yes', t: lines.join('\n') };
   }
-  async function loadExtras(it) {
-    if (!tmKey()) return null;
-    if (extrasMem[it.id]) return extrasMem[it.id];
-    var c = extrasStore[it.id];
-    if (c && c.v === 2 && Date.now() - c.t < 2 * DAY) return (extrasMem[it.id] = c);
-    var kind = it.type === 'series' ? 'tv' : 'movie', tid = null, m = /^tm:(tv|movie):(\d+)/.exec(it.id);
-    if (m) { kind = m[1]; tid = m[2]; }
-    else if (/^tt\d+$/.test(it.id)) {
-      var f = await tmGet('/find/' + it.id, 'external_source=imdb_id');
-      var tvr = f.tv_results || [], mvr = f.movie_results || [];
-      var first = kind === 'tv' ? tvr : mvr, second = kind === 'tv' ? mvr : tvr;
-      if (first[0]) tid = first[0].id; else if (second[0]) { tid = second[0].id; kind = kind === 'tv' ? 'movie' : 'tv'; }
-    }
-    if (!tid) return null;
-    var res = await Promise.all([
-      tmGet('/' + kind + '/' + tid + (kind === 'tv' ? '/aggregate_credits' : '/credits')).catch(function () { return { cast: [] }; }),
-      tmGet('/' + kind + '/' + tid + '/videos', 'include_video_language=he,en,null').catch(function () { return { results: [] }; })
-    ]);
-    var cast = (res[0].cast || []).slice(0, 14).map(function (p) { return { n: p.name || '', p: p.profile_path || '' }; }).filter(function (p) { return p.n; });
-    var vids = (res[1].results || []).filter(function (v) { return v.site === 'YouTube' && v.key; });
-    var best = vids.filter(function (v) { return v.type === 'Trailer' && v.iso_639_1 === 'he'; })[0]
-      || vids.filter(function (v) { return v.type === 'Trailer' && v.official; })[0]
-      || vids.filter(function (v) { return v.type === 'Trailer'; })[0] || vids.filter(function (v) { return v.type === 'Teaser'; })[0] || null;
-    var out = { v: 2, t: Date.now(), cast: cast, trailer: best ? best.key : '' };
-    out.cont = await contInfo(kind, tid).catch(function () { return null; });
-    await Promise.all(out.cast.map(function (p) {
-      if (HE.test(p.n)) { p.h = p.n; return null; }
-      return Promise.race([gtranslate(p.n).catch(function () { return ''; }), new Promise(function (ok) { setTimeout(function () { ok(''); }, 2500); })]).then(function (he) { p.h = he || ''; });
-    }));
-    extrasMem[it.id] = out; extrasStore[it.id] = out; extrasSave();
-    return out;
+  function loadExtras(it, cb) {
+    if (!tmKey()) return;
+    var c = extrasMem[it.id] || extrasStore[it.id];
+    if (c && c.v === 2 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
+    var out = { v: 2, t: Date.now(), cast: [], trailer: '', cont: null }, left = 2;
+    function done() { if (--left === 0) { extrasMem[it.id] = out; extrasStore[it.id] = out; extrasSave(); } }
+    tmFind(it).then(function (ref) {
+      if (!ref) { cb(null); return; }
+      var kind = ref.k, tid = ref.id;
+      Promise.all([
+        tmGet('/' + kind + '/' + tid + (kind === 'tv' ? '/aggregate_credits' : '/credits')).catch(function () { return { cast: [] }; }),
+        tmGet('/' + kind + '/' + tid + '/videos', 'include_video_language=he,en,null').catch(function () { return { results: [] }; })
+      ]).then(function (res) {
+        out.cast = (res[0].cast || []).slice(0, 14).map(function (p) { return { n: p.name || '', p: p.profile_path || '' }; }).filter(function (p) { return p.n; });
+        var vids = (res[1].results || []).filter(function (v) { return v.site === 'YouTube' && v.key; });
+        var best = vids.filter(function (v) { return v.type === 'Trailer' && v.iso_639_1 === 'he'; })[0]
+          || vids.filter(function (v) { return v.type === 'Trailer' && v.official; })[0]
+          || vids.filter(function (v) { return v.type === 'Trailer'; })[0] || vids.filter(function (v) { return v.type === 'Teaser'; })[0] || null;
+        out.trailer = best ? best.key : '';
+        out.cast.forEach(function (p) { if (HE.test(p.n)) p.h = p.n; });
+        cb(out);   // מראים מיד טריילר ותמונות, והשמות בעברית מתווספים כשהם מוכנים
+        return Promise.all(out.cast.map(function (p) {
+          if (p.h) return null;
+          return Promise.race([gtranslate(p.n).catch(function () { return ''; }), new Promise(function (ok) { setTimeout(function () { ok(''); }, 2500); })]).then(function (he) { p.h = he || p.n; });
+        })).then(function () { cb(out); });
+      }).catch(function () { }).then(done);
+      contInfo(kind, tid).catch(function () { return null; }).then(function (ci) { out.cont = ci; cb(out); done(); });
+    }).catch(function () { cb(null); });
   }
-
   // ---------- TMDB (מפתח אישי חינמי): הנתונים הכי מדויקים לפופולרי ----------
   function tmKey() { return String(db.settings.tmdbKey || '').trim(); }
   async function tmGet(path, params) {
@@ -2417,41 +2501,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     } catch (e) { epImgState[id] = 'none'; return false; }
   }
 
-  // סדרות ארוכות (כמו וואן פיס): OMDb עוצר ב־100 פרקים, אז את כל העונות והפרקים עם תמונות לוקחים מ־TMDB
-  var tvmChecked = {}, tvmWhy = {};
-  async function tvmFullSeasons(it, force) {
-    if (tvmChecked[it.id] && !(force && tvmChecked[it.id] === 1)) return false;
-    tvmChecked[it.id] = force ? 2 : 1;
-    tvmWhy[it.id] = '';
-    if (!tmKey()) { tvmWhy[it.id] = 'אין מפתח TMDB בהגדרות'; return false; }
-    var by = {}, total = 0;
-    try {
-      var f = await tmGet('/find/' + it.id, 'external_source=imdb_id');
-      var tv = (f.tv_results || [])[0];
-      if (!tv) { tvmWhy[it.id] = 'TMDB לא מכיר את הסדרה'; return false; }
-      var d = await tmGet('/tv/' + tv.id);
-      var nums = (d.seasons || []).map(function (x) { return x.season_number; }).filter(function (n) { return n >= 1; });
-      for (var a = 0; a < nums.length; a += 6) {
-        var part = await Promise.all(nums.slice(a, a + 6).map(function (n) { return tmGet('/tv/' + tv.id + '/season/' + n).catch(function () { return { episodes: [] }; }); }));
-        part.forEach(function (sj, idx) {
-          var n = nums[a + idx];
-          (sj.episodes || []).forEach(function (e) {
-            (by[n] = by[n] || []).push({ e: e.episode_number, t: !e.name || /^(episode|פרק)\s*\d+$/i.test(e.name) ? 'פרק ' + e.episode_number : e.name, d: e.air_date || '', ir: '', im: e.still_path ? 'https://image.tmdb.org/t/p/w300' + e.still_path : '' });
-            total++;
-          });
-        });
-      }
-    } catch (e) { tvmWhy[it.id] = 'TMDB לא ענה'; return false; }
-    var sk = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
-    if (!sk.length) { tvmWhy[it.id] = 'TMDB לא החזיר פרקים'; return false; }
-    sk.forEach(function (n) { by[n].sort(function (a, b) { return a.e - b.e; }); });
-    it.seasons = it.seasons || {};
-    sk.forEach(function (n) { var old = it.seasons[n] || []; by[n].forEach(function (x) { var o = old.filter(function (y) { return y.e === x.e; })[0]; if (o && o.ir) x.ir = o.ir; }); it.seasons[n] = by[n]; });
-    Object.keys(it.seasons).forEach(function (k) { if (!by[k]) delete it.seasons[k]; });
-    it.totalSeasons = sk[sk.length - 1]; it.tmdbSeasons = true;
-    if (db.items[it.id]) save();
-    return true;
-  }
+  var tvmWhy = {};
   // הפרק הבא לצפייה והפרק הקרוב שעוד לא שודר
   function epInfo(it) {
     var m = epMeta[it.id], list = [];
@@ -2610,11 +2660,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var total = seasonTotal();
       try {
         if (on) {
-          for (var n = 1; n <= total; n++) {
-            if (!it.seasons[n]) {
-              markBusy = n + '/' + total; paintActions();
-              await loadSeason(it, n);
-            }
+          var missing = [];
+          for (var n = 1; n <= total; n++) if (!it.seasons[n]) missing.push(n);
+          for (var a2 = 0; a2 < missing.length; a2 += 6) {
+            markBusy = Math.min(a2 + 6, missing.length) + '/' + missing.length; paintActions();
+            await Promise.all(missing.slice(a2, a2 + 6).map(function (q) { return loadSeason(it, q); }));
           }
         }
         var future = false, cnt = 0;
@@ -2690,17 +2740,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         if (seasonErr[key]) {
           list.appendChild(h('p', { class: 'err', text: seasonErr[key] }));
           if (tvmWhy[it.id]) list.appendChild(h('p', { class: 'muted', style: 'font-size:.8rem', text: 'סיבה אפשרית: ' + tvmWhy[it.id] }));
-          list.appendChild(h('button', { class: 'btn', onclick: function () { delete seasonErr[key]; tvmChecked[it.id] = 0; paintEps(); } }, 'נסה שוב'));
+          list.appendChild(h('button', { class: 'btn', onclick: function () { delete seasonErr[key]; paintEps(); } }, 'נסה שוב'));
           return;
         }
         list.appendChild(h('div', { class: 'spin', text: 'טוען עונה ' + sel + '…' }));
         if (!seasonBusy[key]) {
           seasonBusy[key] = true;
-          loadSeason(it, sel).then(function () {
-            var ss = it.seasons[sel];
-            if (ss && ss.length >= 100) return tvmFullSeasons(it, true).catch(function () { /* נשארים עם OMDb */ });
-          }).catch(function (e) {
-            if (e && e.message === 'NOTFOUND') return tvmFullSeasons(it, true).then(function (sw) { if (!sw || !it.seasons[sel]) seasonErr[key] = errText(e); }).catch(function () { seasonErr[key] = errText(e); });
+          loadSeason(it, sel).catch(function (e) {
             seasonErr[key] = errText(e);
           }).then(function () {
             seasonBusy[key] = false;
@@ -2804,14 +2850,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         extrasBox.appendChild(h('h2', { text: 'צוות שחקנים' }));
         var row = h('div', { class: 'cast' });
         x.cast.forEach(function (p) {
-          var ph = h('div', { class: 'ph' }, h('span', { text: (p.h || p.n).charAt(0) }));
+          var ph = h('div', { class: 'ph' }, h('span', { text: (p.h || '').charAt(0) }));
           if (p.p) { var im = h('img', { src: 'https://image.tmdb.org/t/p/w185' + p.p, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); ph.appendChild(im); }
-          row.appendChild(h('div', { class: 'cm' }, ph, h('bdi', { text: p.h || p.n })));
+          row.appendChild(h('div', { class: 'cm' }, ph, h('bdi', { text: p.h || '' })));
         });
         extrasBox.appendChild(row);
       }
     }
-    loadExtras(it).then(function (x) { if (x && t === token) paintExtras(x); }).catch(function () { /* בלי תוספות */ });
+    loadExtras(it, function (x) { if (x && t === token) paintExtras(x); });
     if (db.items[it.id]) {
       root.appendChild(h('div', { style: 'margin-top:28px' }, h('button', {
         class: 'btn danger block', onclick: function () {
@@ -2825,7 +2871,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     paintEps();
     if (it.type === 'series') {
       ensureEpImages(it.id, it.title).then(function (got) { if (got && document.body.contains(eps)) paintEps(); });
-      if (!it.tmdbSeasons && tmKey()) tvmFullSeasons(it, true).then(function (sw) { if (sw && document.body.contains(eps)) { paintActions(); paintEps(); } }).catch(function () {});
+      tmSeasonCount(it).then(function (ch) { if (ch && document.body.contains(eps)) paintEps(); }).catch(function () { /* נשארים עם OMDb */ });
     }
   }
 
