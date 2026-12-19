@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="47"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="48"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06131a">
@@ -360,7 +360,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 47';
+  var APP_VERSION = '19.12.2026 גרסה 48';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2323,7 +2323,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (!sk.length) { tvmWhy[it.id] = 'TMDB לא החזיר פרקים'; return false; }
     sk.forEach(function (n) { by[n].sort(function (a, b) { return a.e - b.e; }); });
     it.seasons = it.seasons || {};
-    sk.forEach(function (n) { it.seasons[n] = by[n]; });
+    sk.forEach(function (n) { var old = it.seasons[n] || []; by[n].forEach(function (x) { var o = old.filter(function (y) { return y.e === x.e; })[0]; if (o && o.ir) x.ir = o.ir; }); it.seasons[n] = by[n]; });
+    Object.keys(it.seasons).forEach(function (k) { if (!by[k]) delete it.seasons[k]; });
     it.totalSeasons = sk[sk.length - 1]; it.tmdbSeasons = true;
     if (db.items[it.id]) save();
     return true;
@@ -2500,6 +2501,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
 
     function paintEps() {
+      var oldChips = eps.querySelector('.seasons'), keepX = oldChips ? oldChips.scrollLeft : 0, keepY = window.pageYOffset;
       clear(eps);
       if (it.type !== 'series') return;
       eps.appendChild(h('h2', { text: 'עונות ופרקים' }));
@@ -2517,6 +2519,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       })(n);
       eps.appendChild(h('p', { class: 'muted', text: 'עונה ' + sel }));
       eps.appendChild(chips);
+      chips.scrollLeft = keepX;
+      var onChip = chips.querySelector('.on');
+      if (onChip && onChip.scrollIntoView) { try { onChip.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* בלי גלילה */ } }
+      if (keepY && Math.abs(window.pageYOffset - keepY) > 2) window.scrollTo(0, keepY);
 
       var list = h('div');
       eps.appendChild(list);
@@ -2639,7 +2645,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     paintEps();
     if (it.type === 'series') {
       ensureEpImages(it.id, it.title).then(function (got) { if (got && document.body.contains(eps)) paintEps(); });
-      if (!it.tmdbSeasons && Object.keys(it.seasons || {}).some(function (k) { return (it.seasons[k] || []).length >= 100; })) tvmFullSeasons(it, true).then(function (sw) { if (sw && document.body.contains(eps)) { paintActions(); paintEps(); } }).catch(function () {});
+      if (!it.tmdbSeasons && tmKey()) tvmFullSeasons(it, true).then(function (sw) { if (sw && document.body.contains(eps)) { paintActions(); paintEps(); } }).catch(function () {});
     }
   }
 
