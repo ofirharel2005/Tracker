@@ -3,8 +3,27 @@ var CACHE = 'tracker-app';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 
+// תמונות (פוסטרים, תמונות שחקנים): נשמרות בטלפון כדי שיופיעו גם בלי אינטרנט
+var IMG = 'tracker-img', IMG_MAX = 700;
+var IMG_HOSTS = /^(image\.tmdb\.org|m\.media-amazon\.com|i\.ytimg\.com)$/;
+function imgRequest(e, req) {
+  e.respondWith(caches.open(IMG).then(function (c) {
+    return c.match(req.url).then(function (hit) {
+      if (hit) return hit;
+      return fetch(req.url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) {
+        if (r && r.ok) {
+          c.put(req.url, r.clone());
+          if (Math.random() < 0.05) c.keys().then(function (k) { if (k.length > IMG_MAX) k.slice(0, k.length - IMG_MAX).forEach(function (x) { c.delete(x); }); });
+        }
+        return r;
+      }).catch(function () { return fetch(req).catch(function () { return Response.error(); }); });
+    });
+  }));
+}
+
 self.addEventListener('fetch', function (e) {
   var req = e.request;
+  try { if (req.method === 'GET' && IMG_HOSTS.test(new URL(req.url).hostname)) { imgRequest(e, req); return; } } catch (x) { /* ממשיכים */ }
   if (req.mode !== 'navigate') return;
   if (/[?&]v=\d/.test(req.url)) {   // רענון אחרי גרסה חדשה: תמיד מהרשת
     e.respondWith(fetch(req.url, { cache: 'reload', credentials: 'same-origin' }).then(function (r) {
