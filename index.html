@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="87"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="88"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -518,7 +518,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 87';
+  var APP_VERSION = '19.12.2026 גרסה 88';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1240,7 +1240,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
     var qIn = h('input', { type: 'search', placeholder: 'חיפוש בספרייה', value: lib.q, autocomplete: 'off',
       oninput: function () { lib.q = qIn.value; paintList(); } });
-    var typeSel = h('select', { 'aria-label': 'סוג', onchange: function () { lib.type = typeSel.value; paintList(); } },
+    var typeSel = h('select', { 'aria-label': 'סוג', onchange: function () { lib.type = typeSel.value; paintTypeSeg(); paintList(); } },
       sel('all', 'הכל', lib.type), sel('series', 'סדרות', lib.type), sel('movie', 'סרטים', lib.type));
     var sortSel = h('select', { 'aria-label': 'מיון', onchange: function () { lib.sort = sortSel.value; paintList(); } },
       sel('updated', 'אחרונים', lib.sort), sel('rating', 'לפי ציון', lib.sort), sel('title', 'לפי שם', lib.sort), sel('year', 'לפי שנה', lib.sort), sel('smart', 'התאמה אישית', lib.sort), sel('mine', 'הסדר שלי', lib.sort));
@@ -1259,6 +1259,17 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var imdbMinSel = h('select', { 'aria-label': 'ציון IMDb', onchange: function () { lib.imdbMin = +imdbMinSel.value; paintList(); } },
       [sel('0', 'ציון IMDb: הכל', String(lib.imdbMin))].concat([6, 7, 8, 9].map(function (n) { return sel(String(n), 'IMDb ' + n + '+', String(lib.imdbMin)); })));
     root.appendChild(segWrap);
+    var typeWrap = h('div', { class: 'seg typeseg' });
+    function paintTypeSeg() {
+      clear(typeWrap);
+      var tc = { all: 0, movie: 0, series: 0 };
+      Object.keys(db.items).forEach(function (k) { var i = db.items[k]; if (!isHidden(i)) { tc.all++; if (i.type === 'movie') tc.movie++; else if (i.type === 'series') tc.series++; } });
+      [['all', 'הכול'], ['movie', 'סרטים'], ['series', 'סדרות']].forEach(function (p) {
+        typeWrap.appendChild(h('button', { class: lib.type === p[0] ? 'on' : '', onclick: function () { lib.type = p[0]; typeSel.value = p[0]; saveUI(); paintTypeSeg(); paintList(); } }, p[1], h('small', { text: String(tc[p[0]]) })));
+      });
+    }
+    paintTypeSeg();
+    root.appendChild(typeWrap);
     root.appendChild(h('div', { class: 'libsearch' }, qIn));
     var fWrap = h('div', { class: 'ffold' }, h('div', { class: 'filters' }, typeSel, sortSel), h('div', { class: 'filters2' }, genreSel, decSel, myMinSel, imdbMinSel));
     fWrap.hidden = !(lib.showF || filtersActive());
