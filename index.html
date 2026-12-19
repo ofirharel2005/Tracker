@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="30"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="31"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;var x=new XMLHttpRequest();x.open("GET",location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),false);x.send();if(x.status!==200)return;var v=x.responseText.trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){}})();</script><!--/vchk-->
 <title>המעקב שלי</title>
 <meta name="theme-color" content="#06131a">
 <meta name="color-scheme" content="dark light">
@@ -359,7 +359,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 30';
+  var APP_VERSION = '19.12.2026 גרסה 31';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1510,17 +1510,28 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   }
   var seaCb = null, homeCb = null;
   async function seaLoadKey(key, force) {
-    var d = seaData[key];
-    if (d && !force && Date.now() - d.t < 12 * 3600 * 1000) return;
+    var d = seaData[key], changed = true;
+    if (d && !force && Date.now() - d.t < (SEA_TTL[key] || 1) * 3600 * 1000) return;
     if (seaBusy[key]) return;
-    seaBusy[key] = true; seaErr[key] = '';
+    seaBusy[key] = true; var prevErr = seaErr[key]; seaErr[key] = '';
     try {
       var out = key === 'tv' ? await seaSeries() : key === 'mv' ? await seaMovies() : await seaFuture();
+      changed = !d || idSig(d) !== idSig(out);
       seaData[key] = out; seaSave();
-    } catch (e) { seaErr[key] = String((e && e.message) || e).slice(0, 40); }
+    } catch (e) { if (!d) { seaErr[key] = String((e && e.message) || e).slice(0, 40); changed = !prevErr; } else changed = false; }
     seaBusy[key] = false;
+    if (!changed) return;   // רענון שקט: אם לא התחדש כלום, לא מציירים מחדש
     if (seaCb) seaCb();
     if (homeCb) homeCb();
+  }
+  // כמה שעות נתונים נחשבים טריים לפני שמרעננים אותם ברקע
+  var SEA_TTL = { tv: 1, mv: 1, wd: 3 };
+  // טביעת אצבע של רשימות: אם לא השתנה אף פריט, אין צורך לצייר מחדש
+  function idSig(o, depth) {
+    depth = depth || 0;
+    if (!o || typeof o !== 'object' || depth > 3) return '';
+    if (Array.isArray(o)) return o.slice(0, 200).map(function (x) { return x && typeof x === 'object' ? (x.id || x.title || '') : String(x); }).join(',');
+    return Object.keys(o).sort().filter(function (k) { return k !== 't'; }).map(function (k) { return k + ':' + idSig(o[k], depth + 1); }).join('|');
   }
   // נתונים מוכנים מראש (נבנים אוטומטית פעם ביום בשרת של GitHub), נטענים מיד ובלי המתנה
   async function seaPrefetch() {
@@ -1658,7 +1669,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   try { homeData = JSON.parse(localStorage.getItem(HOMEKEY) || '{}') || {}; } catch (e) { homeData = {}; }
   try { homeTab = localStorage.getItem('watchlist-hometab') || 'all'; } catch (e) { /* ברירת מחדל */ }
   function homeSave() { try { localStorage.setItem(HOMEKEY, JSON.stringify(homeData)); } catch (e) { /* אין מקום */ } }
-  var HOME_TTL = { an: 12, tvNow: 6, now: 6, allTime: 168, tmdb: 6 };
+  var HOME_TTL = { an: 1, tvNow: 3, now: 3, allTime: 168, tmdb: 1 };
   function alItem(m) {
     var sd = m.startDate || {}, t = (m.title && (m.title.english || m.title.romaji)) || '';
     if (!t) return null;
@@ -1872,16 +1883,33 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     openByTitle(r);
   }
   async function homeLoadKey(key, force) {
-    var d = homeData[key];
+    var d = homeData[key], changed = true;
     if (d && !force && Date.now() - d.t < HOME_TTL[key] * 3600 * 1000) return;
     if (homeBusy[key]) return;
-    homeBusy[key] = true;
+    homeBusy[key] = true; var wasFailed = homeFailed[key];
     try {
       var out = key === 'an' ? await homeAnime() : key === 'tvNow' ? await homeTvNow() : key === 'tmdb' ? await homeTmdb() : key === 'now' ? await homeNow() : await homeAllTime();
+      changed = !d || idSig(d) !== idSig(out);
       homeData[key] = out; homeSave(); homeFailed[key] = false;
-    } catch (e) { homeFailed[key] = true; }
+    } catch (e) { if (d) changed = false; else { homeFailed[key] = true; changed = !wasFailed; } }   // רענון ברקע שנכשל לא מוריד את מה שכבר מוצג
     homeBusy[key] = false;
-    if (homeCb) homeCb();
+    if (changed && homeCb) homeCb();
+  }
+  // רענון שקט ברקע: בלי חיווי, ומצייר מחדש רק אם באמת נוספה או השתנתה סדרה/סרט
+  var bgBusy = false;
+  async function bgRefresh() {
+    if (bgBusy || document.visibilityState === 'hidden' || navigator.onLine === false) return;
+    bgBusy = true;
+    try {
+      if (tmKey() && !homeFailed.tmdb) await Promise.all([homeLoadKey('tmdb'), homeLoadKey('an')]);
+      else await Promise.all([homeLoadKey('an'), homeLoadKey('tvNow'), homeLoadKey('now')]);
+      await seaLoadKey('tv'); await seaLoadKey('mv'); await seaLoadKey('wd');
+    } catch (e) { /* בשקט */ }
+    bgBusy = false;
+  }
+  function startBgRefresh() {
+    setInterval(bgRefresh, 10 * 60 * 1000);   // בודק כל 10 דקות אם עבר מספיק זמן (שעה) מהרענון האחרון
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(bgRefresh, 1500); });
   }
   var homePreloaded = false;
   async function homePreload() {
@@ -2685,6 +2713,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     restoreUI();
     go();
     checkNewVersion();
+    startBgRefresh();
     setTimeout(seaPrefetch, 1500);
     setTimeout(homePreload, 800);
   }
