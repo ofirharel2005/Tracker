@@ -3,18 +3,25 @@ var CACHE = 'tracker-app';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 
-// פתיחה רגילה: תמיד מהרשת (עם בדיקת גרסה), ורק אם אין אינטרנט, מעותק שמור
+// פתיחה מיידית מהעותק השמור, ובמקביל מביאים את הגרסה העדכנית מהרשת (העמוד עצמו בודק גרסה ומתרענן לבד אם יש חדשה)
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.mode !== 'navigate') return;
-  e.respondWith(
-    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
+  if (/[?&]v=\d/.test(req.url)) {   // רענון אחרי גרסה חדשה: תמיד מהרשת
+    e.respondWith(fetch(req.url, { cache: 'reload', credentials: 'same-origin' }).then(function (r) {
       if (r && r.ok) { var c = r.clone(); caches.open(CACHE).then(function (ch) { ch.put('./', c); }); }
       return r;
-    }).catch(function () {
-      return caches.match('./').then(function (m) { return m || Response.error(); });
-    })
-  );
+    }).catch(function () { return caches.match('./').then(function (m) { return m || Response.error(); }); }));
+    return;
+  }
+  var fresh = fetch(new URL('./', self.registration.scope).href, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
+    if (r && r.ok) { var c = r.clone(); caches.open(CACHE).then(function (ch) { ch.put('./', c); }); }
+    return r;
+  });
+  e.waitUntil(fresh.catch(function () { /* אין אינטרנט */ }));
+  e.respondWith(caches.match('./').then(function (m) {
+    return m || fresh.catch(function () { return Response.error(); });
+  }));
 });
 
 // עדכון תקופתי ברקע: מביא את הגרסה האחרונה של האפליקציה לפני שפותחים אותה
