@@ -561,7 +561,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 102';
+  var APP_VERSION = '19.12.2026 גרסה 103';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2144,6 +2144,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
   }
 
+  // ניסוחים חלופיים לחיפוש: בלי פיסוק, ואחר כך בלי מילות קישור
+  function altQueries(q) {
+    var a = String(q || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+    var sig = a.split(' ').filter(function (w) { return w && !/^(a|an|the|of|and|in|to|is|but|not|than|for|on|at|by|with)$/i.test(w); });
+    var out = [a, sig.slice(0, 3).join(' ')];
+    return out.filter(function (x, i) { return x && x !== q && out.indexOf(x) === i; });
+  }
   async function startSearch(more) {
     if (!sr.q && !(sFilt() && tmKey())) return;
     if (!db.settings.apiKey) { paintResults(); return; }
@@ -2175,7 +2182,19 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       }
       var p = { s: sr.q, page: sr.page };
       if (sr.type) p.type = sr.type;
-      var j = await omdb(p);
+      var j;
+      try { j = await omdb(p); }
+      catch (e0) {
+        // OMDb לא מוצא שמות ארוכים עם פיסוק: מנסים שוב בניסוח קצר יותר
+        if (e0.message !== 'NOTFOUND') throw e0;
+        var alts = altQueries(sr.q), found = null;
+        for (var ai = 0; ai < alts.length && !found; ai++) {
+          try { found = await omdb(Object.assign({}, p, { s: alts[ai] })); }
+          catch (e2) { if (e2.message !== 'NOTFOUND') throw e2; }
+        }
+        if (!found) throw e0;
+        j = found;
+      }
       if (my !== sr.seq) return;
       if (sr.reset) { sr.results = []; sr.reset = false; }
       sr.total = parseInt(j.totalResults, 10) || 0;
