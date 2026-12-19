@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="58"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="59"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#06131a">
+<meta name="theme-color" content="#07050f">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,13 +18,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&family=Suez+One&display=swap">
 <style>
-/* מסך קולנוע בלילה: כחול-ירקרק עמוק, זעפרן כצבע בולט אחד, כותרות בגופן עבה כמו כותרות סרט */
+/* שחור-סגול: רקע כמעט שחור עם גוון סגול, סגול כצבע בולט אחד, כותרות בגופן עבה כמו כותרות סרט */
 :root {
-  --bg: #06131a; --surface: #0e222b; --surface2: #163341; --line: #234857;
-  --fg: #e9f5f3; --muted: #8fb3b6;
-  --accent: #ffb52e; --accent-fg: #2b1a00; --accent-ink: #ffb52e;
-  --watching: #4cc3ff; --want: #b79cff; --watched: #47e0a0; --danger: #ff7a7a;
-  --nav-bg: rgba(14, 34, 43, .86);
+  --bg: #07050f; --surface: #120d22; --surface2: #1c1436; --line: #302555;
+  --fg: #f2edff; --muted: #a99ccb;
+  --accent: #8b5cf6; --accent-fg: #ffffff; --accent-ink: #b79cff;
+  --watching: #4cc3ff; --want: #ff8fd0; --watched: #47e0a0; --danger: #ff7a8a;
+  --nav-bg: rgba(18, 13, 34, .88);
   --r: 18px;
   --font-body: "Rubik", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", Arial, sans-serif;
   --font-title: "Suez One", "Rubik", "Noto Serif Hebrew", Georgia, serif;
@@ -32,11 +32,11 @@
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #eef5f3; --surface: #ffffff; --surface2: #e0eeeb; --line: #c8dcd8;
-    --fg: #0a2a2e; --muted: #506f72;
-    --accent: #ffb52e; --accent-fg: #2b1a00; --accent-ink: #8f5400;
-    --watching: #0a79b3; --want: #6a45d6; --watched: #0c8a5c; --danger: #c93636;
-    --nav-bg: rgba(255, 255, 255, .9);
+    --bg: #f5f2fc; --surface: #ffffff; --surface2: #ebe5fa; --line: #d6cdef;
+    --fg: #1a1133; --muted: #61557f;
+    --accent: #7c3aed; --accent-fg: #ffffff; --accent-ink: #6d28d9;
+    --watching: #0a79b3; --want: #c026a3; --watched: #0c8a5c; --danger: #c93636;
+    --nav-bg: rgba(255, 255, 255, .92);
     color-scheme: light;
   }
 }
@@ -155,7 +155,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .ep.seen .epimg img { opacity: .5; }
 
 /* חלון תחתון */
-.backdrop { position: fixed; inset: 0; background: rgba(2, 10, 14, .66); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+.backdrop { position: fixed; inset: 0; background: rgba(5, 3, 12, .66); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
 .sheet { width: 100%; max-width: 560px; background: var(--surface); border: 1px solid var(--line); border-radius: 26px 26px 0 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 85vh; overflow: auto; }
 .sheet h3 { margin: 0 0 14px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; }
 .nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
@@ -398,7 +398,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 58';
+  var APP_VERSION = '19.12.2026 גרסה 59';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
