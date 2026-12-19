@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="106"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="107"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -561,7 +561,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 106';
+  var APP_VERSION = '19.12.2026 גרסה 107';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1173,6 +1173,20 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     // עונה חדשה בסדרות שסיימתי: מוצג כאן בספרייה (לא במסך הבית)
     var nsBox = h('div');
     root.appendChild(nsBox);
+    // יוצא בקרוב מהרשימה שלי: מוצג כאן בספרייה (לא במסך הבית)
+    var nxBox = h('div');
+    root.appendChild(nxBox);
+    loadNexts().then(function (list) {
+      if (!list.length || !document.body.contains(nxBox)) return;
+      var nxsec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'יוצא בקרוב מהרשימה שלי' }), h('a', { class: 'hmore', href: '#/week', text: 'ללוח המלא' })));
+      list.slice(0, 6).forEach(function (x) {
+        nxsec.appendChild(h('a', { class: 'upc', href: '#/i/' + x.it.id }, poster(x.it),
+          h('div', { class: 'upc-t' }, h('b', null, h('bdi', { text: heFix(x.it.title, x.it.heTitle) || x.it.title })),
+            h('span', { class: 'muted', text: 'עונה ' + x.n.s + ', פרק ' + x.n.e }),
+            h('span', { class: 'upc-when', text: whenHe(x.n.d + 'T12:00:00') }))));
+      });
+      nxBox.appendChild(nxsec);
+    }).catch(function () { /* בלי הרשימה */ });
     try {
       var ns2 = newSeasonRows();
       if (ns2.length) {
@@ -3249,18 +3263,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var cr = continueRow(); if (cr) body.appendChild(cr);
       var nbox = h('div'), rbox = h('div');
       body.appendChild(nbox); body.appendChild(rbox);
-      loadNexts().then(function (list) {
-        if (!alive() || !document.body.contains(nbox)) return;
-        if (!list.length) return;
-        var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'יוצא בקרוב מהרשימה שלי' }), h('a', { class: 'hmore', href: '#/week', text: 'ללוח המלא' })));
-        list.slice(0, 6).forEach(function (x) {
-          sec.appendChild(h('a', { class: 'upc', href: '#/i/' + x.it.id }, poster(x.it),
-            h('div', { class: 'upc-t' }, h('b', null, h('bdi', { text: heFix(x.it.title, x.it.heTitle) || x.it.title })),
-              h('span', { class: 'muted', text: 'עונה ' + x.n.s + ', פרק ' + x.n.e }),
-              h('span', { class: 'upc-when', text: whenHe(x.n.d + 'T12:00:00') }))));
-        });
-        nbox.appendChild(sec);
-      }).catch(function () { /* בלי הרשימה */ });
       loadRecs().then(function (list) {
         if (!alive() || !document.body.contains(rbox) || !list.length) return;
         var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'המלצות בשבילך' })));
