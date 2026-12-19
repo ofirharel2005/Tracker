@@ -240,7 +240,7 @@ input::placeholder { color: var(--muted); }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 9';
+  var APP_VERSION = '19.12.2026 גרסה 10';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -771,6 +771,43 @@ input::placeholder { color: var(--muted); }
     }
     return '';
   }
+  // מוצא אחרון: תרגום של גוגל. כשיש כותרת משנה ("X: Y") משתמשים בשם העברי הרשמי של X ומתרגמים רק את Y
+  var trCache = {};
+  async function gtranslate(text) {
+    if (trCache[text] !== undefined) return trCache[text];
+    var out = '';
+    try {
+      var r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=iw&dt=t&q=' + encodeURIComponent(text));
+      var j = await r.json();
+      out = ((j && j[0]) || []).map(function (x) { return x && x[0] ? x[0] : ''; }).join('').trim();
+    } catch (e) { out = ''; }
+    if (!/[\u0590-\u05FF]/.test(out)) out = '';
+    trCache[text] = out;
+    return out;
+  }
+  async function heForBase(base) {
+    var r = await wd('action=wbsearchentities&type=item&limit=6&language=en&uselang=en&search=' + encodeURIComponent(base)).catch(function () { return null; });
+    var ids = wdIds(r);
+    if (!ids.length) return '';
+    var ej = await wd('action=wbgetentities&props=labels&languages=he|en&ids=' + ids.join('|'));
+    var ents = (ej && ej.entities) || {};
+    for (var k = 0; k < ids.length; k++) {
+      var e = ents[ids[k]];
+      if (e && e.labels && e.labels.en && e.labels.he && e.labels.en.value.toLowerCase() === base.toLowerCase()) return e.labels.he.value;
+    }
+    return '';
+  }
+  async function heMachine(title) {
+    var m = title.match(/^(.+?)\s*[:\u2013\-]\s+(.+)$/);
+    if (m) {
+      var hb = await heForBase(m[1]).catch(function () { return ''; });
+      if (hb) {
+        var sub = await gtranslate(m[2]);
+        if (sub) return hb + ': ' + sub;
+      }
+    }
+    return gtranslate(title);
+  }
   // שמות בעברית לתוצאות שנמצאו באנגלית (לא עולה ממכסת OMDb)
   async function fetchHeLabels(list) {
     list = list.map(function (x) { return typeof x === 'string' ? { id: x } : x; })
@@ -792,7 +829,11 @@ input::placeholder { color: var(--muted); }
       if (!x.title) return;
       try {
         var l2 = await heFromTitle(x.id, x.title);
-        if (l2) { heLabels[x.id] = l2; got = true; }
+        if (l2) { heLabels[x.id] = l2; got = true; return; }
+      } catch (e) { /* ממשיכים לתרגום */ }
+      try {
+        var l3 = await heMachine(x.title);
+        if (l3) { heLabels[x.id] = l3; got = true; }
       } catch (e) { /* אין שם בעברית */ }
     }));
     return got;
