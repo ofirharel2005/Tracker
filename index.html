@@ -200,6 +200,27 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .upc-t b { font-size: .98rem; }
 .upc-when { color: var(--accent-ink); font-weight: 700; font-size: .88rem; }
 
+/* ספרייה בסגנון רשימה צפופה */
+.countline { color: var(--accent-ink); font-weight: 700; font-size: .95rem; margin: 4px 2px 8px; }
+.rows { gap: 0; margin-inline: -16px; border-top: 1px solid var(--line); }
+.rc { gap: 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; min-height: 132px; align-items: stretch; overflow: hidden; }
+.rc .poster { width: 94px; flex: 0 0 94px; border-radius: 0; aspect-ratio: auto; height: auto; min-height: 132px; }
+.rc .poster img, .rc .poster .ph { height: 100%; width: 100%; object-fit: cover; border-radius: 0; }
+.rc-body { padding: 10px 14px 10px 16px; gap: 6px; justify-content: space-between; }
+.rc-top { display: flex; gap: 10px; align-items: flex-start; }
+.rc-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.rc-sub { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .86rem; }
+.airing { color: var(--watched); font-weight: 700; }
+.rc-btn.edit { width: 42px; height: 42px; border-radius: 10px; flex: none; background: transparent; }
+.rc-btn.plus { width: 42px; height: 42px; border-radius: 10px; }
+.rbar { height: 22px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+.rbar i { display: block; height: 100%; background: var(--line); }
+.rbar.s-watching i { background: #2f9e57; } .rbar.s-watched i { background: #2f55b0; } .rbar.s-want i { background: var(--want); }
+.rc-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rc-cnt { display: flex; align-items: center; gap: 10px; font-size: 1rem; }
+.rc-cnt b { font-weight: 700; }
+.rc .poster { border: 0; }
+
 </style>
 </head>
 <body>
@@ -295,7 +316,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 16';
+  var APP_VERSION = '19.12.2026 גרסה 17';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -644,7 +665,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var counts = { all: all.length, watching: 0, want: 0, watched: 0 };
     all.forEach(function (i) { if (counts[i.status] !== undefined) counts[i.status]++; });
     var segWrap = h('div', { class: 'seg' });
-    var listWrap = h('div'), upcWrap = h('div');
+    var listWrap = h('div'), upcWrap = h('div'), countEl = h('div', { class: 'countline' });
 
     function paintSeg() {
       clear(segWrap);
@@ -683,6 +704,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         listWrap.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא נמצא כלום' }), h('p', { text: 'נסה לשנות את הסינון.' })));
         return;
       }
+      countEl.textContent = list.length + ' פריטים';
       if (lib.view === 'grid') {
         var grid = h('div', { class: 'grid' });
         list.forEach(function (it) { grid.appendChild(card(it)); });
@@ -725,6 +747,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
     root.appendChild(segWrap);
     root.appendChild(h('div', { class: 'filters' }, qIn, typeSel, sortSel));
+    root.appendChild(countEl);
     root.appendChild(listWrap);
     root.appendChild(upcWrap);
     setView(root);
@@ -753,36 +776,47 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   function sel(value, label, cur) { return h('option', { value: value, selected: value === cur }, label); }
 
   var STATUS_NAME = { watching: 'בצפייה', want: 'אראה', watched: 'ראיתי' };
+  var EDIT_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8M4 12h5M4 17h8"/><path d="M19.5 4.5l-8 8-.8 3.3 3.3-.8 8-8a1.6 1.6 0 0 0-2.5-2.5z"/></svg>';
   function rowCard(it, repaint) {
-    var info = it.type === 'series' ? epInfo(it) : null;
+    var isSeries = it.type === 'series';
+    var info = isSeries ? epInfo(it) : null;
     var seen = countSeen(it);
-    var meta = h('div', { class: 'rc-meta' });
-    if (it.type === 'series') {
-      if (info.total && (seen || it.status === 'watching')) {
-        meta.appendChild(h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.min(100, Math.round(seen / info.total * 100)) + '%' })));
-        meta.appendChild(h('span', { class: 'cnt', dir: 'ltr', text: seen + ' / ' + info.total }));
-      } else if (seen) meta.appendChild(h('span', { class: 'cnt', text: seen + ' פרקים נצפו' }));
-      else meta.appendChild(h('span', { class: 'muted', text: 'סדרה' + (it.year ? ', ' + it.year : '') }));
+    var airing = isSeries && /[–-]\s*$/.test(String(it.year || ''));
+    var pct = 0, cnt;
+    if (isSeries) {
+      var tot = info.total;
+      if (tot) pct = Math.min(100, Math.round(seen / tot * 100));
+      else if (it.status === 'watched') pct = 100;
+      cnt = seen + ' / ' + (tot || '??') + ' פרקים';
     } else {
-      meta.appendChild(h('span', { class: 'muted', text: 'סרט' + (it.year ? ', ' + it.year : '') + (it.runtime ? ' · ' + runtimeHe(it.runtime) : '') }));
+      pct = it.status === 'watched' ? 100 : 0;
+      cnt = it.status === 'watched' ? 'נצפה' : 'לא נצפה';
     }
-    var score = it.rating ? h('span', { class: 'score has', text: '★ ' + it.rating }) : (it.imdb ? h('span', { class: 'score', text: '★ ' + it.imdb }) : null);
-    var acts = h('div', { class: 'rc-acts' });
-    if (it.type === 'series' && info.next) {
+    var yr = String(it.year || '').replace(/\s*[–-]\s*$/, '');
+    var metaTxt = (isSeries ? 'סדרה' : 'סרט') + (yr ? ' · ' + yr : '') + (it.status ? ' · ' + STATUS_NAME[it.status] : '');
+    var plus = null;
+    if (isSeries && info.next) {
       var k = info.next[0] + 'x' + info.next[1];
-      acts.appendChild(h('button', {
+      plus = h('button', {
         class: 'rc-btn plus', 'aria-label': 'סמן כנצפה: עונה ' + info.next[0] + ' פרק ' + info.next[1], title: 'עונה ' + info.next[0] + ' פרק ' + info.next[1],
         onclick: function (e) { e.preventDefault(); e.stopPropagation(); setEp(it, k, { s: true }); repaint(); toast('סומן: עונה ' + info.next[0] + ' פרק ' + info.next[1]); }
-      }, '+'));
+      }, '+');
     }
-    var nextTxt = it.type === 'series' && info.next ? h('div', { class: 'rc-next', text: 'הבא: עונה ' + info.next[0] + ', פרק ' + info.next[1] }) : null;
+    var edit = h('button', { class: 'rc-btn edit', 'aria-label': 'פתח', title: 'פתח', onclick: function (e) { e.stopPropagation(); location.hash = '#/i/' + it.id; } });
+    edit.innerHTML = EDIT_SVG;
+    var score = it.rating ? h('span', { class: 'score has', text: '★ ' + it.rating }) : (it.imdb ? h('span', { class: 'score', text: '★ ' + it.imdb }) : null);
     return h('div', { class: 'rc', onclick: function () { location.hash = '#/i/' + it.id; } },
       poster(it),
       h('div', { class: 'rc-body' },
-        h('div', { class: 'rc-status s-' + (it.status || 'none'), text: STATUS_NAME[it.status] || 'לא מסומן' }),
-        h('a', { class: 'rc-title', href: '#/i/' + it.id }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })),
-        nextTxt, meta,
-        h('div', { class: 'rc-foot' }, score, acts)));
+        h('div', { class: 'rc-top' },
+          h('div', { class: 'rc-main' },
+            h('a', { class: 'rc-title', href: '#/i/' + it.id }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })),
+            h('div', { class: 'rc-sub' }, h('span', { text: metaTxt }), airing ? h('span', { class: 'airing', text: 'משודרת' }) : null)),
+          edit),
+        h('div', { class: 'rbar s-' + (it.status || 'none') }, h('i', { style: 'width:' + pct + '%' })),
+        h('div', { class: 'rc-bottom' },
+          h('div', { class: 'rc-cnt' }, h('b', { dir: 'rtl', text: cnt }), score),
+          plus)));
   }
   function card(it) {
     var p = poster(it);
