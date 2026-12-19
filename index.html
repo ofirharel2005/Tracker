@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="72"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="73"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
-<script>try{var P={ocean:'#040c14',forest:'#050d09',rose:'#12060b',sunset:'#120a04',gold:'#0f0c04',mono:'#0b0b0c'},pp=localStorage.getItem('watchlist-pal');if(pp&&P[pp]){document.documentElement.setAttribute('data-palette',pp);document.querySelector('meta[name=theme-color]').setAttribute('content',P[pp])}}catch(e){}</script>
+<script>try{var P={ocean:'#040c14',forest:'#050d09',rose:'#12060b',sunset:'#120a04',gold:'#0f0c04',mono:'#0b0b0c',midnight:'#000000'},pp=localStorage.getItem('watchlist-pal');if(pp&&P[pp]){document.documentElement.setAttribute('data-palette',pp);document.querySelector('meta[name=theme-color]').setAttribute('content',P[pp])}}catch(e){}</script>
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -382,6 +382,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .plotskel { height: 4.2em; border-radius: 10px; background: linear-gradient(90deg, var(--surface2) 25%, var(--line) 50%, var(--surface2) 75%); background-size: 200% 100%; animation: shim 1.2s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .plotskel { animation: none; } }
 
+/* חצות: שחור מוחלט, לצפייה בחושך */
+:root[data-palette="midnight"] { --bg: #000000; --surface: #08080c; --surface2: #111117; --line: #22222c; --fg: #f4f4ff; --muted: #8e8ea6; --accent: #6d6dff; --accent-fg: #ffffff; --accent-ink: #a5a5ff; --nav-bg: rgba(8, 8, 12, .92); }
+/* הכי טוב שראיתי: מדליה קטנה על הפוסטר */
+.gold { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff3b0, #e0a800 70%); color: #3b2a00; font-weight: 900; font-size: .9rem; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+.bestbtn.on { background: #e0a800; border-color: #e0a800; color: #2a1d00; }
+
 </style>
 </head>
 <body>
@@ -479,7 +485,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 72';
+  var APP_VERSION = '19.12.2026 גרסה 73';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -962,8 +968,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       img.addEventListener('error', function () { img.remove(); });
       p.appendChild(img);
     }
+    if (it.best) p.appendChild(h('div', { class: 'gold', 'aria-label': 'הכי טוב שראיתי', text: '★' }));
     return p;
   }
+  var BEST_MAX = 3;
+  function bestCount() { return Object.keys(db.items).filter(function (k) { return db.items[k].best; }).length; }
   function backLink() {
     return h('a', {
       class: 'back', href: '#/', onclick: function (e) {
@@ -3248,6 +3257,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         }, STATUS[k]));
       });
       actions.appendChild(st);
+      var bestBtn = h('button', { class: 'btn block bestbtn' + (it.best ? ' on' : ''), onclick: function () {
+        if (!it.best && bestCount() >= BEST_MAX) { toast('אפשר לסמן עד ' + BEST_MAX + ' פריטים כ"הכי טוב". הסר אחד קודם.'); return; }
+        ensureItem(it); it.best = !it.best; touch(it); toast(it.best ? 'סומן כ"הכי טוב שראיתי"' : 'הסימון הוסר'); paintActions();
+      } }, it.best ? '★ הכי טוב שראיתי (הסר)' : '☆ סמן כ"הכי טוב שראיתי"');
+      actions.appendChild(bestBtn);
       var rc = resumeCard(); if (rc) actions.appendChild(rc);
       var wi = infoBox(); if (wi) actions.appendChild(wi);
       if (it.type === 'series') {
@@ -4049,7 +4063,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (!location.hash || location.hash === '#/') go();
   }
 
-  var PAL = [['purple', 'סגול', '#8b5cf6', '#07050f'], ['ocean', 'אוקיינוס', '#0ea5e9', '#040c14'], ['forest', 'יער', '#22c55e', '#050d09'], ['rose', 'ורד', '#f43f5e', '#12060b'], ['sunset', 'שקיעה', '#f97316', '#120a04'], ['gold', 'זהב', '#eab308', '#0f0c04'], ['mono', 'גרפיט', '#e4e4e7', '#0b0b0c']];
+  var PAL = [['purple', 'סגול', '#8b5cf6', '#07050f'], ['midnight', 'חצות', '#000000', '#000000'], ['ocean', 'אוקיינוס', '#0ea5e9', '#040c14'], ['forest', 'יער', '#22c55e', '#050d09'], ['rose', 'ורד', '#f43f5e', '#12060b'], ['sunset', 'שקיעה', '#f97316', '#120a04'], ['gold', 'זהב', '#eab308', '#0f0c04'], ['mono', 'גרפיט', '#e4e4e7', '#0b0b0c']];
   function applyPalette(id) {
     if (id) document.documentElement.setAttribute('data-palette', id); else document.documentElement.removeAttribute('data-palette');
     var bg = '#07050f'; PAL.forEach(function (p) { if (p[0] === (id || 'purple')) bg = p[3]; });
