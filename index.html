@@ -120,7 +120,7 @@ input::placeholder { color: var(--muted); }
 .seasons button { flex: 0 0 auto; min-width: 44px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; color: var(--muted); }
 .seasons button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .seasons button.done { border-color: var(--watched); }
-.ep { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ep { display: grid; grid-template-columns: 44px 76px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .ep .chk { width: 40px; height: 40px; border-radius: 10px; border: 2px solid var(--line); background: var(--surface); font-size: 1.2rem; font-weight: 900; color: transparent; }
 .ep.seen .chk { background: var(--watched); border-color: var(--watched); color: #06261a; }
 .ep .name { min-width: 0; }
@@ -128,6 +128,10 @@ input::placeholder { color: var(--muted); }
 .ep .name span { font-size: .78rem; color: var(--muted); }
 .ep.seen .name b { color: var(--muted); }
 .ep .rate-pill { height: 34px; }
+.epimg { position: relative; width: 76px; height: 43px; border-radius: 8px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; }
+.epimg span { font-size: .85rem; font-weight: 700; color: var(--muted); }
+.epimg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ep.seen .epimg img { opacity: .55; }
 
 /* חלון תחתון */
 .backdrop { position: fixed; inset: 0; background: rgba(8, 4, 20, .6); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
@@ -144,7 +148,6 @@ input::placeholder { color: var(--muted); }
 .spin { text-align: center; padding: 30px; color: var(--muted); }
 .err { color: var(--danger); }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
-
 </style>
 </head>
 <body>
@@ -240,7 +243,7 @@ input::placeholder { color: var(--muted); }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 13';
+  var APP_VERSION = '19.12.2026 גרסה 14';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1064,6 +1067,54 @@ input::placeholder { color: var(--muted); }
     }
   }
 
+  // ---------- תמונות פרקים (TVmaze, חינמי ובלי מפתח) ----------
+  var IMGKEY = 'watchlist-epimg', epImgs = {}, epImgState = {}, epImgOrder = [];
+  try {
+    var _e = JSON.parse(localStorage.getItem(IMGKEY) || 'null');
+    if (_e && _e.data && _e.order) { epImgs = _e.data; epImgOrder = _e.order; }
+  } catch (e) { /* בלי זיכרון */ }
+  function epImgSave() {
+    while (epImgOrder.length > 15) delete epImgs[epImgOrder.shift()];
+    try { localStorage.setItem(IMGKEY, JSON.stringify({ data: epImgs, order: epImgOrder })); } catch (e) { /* אין מקום */ }
+  }
+  function tvm(path) { return fetch('https://api.tvmaze.com' + path).then(function (r) { if (!r.ok) throw new Error('HTTP'); return r.json(); }); }
+  async function ensureEpImages(id, title) {
+    if (epImgs[id] || epImgState[id]) return false;
+    epImgState[id] = 'loading';
+    try {
+      var show = null;
+      try { show = await tvm('/lookup/shows?imdb=' + encodeURIComponent(id)); } catch (e) { show = null; }
+      if (!show || !show.id) {
+        var found = await tvm('/search/shows?q=' + encodeURIComponent(title || ''));
+        for (var i = 0; i < found.length; i++) {
+          if (found[i].show && found[i].show.externals && found[i].show.externals.imdb === id) { show = found[i].show; break; }
+        }
+      }
+      if (!show || !show.id) { epImgState[id] = 'none'; return false; }
+      var eps = await tvm('/shows/' + show.id + '/episodes');
+      var map = {}, n = 0;
+      eps.forEach(function (e) {
+        var u = e.image && (e.image.medium || e.image.original);
+        if (u && e.season && e.number) { map[e.season + 'x' + e.number] = String(u).replace(/^http:/, 'https:'); n++; }
+      });
+      epImgs[id] = map;
+      epImgOrder = epImgOrder.filter(function (x) { return x !== id; }); epImgOrder.push(id);
+      epImgSave();
+      epImgState[id] = 'done';
+      return n > 0;
+    } catch (e) { epImgState[id] = 'none'; return false; }
+  }
+  function epThumb(id, season, e) {
+    var u = safeUrl(epImgs[id] && epImgs[id][season + 'x' + e.e]);
+    var box = h('div', { class: 'epimg' }, h('span', { text: String(e.e) }));
+    if (u) {
+      var img = h('img', { src: u, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+      img.addEventListener('error', function () { img.remove(); });
+      box.appendChild(img);
+    }
+    return box;
+  }
+
   // ---------- מסך: פריט ----------
   var seasonErr = {}, seasonBusy = {};
 
@@ -1197,6 +1248,7 @@ input::placeholder { color: var(--muted); }
             class: 'chk', 'aria-label': 'סמן פרק ' + e.e + ' כנצפה', 'aria-pressed': st.s ? 'true' : 'false',
             onclick: function () { setEp(it, k, { s: !st.s }); paintActions(); paintEps(); }
           }, '✓'),
+          epThumb(it.id, sel, e),
           h('div', { class: 'name' }, h('b', null, h('bdi', { text: e.t })), h('span', { text: metaTxt })),
           h('button', {
             class: 'rate-pill' + (st.r ? ' has' : ''), 'aria-label': 'דרג פרק ' + e.e,
@@ -1264,6 +1316,9 @@ input::placeholder { color: var(--muted); }
     }
     paintActions();
     paintEps();
+    if (it.type === 'series') {
+      ensureEpImages(it.id, it.title).then(function (got) { if (got && document.body.contains(eps)) paintEps(); });
+    }
   }
 
   // ---------- מסך: הגדרות, גיבוי וייבוא ----------
