@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="204"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="205"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -719,6 +719,11 @@ body.detail #nav { display: none; }
 /* v203: בלי הבהוב מתמיד של שלדי הטעינה בזמן גלילה (הוא מכביד על הגלילה) */
 .skel .poster { animation: none; }
 
+/* v205: כרטיסיות בראש עמוד הסרט/הסדרה: פעולות | מידע */
+.dtabs { order: -1; display: flex; gap: 6px; padding: 4px; border-radius: 14px; background: var(--surface2); }
+.dtab { flex: 1; min-height: 42px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.dtab.on { background: var(--accent); color: var(--accent-fg); }
+
 </style>
 </head>
 <body>
@@ -816,7 +821,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 204';
+  var APP_VERSION = '19.12.2026 גרסה 205';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4034,6 +4039,7 @@ body.detail #nav { display: none; }
   }
 
   function paintDetail(root, it, t) {
+    var detailTab = 'main';
     clear(root);
     var actions = h('div', { class: 'dactions' }), eps = h('div');
 
@@ -4085,7 +4091,7 @@ body.detail #nav { display: none; }
       paintLbox();
       actions.appendChild(lbtn); actions.appendChild(lbox);
       var rc = resumeCard(); if (rc) actions.appendChild(rc);
-      var wi = infoBox(); if (wi) actions.appendChild(wi);
+      var wi = infoBox();
       if (it.type === 'series') {
         var allDone = seriesAllSeen();
         actions.appendChild(h('button', {
@@ -4110,6 +4116,15 @@ body.detail #nav { display: none; }
             });
           }
         }, it.rating ? String(it.rating) : 'דרג')));
+      // כרטיסיות בראש העמוד: "פעולות" (ברירת מחדל) ו"מידע" (פרטי הסרט או הסדרה)
+      var dtabs = h('div', { class: 'dtabs' },
+        h('button', { class: 'dtab' + (detailTab === 'main' ? ' on' : ''), onclick: function () { detailTab = 'main'; paintActions(); } }, 'פעולות'),
+        h('button', { class: 'dtab' + (detailTab === 'info' ? ' on' : ''), onclick: function () { detailTab = 'info'; paintActions(); } }, 'מידע'));
+      if (detailTab === 'info') {
+        Array.prototype.slice.call(actions.childNodes).forEach(function (n) { actions.removeChild(n); });
+        if (wi) actions.appendChild(wi);
+      }
+      actions.insertBefore(dtabs, actions.firstChild);
     }
 
     // "איפה עצרתי": כרטיס עם הפרק הבא וכפתור אחד להמשך
