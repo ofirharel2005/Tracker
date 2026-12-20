@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="119"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="120"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -588,7 +588,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 119';
+  var APP_VERSION = '19.12.2026 גרסה 120';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1228,7 +1228,18 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     } catch (e) { /* בלי הסקציה */ }
 
     var counts = { all: all.length, watching: 0, want: 0, watched: 0, dropped: 0 };
-    all.forEach(function (i) { if (counts[i.status] !== undefined) counts[i.status]++; });
+    // הספירה לפי הסוג שנבחר (סדרות/סרטים/אנימה/הכול)
+    function typeOk(i) {
+      if (lib.type === 'all') return true;
+      if (lib.type === 'anime') return isAnimeItem(i);
+      if (lib.type === 'series') return i.type === 'series' && !isAnimeItem(i);
+      return i.type === lib.type;
+    }
+    function recount() {
+      counts = { all: 0, watching: 0, want: 0, watched: 0, dropped: 0 };
+      all.forEach(function (i) { if (!typeOk(i)) return; counts.all++; if (counts[i.status] !== undefined) counts[i.status]++; });
+    }
+    recount();
     var segWrap = h('div', { class: 'seg fit' });
     var listWrap = h('div'), upcWrap = h('div'), countEl = h('div', { class: 'countline' });
 
@@ -1238,6 +1249,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       paintSeg(); paintList();
     }
     function paintSeg() {
+      recount();
       clear(segWrap);
       [['watching', 'בצפייה'], ['want', 'אראה'], ['watched', 'ראיתי'], ['dropped', 'נטשתי']].forEach(function (p) {
         segWrap.appendChild(h('button', {
@@ -1367,7 +1379,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
     var qIn = h('input', { type: 'search', placeholder: 'חיפוש בספרייה', value: lib.q, autocomplete: 'off',
       oninput: function () { lib.q = qIn.value; paintList(); } });
-    var typeSel = h('select', { 'aria-label': 'סוג', onchange: function () { lib.type = typeSel.value; paintTypeSeg(); paintList(); } },
+    var typeSel = h('select', { 'aria-label': 'סוג', onchange: function () { lib.type = typeSel.value; paintTypeSeg(); paintSeg(); paintList(); } },
       sel('all', 'הכל', lib.type), sel('series', 'סדרות', lib.type), sel('movie', 'סרטים', lib.type), sel('anime', 'אנימה', lib.type));
     var sortSel = h('select', { 'aria-label': 'מיון', onchange: function () { lib.sort = sortSel.value; paintList(); } },
       sel('updated', 'אחרונים', lib.sort), sel('rating', 'לפי ציון', lib.sort), sel('title', 'לפי שם', lib.sort), sel('year', 'לפי שנה', lib.sort), sel('smart', 'התאמה אישית', lib.sort), sel('mine', 'הסדר שלי', lib.sort));
@@ -1391,7 +1403,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var tc = { all: 0, movie: 0, series: 0, anime: 0 };
       Object.keys(db.items).forEach(function (k) { var i = db.items[k]; if (!isHidden(i)) { tc.all++; if (i.type === 'movie') tc.movie++; else if (i.type === 'series' && !isAnimeItem(i)) tc.series++; if (isAnimeItem(i)) tc.anime++; } });
       [['all', 'הכול'], ['movie', 'סרטים'], ['series', 'סדרות'], ['anime', 'אנימה']].forEach(function (p) {
-        typeWrap.appendChild(h('button', { class: lib.type === p[0] ? 'on' : '', onclick: function () { lib.type = p[0]; typeSel.value = p[0]; saveUI(); paintTypeSeg(); paintList(); } }, p[1], h('small', { text: String(tc[p[0]]) })));
+        typeWrap.appendChild(h('button', { class: lib.type === p[0] ? 'on' : '', onclick: function () { lib.type = p[0]; typeSel.value = p[0]; saveUI(); paintTypeSeg(); paintSeg(); paintList(); } }, p[1], h('small', { text: String(tc[p[0]]) })));
       });
     }
     paintTypeSeg();
