@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="143"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="144"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -630,7 +630,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 143';
+  var APP_VERSION = '19.12.2026 גרסה 144';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4666,7 +4666,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var thisYear = items.filter(function (it) { return new Date(lastSeenAt(it)).getFullYear() === yr && (it.status === 'watched' || it.status === 'watching'); });
     var ys = stat(thisYear);
     function tile(v, l) { return h('div', { class: 'stile' }, h('b', { text: String(v) }), h('span', { text: l })); }
-    root.appendChild(h('div', { class: 'stats' }, tile(all.hours, 'שעות צפייה'), tile(all.movies, 'סרטים שנצפו'), tile(all.series, 'סדרות שהתחלתי'), tile(all.eps, 'פרקים שנצפו'), tile(all.avg || '–', 'ציון ממוצע שלי'), tile(items.filter(function (i) { return i.status === 'want'; }).length, 'ברשימת אראה')));
+    root.appendChild(h('div', { class: 'stats' }, tile(all.hours, 'שעות צפייה'), tile(all.movies, 'סרטים שנצפו'), tile(all.series, 'סדרות בסה״כ'), tile(all.eps, 'פרקים שנצפו'), tile(all.avg || '–', 'ציון ממוצע שלי'), tile(items.filter(function (i) { return i.status === 'want'; }).length, 'ברשימת אראה')));
     var gens = Object.keys(all.gen).sort(function (a, b) { return all.gen[b] - all.gen[a]; }).slice(0, 6);
     if (gens.length) {
       var box = h('div', { class: 'card' }, h('b', { text: 'הז׳אנרים שאתה הכי אוהב' }));
