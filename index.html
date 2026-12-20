@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="158"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="159"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -641,6 +641,21 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .plotmore { margin: -6px 0 10px; padding: 0; border: 0; background: none; color: var(--accent-ink); font-weight: 700; font-size: .9rem; min-height: 32px; }
 .plotmore[hidden] { display: none; }
 
+/* ===== v159: הכי טוב כקוביה למעלה, כמות פרקים וציון קטנים בכרטיס הסרט ===== */
+.bestslot { display: contents; }
+.best-tile { width: 58px; height: 58px; flex-shrink: 0; padding: 0; border-radius: 16px; border: 1.5px solid #e0a800; background: var(--surface); color: #e0a800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .6); }
+.best-tile.on { background: #e0a800; color: #2a1d00; }
+.best-ico { font-size: 1.05rem; line-height: 1; }
+.best-l { font-size: .66rem; font-weight: 800; }
+.heroRate { display: flex; flex-direction: column; gap: 8px; }
+.heroRate .myrate { order: 1; justify-content: flex-start; gap: 6px; }
+.heroRate .myrate > b { font-size: .78rem; }
+.heroRate .rate-pill.big { height: 28px; min-width: 40px; padding: 0 10px; font-size: .85rem; border-radius: 10px; }
+.heroRate .prog { order: 2; padding: 0; border: 0; background: none; gap: 5px; }
+.heroRate .prog-top { font-size: .75rem; }
+.heroRate .prog-top b { font-size: .82rem; }
+.heroRate .prog-bar { height: 4px; }
+
 </style>
 </head>
 <body>
@@ -738,7 +753,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 158';
+  var APP_VERSION = '19.12.2026 גרסה 159';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3907,11 +3922,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         }, STATUS[k]));
       });
       actions.appendChild(st);
-      var bestBtn = h('button', { class: 'btn block bestbtn' + (it.best ? ' on' : ''), onclick: function () {
+      var bestBtn = h('button', { class: 'best-tile' + (it.best ? ' on' : ''), 'aria-pressed': it.best ? 'true' : 'false', 'aria-label': it.best ? 'הכי טוב שראיתי (הסר)' : 'סמן כ"הכי טוב שראיתי"', onclick: function () {
         if (!it.best && bestCount() >= BEST_MAX) { toast('אפשר לסמן עד ' + BEST_MAX + ' פריטים כ"הכי טוב". הסר אחד קודם.'); return; }
         ensureItem(it); it.best = !it.best; touch(it); toast(it.best ? 'סומן כ"הכי טוב שראיתי"' : 'הסימון הוסר'); paintActions();
-      } }, it.best ? '★ הכי טוב שראיתי (הסר)' : '☆ סמן כ"הכי טוב שראיתי"');
-      actions.appendChild(bestBtn);
+      } }, h('span', { class: 'best-ico', text: it.best ? '★' : '☆' }), h('span', { class: 'best-l', text: 'הכי טוב' }));
+      clear(bestSlot); bestSlot.appendChild(bestBtn);
       var lbox = h('div', { class: 'lbox' }); lbox.hidden = true;
       var lbtn = h('button', { class: 'btn block ghost addlist', onclick: function () { lbox.hidden = !lbox.hidden; } }, 'הוסף לרשימה');
       function paintLbox() {
@@ -4000,7 +4015,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           // פס התקדמות: כמה נצפו מתוך סך הפרקים, וכמה זמן נשאר
           var pct = tot ? Math.min(100, Math.round(seen / tot * 100)) : 0;
           var left = (tot && seen < tot && it.status !== 'dropped') ? 'נשארו ' + durHe((tot - seen) * minsOf(it)) : '';
-          box.appendChild(h('div', { class: 'prog' },
+          heroRate.appendChild(h('div', { class: 'prog' },
             h('div', { class: 'prog-top' }, h('b', { text: seen + (tot ? ' / ' + tot : '') + ' פרקים' }), h('span', { text: left })),
             tot ? h('div', { class: 'prog-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + pct + '%' })) : null));
           var la = lastEpAt(it); if (la) box.appendChild(h('div', { text: 'נצפה לאחרונה: ' + fmtDate(la) }));
@@ -4195,7 +4210,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       h('span', { class: 'imdbtile-l', text: 'IMDb' }), h('b', { text: it.imdb ? '★ ' + it.imdb : '—' }));
     var rtTile = it.type === 'series' ? h('a', { class: 'imdbtile rtile', href: '#/i/' + it.id + '/ratings', 'aria-label': 'דירוג פרקים' },
       h('span', { class: 'imdbtile-l', text: 'דירוגים' }), h('b', { text: '★' })) : null;
-    root.appendChild(h('div', { class: 'dtop' }, backLink(), h('div', { class: 'dtiles' }, rtTile, imdbTile)));
+    var bestSlot = h('div', { class: 'bestslot' });
+    root.appendChild(h('div', { class: 'dtop' }, backLink(), h('div', { class: 'dtiles' }, rtTile, bestSlot, imdbTile)));
     root.appendChild(hero);
     showTitles();
     if (!it.heTitle && !heLabels[it.id]) fetchHeLabels([{ id: it.id, title: it.title }]).then(function (got) {
