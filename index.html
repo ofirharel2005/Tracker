@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="203"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="204"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -816,7 +816,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 203';
+  var APP_VERSION = '19.12.2026 גרסה 204';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3717,23 +3717,6 @@ body.detail #nav { display: none; }
       var cr = continueRow(); if (cr) body.appendChild(cr);
       var nbox = h('div'), rbox = h('div');
       body.appendChild(nbox); body.appendChild(rbox);
-      var tbox = h('div');   // מצורף בסוף הדף, כדי שהתוכן שנטען אחר כך לא ידחוף את מה שרואים
-      setTimeout(function () { loadTop7().then(function (list) {
-        if (!alive() || !document.body.contains(tbox) || !list.length) return;
-        var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'הפרקים המדורגים של השבוע' })));
-        list.forEach(function (x) {
-          var mine = db.items[x.imdb];
-          var attrs = { class: 'upc', href: mine ? '#/i/' + x.imdb : 'https://www.imdb.com/title/' + x.imdb + '/' };
-          if (!mine) { attrs.target = '_blank'; attrs.rel = 'noopener'; }
-          var showName = mine ? (heFix(mine.title, mine.heTitle) || mine.title) : x.show;
-          var pic = x.img ? h('img', { class: 'poster', src: x.img, alt: '', loading: 'lazy' }) : h('span', { class: 'poster ph', text: '' });
-          sec.appendChild(h('a', attrs, pic,
-            h('div', { class: 'upc-t' }, h('b', null, h('bdi', { text: showName })),
-              h('span', { class: 'muted', text: 'עונה ' + x.s + ', פרק ' + x.e })),
-            h('span', { class: 'upc-when', text: '★ ' + x.rating })));
-        });
-        tbox.appendChild(sec);
-      }); }, 1500);
       loadNexts().then(function (list) {
         if (!alive() || !document.body.contains(nbox)) return;
         if (!list.length) return;
@@ -3762,7 +3745,6 @@ body.detail #nav { display: none; }
         list.slice(0, 6).forEach(function (r) { grid.appendChild(kit.tile(r)); });
         sec.appendChild(grid); body.appendChild(sec);
       });
-      body.appendChild(tbox);
       kit.backfill(function () { var out = []; secs.forEach(function (sc) { out = out.concat((sc[1] || []).slice(0, 6)); }); return out; });
     }
     paintTabs(); paint();
