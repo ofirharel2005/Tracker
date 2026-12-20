@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="117"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="118"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -588,7 +588,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 117';
+  var APP_VERSION = '19.12.2026 גרסה 118';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1300,7 +1300,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var q = lib.q.trim().toLowerCase();
       var list = all.filter(function (i) {
         if (lib.status !== 'all' && i.status !== lib.status) return false;
-        if (lib.type !== 'all' && i.type !== lib.type) return false;
+        if (lib.type === 'anime') { if (!isAnimeItem(i)) return false; }
+        else if (lib.type !== 'all' && i.type !== lib.type) return false;
         if (q && (i.title + ' ' + (i.heTitle || '')).toLowerCase().indexOf(q) < 0) return false;
         if (lib.genre !== 'all' && genreHe(i.genre).split(', ').indexOf(lib.genre) < 0) return false;
         if (lib.decade !== 'all') { var yy = parseInt(i.year, 10) || 0; if (!yy || yy < +lib.decade || yy > +lib.decade + 9) return false; }
@@ -1366,7 +1367,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var qIn = h('input', { type: 'search', placeholder: 'חיפוש בספרייה', value: lib.q, autocomplete: 'off',
       oninput: function () { lib.q = qIn.value; paintList(); } });
     var typeSel = h('select', { 'aria-label': 'סוג', onchange: function () { lib.type = typeSel.value; paintTypeSeg(); paintList(); } },
-      sel('all', 'הכל', lib.type), sel('series', 'סדרות', lib.type), sel('movie', 'סרטים', lib.type));
+      sel('all', 'הכל', lib.type), sel('series', 'סדרות', lib.type), sel('movie', 'סרטים', lib.type), sel('anime', 'אנימה', lib.type));
     var sortSel = h('select', { 'aria-label': 'מיון', onchange: function () { lib.sort = sortSel.value; paintList(); } },
       sel('updated', 'אחרונים', lib.sort), sel('rating', 'לפי ציון', lib.sort), sel('title', 'לפי שם', lib.sort), sel('year', 'לפי שנה', lib.sort), sel('smart', 'התאמה אישית', lib.sort), sel('mine', 'הסדר שלי', lib.sort));
 
@@ -1386,9 +1387,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var typeWrap = h('div', { class: 'seg fit typeseg' });
     function paintTypeSeg() {
       clear(typeWrap);
-      var tc = { all: 0, movie: 0, series: 0 };
-      Object.keys(db.items).forEach(function (k) { var i = db.items[k]; if (!isHidden(i)) { tc.all++; if (i.type === 'movie') tc.movie++; else if (i.type === 'series') tc.series++; } });
-      [['all', 'הכול'], ['movie', 'סרטים'], ['series', 'סדרות']].forEach(function (p) {
+      var tc = { all: 0, movie: 0, series: 0, anime: 0 };
+      Object.keys(db.items).forEach(function (k) { var i = db.items[k]; if (!isHidden(i)) { tc.all++; if (i.type === 'movie') tc.movie++; else if (i.type === 'series') tc.series++; if (isAnimeItem(i)) tc.anime++; } });
+      [['all', 'הכול'], ['movie', 'סרטים'], ['series', 'סדרות'], ['anime', 'אנימה']].forEach(function (p) {
         typeWrap.appendChild(h('button', { class: lib.type === p[0] ? 'on' : '', onclick: function () { lib.type = p[0]; typeSel.value = p[0]; saveUI(); paintTypeSeg(); paintList(); } }, p[1], h('small', { text: String(tc[p[0]]) })));
       });
     }
