@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="156"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="157"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -631,6 +631,16 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .psrc { margin: 0 0 18px; }
 .hero { margin-bottom: 22px; }
 
+/* ===== הציון שלי: קטן, בתוך כרטיס הסרט, מתחת לז'אנר ===== */
+.heroRate { margin-top: auto; padding-top: 10px; }
+.heroRate .myrate { margin: 0; padding: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; }
+.heroRate .myrate > b { font-size: .8rem; font-weight: 600; color: var(--muted); }
+.heroRate .rate-pill.big { height: 30px; min-width: 44px; padding: 0 10px; font-size: .9rem; }
+/* ===== תיאור ארוך: מקוצר לכמה שורות ===== */
+.plot.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.plotmore { margin: -6px 0 10px; padding: 0; border: 0; background: none; color: var(--accent-ink); font-weight: 700; font-size: .9rem; min-height: 32px; }
+.plotmore[hidden] { display: none; }
+
 </style>
 </head>
 <body>
@@ -728,7 +738,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 156';
+  var APP_VERSION = '19.12.2026 גרסה 157';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3875,7 +3885,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var actions = h('div', { class: 'dactions' }), eps = h('div');
 
     function paintActions() {
-      clear(actions);
+      clear(actions); clear(heroRate);
       var st = h('div', { class: 'status3' });
       ['want', 'watching', 'watched', 'dropped'].forEach(function (k) {
         st.appendChild(h('button', {
@@ -3933,7 +3943,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           actions.appendChild(h('button', { class: 'btn block ghost', onclick: function () { markAllSeries(false); } }, 'בטל סימון של כל הפרקים'));
         }
       }
-      actions.appendChild(h('div', { class: 'myrate' }, h('b', { text: 'הציון שלי' }),
+      heroRate.appendChild(h('div', { class: 'myrate' }, h('b', { text: 'הציון שלי' }),
         h('button', {
           class: 'rate-pill big' + (it.rating ? ' has' : ''), 'aria-label': 'דרג',
           onclick: function () {
@@ -4164,6 +4174,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       });
     }
 
+    var heroRate = h('div', { class: 'heroRate' });
     var facts = h('div', { class: 'facts' }, h('span', { text: it.type === 'series' ? 'סדרה' : 'סרט' }));
     if (it.year) facts.appendChild(h('span', { text: it.year }));
     if (it.runtime) facts.appendChild(h('span', { text: runtimeHe(it.runtime) }));
@@ -4178,7 +4189,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
     var hero = h('div', { class: 'hero' }, poster(it),
       h('div', { class: 'grow' }, h1el, engEl, facts,
-        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null));
+        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, heroRate));
     // ריבוע IMDb בפינה: לחיצה פותחת את הדף של הסרט/הסדרה ב-IMDb
     var imdbTile = h('a', { class: 'imdbtile', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' },
       h('span', { class: 'imdbtile-l', text: 'IMDb' }), h('b', { text: it.imdb ? '★ ' + it.imdb : '—' }));
@@ -4193,10 +4204,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       showTitles();
     });
     var plotEl = h('p', { class: 'plot', dir: 'rtl' }), srcEl = h('p', { class: 'muted psrc' });
-    root.appendChild(plotEl); root.appendChild(srcEl);
+    // תיאור ארוך: מקוצר לכמה שורות, עם 'הצג עוד'
+    var plotBtn = h('button', { class: 'plotmore', hidden: 'hidden', onclick: function () { var o = plotEl.classList.toggle('open'); plotBtn.textContent = o ? 'הצג פחות' : 'הצג עוד'; } }, 'הצג עוד');
+    function plotMore() { var long = (plotEl.textContent || '').length > 230; plotEl.classList.toggle('clamp', long); plotBtn.hidden = !long; plotBtn.textContent = 'הצג עוד'; }
+    root.appendChild(plotEl); root.appendChild(plotBtn); root.appendChild(srcEl);
     (function showPlotBlock() {
       var pb = plotBestCached(it.id);
-      function put(x, label) { plotEl.className = 'plot'; plotEl.setAttribute('dir', 'rtl'); plotEl.textContent = x; srcEl.textContent = label || ''; }
+      function put(x, label) { plotEl.className = 'plot'; plotEl.setAttribute('dir', 'rtl'); plotEl.textContent = x; srcEl.textContent = label || ''; plotMore(); }
       function fallback() {
         if (!it.plot) { plotEl.remove(); srcEl.remove(); return; }
         if (plotCache[it.plot]) { put(plotCache[it.plot], 'תורגם אוטומטית מאנגלית'); return; }
