@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="170"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="171"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -686,6 +686,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .cast .cname { display: block; font-weight: 600; }
 .cast .cchar { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font-size: .7rem; color: var(--muted); line-height: 1.2; }
 
+/* ===== v171: כל השחקנים – מתפרסים לשורות במקום גלילה, וכפתור הצג את כל השחקנים ===== */
+.cast.open { flex-wrap: wrap; overflow: visible; row-gap: 14px; }
+.castmore { margin: 4px 0 8px; }
+
 </style>
 </head>
 <body>
@@ -783,7 +787,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 170';
+  var APP_VERSION = '19.12.2026 גרסה 171';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3264,8 +3268,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   function loadExtras(it, cb) {
     if (!tmKey()) return;
     var c = extrasMem[it.id] || extrasStore[it.id];
-    if (c && c.v === 6 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
-    var out = { v: 6, t: Date.now(), cast: [], trailer: '', cont: null, prov: null }, left = 3;
+    if (c && c.v === 7 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
+    var out = { v: 7, t: Date.now(), cast: [], trailer: '', cont: null, prov: null }, left = 3;
     function done() { if (--left === 0) { extrasMem[it.id] = out; extrasStore[it.id] = out; extrasSave(); } }
     tmFind(it).then(function (ref) {
       if (!ref) { cb(null); return; }
@@ -3274,7 +3278,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         tmGet('/' + kind + '/' + tid + (kind === 'tv' ? '/aggregate_credits' : '/credits')).catch(function () { return { cast: [] }; }),
         tmGet('/' + kind + '/' + tid + '/videos', 'include_video_language=he,en,null').catch(function () { return { results: [] }; })
       ]).then(function (res) {
-        out.cast = (res[0].cast || []).slice(0, 14).map(function (p) { return { n: p.name || '', p: p.profile_path || '', i: p.id || 0, c: p.character || ((p.roles || [])[0] || {}).character || '' }; }).filter(function (p) { return p.n; });
+        out.cast = (res[0].cast || []).slice(0, 60).map(function (p) { return { n: p.name || '', p: p.profile_path || '', i: p.id || 0, c: p.character || ((p.roles || [])[0] || {}).character || '' }; }).filter(function (p) { return p.n; });
         var vids = (res[1].results || []).filter(function (v) { return v.site === 'YouTube' && v.key; });
         var best = vids.filter(function (v) { return v.type === 'Trailer' && v.iso_639_1 === 'he'; })[0]
           || vids.filter(function (v) { return v.type === 'Trailer' && v.official; })[0]
@@ -4311,13 +4315,22 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       }
       if (x.cast && x.cast.length) {
         extrasBox.appendChild(h('h2', { text: 'צוות שחקנים' }));
+        var CAST_LIM = 14, castOpen = false, castAll = x.cast;
         var row = h('div', { class: 'cast' });
-        x.cast.forEach(function (p) {
-          var ph = h('div', { class: 'ph' }, h('span', { text: (p.h || '').charAt(0) }));
-          if (p.p) { var im = h('img', { src: 'https://image.tmdb.org/t/p/w185' + p.p, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); ph.appendChild(im); }
-          row.appendChild(h(p.i ? 'a' : 'div', { class: 'cm', href: p.i ? '#/p/' + p.i : null }, ph, h('bdi', { class: 'cname', text: p.h || '' }), (p.hc || p.c) ? h('span', { class: 'cchar', text: '• ' + (p.hc || p.c) }) : null));
-        });
+        var castMore = h('button', { class: 'btn block ghost castmore', onclick: function () {
+          castOpen = !castOpen; paintCast(); castMore.textContent = castOpen ? 'הצג פחות' : 'הצג את כל השחקנים (' + castAll.length + ')';
+        } }, 'הצג את כל השחקנים (' + castAll.length + ')');
+        function paintCast() {
+          clear(row); row.classList.toggle('open', castOpen);
+          (castOpen ? castAll : castAll.slice(0, CAST_LIM)).forEach(function (p) {
+            var ph = h('div', { class: 'ph' }, h('span', { text: (p.h || '').charAt(0) }));
+            if (p.p) { var im = h('img', { src: 'https://image.tmdb.org/t/p/w185' + p.p, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); ph.appendChild(im); }
+            row.appendChild(h(p.i ? 'a' : 'div', { class: 'cm', href: p.i ? '#/p/' + p.i : null }, ph, h('bdi', { class: 'cname', text: p.h || '' }), (p.hc || p.c) ? h('span', { class: 'cchar', text: '• ' + (p.hc || p.c) }) : null));
+          });
+        }
+        paintCast();
         extrasBox.appendChild(row);
+        if (castAll.length > CAST_LIM) extrasBox.appendChild(castMore);
       }
     }
     loadExtras(it, function (x) { if (x && t === token) paintExtras(x); });
