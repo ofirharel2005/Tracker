@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="132"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="133"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -517,6 +517,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .eprow .eptx { flex: 1; min-width: 0; }
 .rc-bottom { flex-wrap: wrap; }
 .rc-rate, .rc-eps { white-space: nowrap; }
+.imdbsc { margin-inline-start: 10px; font-size: .85rem; font-weight: 700; color: #f5c518; white-space: nowrap; }
 
 </style>
 </head>
@@ -615,7 +616,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 132';
+  var APP_VERSION = '19.12.2026 גרסה 133';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1560,19 +1561,19 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); rateItem(it).then(function (ok) { if (ok) repaint(); }); } });
     var epsBtn = isSeries ? h('button', { class: 'rc-eps', 'aria-label': 'פרקים ודירוג', text: 'פרקים ודירוג',
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); epsSheet(it, repaint); } }) : null;
-    // דירוג אישי מוצג רק בכפתור "דרג" (פעם אחת); בלי דירוג אישי מוצג דירוג IMDb
-    var score = !it.rating && it.imdb ? h('span', { class: 'score', text: '★ ' + it.imdb }) : null;
+    // דירוג IMDb מוצג ליד שם הסדרה; הדירוג האישי מוצג רק בכפתור "דרג"
+    var score = it.imdb ? h('span', { class: 'imdbsc', text: 'IMDb ★ ' + it.imdb }) : null;
     return h('div', { class: 'rc', onclick: function () { location.hash = '#/i/' + it.id; } },
       poster(it),
       h('div', { class: 'rc-body' },
         h('div', { class: 'rc-top' },
           h('div', { class: 'rc-main' },
             h('a', { class: 'rc-title', href: '#/i/' + it.id }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })),
-            h('div', { class: 'rc-sub' }, h('span', { text: metaTxt }), airing ? h('span', { class: 'airing', text: 'משודרת' }) : null)),
+            h('div', { class: 'rc-sub' }, h('span', { text: metaTxt }), airing ? h('span', { class: 'airing', text: 'משודרת' }) : null, score)),
           edit),
         h('div', { class: 'rbar s-' + (it.status || 'none') }, h('i', { style: 'width:' + pct + '%' })),
         h('div', { class: 'rc-bottom' },
-          h('div', { class: 'rc-cnt' }, h('b', { dir: 'rtl', text: cnt }), score),
+          h('div', { class: 'rc-cnt' }, h('b', { dir: 'rtl', text: cnt })),
           mvs, rateBtn, epsBtn, plus)));
   }
   function card(it) {
