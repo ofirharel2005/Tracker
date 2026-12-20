@@ -1,0 +1,23 @@
+name: Build episode ratings
+on:
+  schedule:
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build ep-ratings.json from IMDb datasets
+        run: node scripts/build-ratings.mjs ep-ratings.json
+      - name: Publish to the ratings release (overwrites yesterday's file)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view ratings >/dev/null 2>&1 || gh release create ratings --title "Episode ratings" --notes "Updated nightly from IMDb datasets" --latest=false
+          gh release upload ratings ep-ratings.json --clobber
