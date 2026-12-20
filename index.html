@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="145"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="146"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -532,6 +532,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   .deskrate { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); min-width: 78px; background: #2563eb; border: 0; color: #fff; font-size: .9rem; padding: 6px 16px; }
   .deskrate.has { color: #fff; }
 }
+.rflat { display: flex; flex-wrap: wrap; gap: 6px; }
+.rflat-c { width: 66px; min-height: 54px; border: 0; border-radius: 10px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; cursor: pointer; padding: 4px; }
+.rflat-c.r-blank { background: rgba(127,127,127,.18); color: inherit; }
+.rflat-c b { font-size: 1rem; }
+.rf-n { font-size: .72rem; opacity: .85; }
 
 </style>
 </head>
@@ -630,7 +635,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 145';
+  var APP_VERSION = '19.12.2026 גרסה 146';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4261,6 +4266,23 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var seasons = Object.keys(it.seasons || {}).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return n >= 1 && it.seasons[n] && it.seasons[n].length; }).sort(function (a, b) { return a - b; });
     var any = seasons.some(function (n) { return it.seasons[n].some(function (e) { return parseFloat(e.ir) > 0; }); });
     if (!any) return null;
+    // סדרה עם עונה אחת בלבד: הפרקים בשורות (אריחים), לא עמודה ארוכה למטה
+    if (seasons.length === 1) {
+      var sn1 = seasons[0], eps1 = it.seasons[sn1].slice().sort(function (x, y) { return x.e - y.e; });
+      var flatWrap = h('div', { class: 'rflat' });
+      eps1.forEach(function (e) {
+        var v = parseFloat(e.ir), none = isNaN(v) || v <= 0;
+        flatWrap.appendChild(h('button', { class: 'rflat-c ' + (none ? 'r-blank' : rateCls(v)), 'aria-label': 'פרק ' + e.e,
+          onclick: function () { openSheet(function (close) { return epCard(it, sn1, e.e, e, close); }); } },
+          h('span', { class: 'rf-n', text: 'E' + e.e }), h('b', { text: none ? '' : v.toFixed(1) })));
+      });
+      return h('div', { class: 'rwrap' }, h('h3', { text: 'דירוג פרקים (IMDb)' }),
+        h('div', { class: 'rlegend' },
+          h('span', { class: 'r-abs', text: 'מעולה במיוחד 9.7+' }), h('span', { class: 'r-awe', text: 'מצוין 9.0+' }),
+          h('span', { class: 'r-gre', text: 'טוב מאוד 8.0+' }), h('span', { class: 'r-good', text: 'טוב 7.0+' }),
+          h('span', { class: 'r-avg', text: 'בינוני 6.0+' }), h('span', { class: 'r-bad', text: 'חלש 5.0+' }), h('span', { class: 'r-gar', text: 'גרוע' })),
+        flatWrap);
+    }
     var maxE = 0;
     seasons.forEach(function (n) { it.seasons[n].forEach(function (e) { if (e.e > maxE) maxE = e.e; }); });
     var tbl = h('table', { class: 'rgrid' });
