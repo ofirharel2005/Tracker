@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="120"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="121"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -421,8 +421,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .csgrid { grid-template-columns: repeat(auto-fill, 84px); justify-content: start; gap: 14px 12px; }
 .csgrid .tt { font-size: .74rem; line-height: 1.2; margin-top: 4px; }
 
-.seg.typeseg button { min-height: 60px; font-size: 1.08rem; font-weight: 700; }
-.seg.typeseg button small { font-size: .9rem; }
+.seg.typeseg button { min-height: 72px; font-size: 1.25rem; font-weight: 700; }
+.seg.typeseg button small { font-size: 1.02rem; }
 
 /* תצוגת מחשב: רוחב רחב יותר ויותר פוסטרים בשורה */
 @media (min-width: 900px) {
@@ -490,6 +490,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .imdbtile b { font-size: .95rem; font-weight: 800; }
 .dtiles { display: flex; gap: 8px; }
 .imdbtile.rtile { background: #2563eb; color: #fff; }
+.seg.statseg button { min-height: 34px; font-size: .78rem; padding: 0 10px; }
+.seg.statseg button small { font-size: .72rem; }
 
 </style>
 </head>
@@ -588,7 +590,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 120';
+  var APP_VERSION = '19.12.2026 גרסה 121';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1240,7 +1242,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       all.forEach(function (i) { if (!typeOk(i)) return; counts.all++; if (counts[i.status] !== undefined) counts[i.status]++; });
     }
     recount();
-    var segWrap = h('div', { class: 'seg fit' });
+    var segWrap = h('div', { class: 'seg fit statseg' });
     var listWrap = h('div'), upcWrap = h('div'), countEl = h('div', { class: 'countline' });
 
     function setStatus(st) {
