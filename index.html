@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="127"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="128"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -494,8 +494,22 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .seg.statseg button small { font-size: .72rem; }
 .rgrid td.r-blank { background: transparent; }
 .rgrid td.rcell { cursor: pointer; }
-.epcard h2 { margin: 0 0 8px; font-size: 1.15rem; }
-.epcard p { margin: 6px 0; }
+.epcard { display: flex; flex-direction: column; gap: 6px; }
+.epstill { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: rgba(127,127,127,.18); display: flex; align-items: center; justify-content: center; font-size: .9rem; opacity: .9; }
+.epstill img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.epcard h2 { margin: 8px 0 0; font-size: 1.25rem; line-height: 1.3; text-wrap: balance; }
+.epser { margin: 0; font-size: .9rem; opacity: .75; }
+.epinfo { margin: 0; font-size: .88rem; opacity: .75; }
+.epov { margin: 10px 0 0; line-height: 1.65; font-size: .98rem; max-width: 65ch; }
+.epratebox { display: flex; align-items: center; gap: 12px; margin: 12px 0 4px; flex-wrap: wrap; }
+.epratebox .big { display: inline-block; padding: 6px 12px; border-radius: 10px; color: #fff; font-weight: 800; font-size: 1.25rem; background: #6b7280; }
+.epratebox .big.r-abs { background: #2563eb; }
+.epratebox .big.r-awe { background: #15803d; }
+.epratebox .big.r-gre { background: #22c55e; }
+.epratebox .big.r-good { background: #eab308; color: #111; }
+.epratebox .big.r-avg { background: #f97316; }
+.epratebox .big.r-bad { background: #dc2626; }
+.epratebox .big.r-gar { background: #7e22ce; }
 
 </style>
 </head>
@@ -594,7 +608,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 127';
+  var APP_VERSION = '19.12.2026 גרסה 128';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4037,14 +4051,66 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     return 'r-gar';
   }
   // כרטיס פרק: נפתח בלחיצה על תא בטבלת הדירוגים
+  var enSeaCache = {}, enShowCache = {};
+  // שם, תקציר, תמונה ומשך של הפרק. שם באנגלית, אלא אם הסדרה ישראלית (אז בעברית)
+  function epDetail(it, n, r) {
+    if (!tmKey() || !/^tt\d+$/.test(it.id)) return Promise.resolve(null);
+    return tmFind(it).then(function (ref) {
+      if (!ref || ref.k !== 'tv') return null;
+      if (!enShowCache[ref.id]) enShowCache[ref.id] = tmGetEn('/tv/' + ref.id).catch(function (er) { delete enShowCache[ref.id]; throw er; });
+      return enShowCache[ref.id].then(function (show) {
+        var il = (show.origin_country || []).indexOf('IL') >= 0;
+        var ck = ref.id + ':' + n + (il ? ':he' : ':en');
+        if (!enSeaCache[ck]) enSeaCache[ck] = (il ? tmGet('/tv/' + ref.id + '/season/' + n) : tmGetEn('/tv/' + ref.id + '/season/' + n)).catch(function (er) { delete enSeaCache[ck]; throw er; });
+        return enSeaCache[ck].then(function (sea) {
+          var ep = (sea.episodes || []).filter(function (x) { return x.episode_number === r; })[0] || {};
+          return {
+            il: il,
+            title: ep.name && !/^(episode|פרק)\s*\d+$/i.test(ep.name) ? ep.name : '',
+            overview: ep.overview || '',
+            still: ep.still_path ? 'https://image.tmdb.org/t/p/w780' + ep.still_path : '',
+            runtime: ep.runtime || 0,
+            showName: show.name || ''
+          };
+        });
+      });
+    });
+  }
   function epCard(it, n, r, e, close) {
-    var v = parseFloat(e.ir);
-    return h('div', { class: 'epcard' },
-      h('h2', { text: e.t || ('פרק ' + r) }),
-      h('p', { class: 'muted', text: (heFix(it.title, it.heTitle) || it.title) + ' · עונה ' + n + ', פרק ' + r }),
-      h('p', null, h('b', { text: 'תאריך: ' }), h('span', { text: e.d ? fmtDate(e.d) : 'לא ידוע' })),
-      h('p', null, h('b', { text: 'דירוג IMDb: ' }), h('span', { text: v > 0 ? '★ ' + v.toFixed(1) : 'אין דירוג' })),
-      h('button', { class: 'btn block', onclick: close }, 'סגור'));
+    var v = parseFloat(e.ir), key = n + 'x' + r;
+    var st = (it.ep && it.ep[key]) || {};
+    var hasHe = function (x) { return /[\u0590-\u05FF]/.test(x || ''); };
+    var ttl = h('h2', { text: e.t || ('פרק ' + r) });
+    var serName = h('p', { class: 'epser', text: heFix(it.title, it.heTitle) || it.title });
+    var infoEl = h('p', { class: 'epinfo', text: 'עונה ' + n + ' · פרק ' + r + (e.d ? ' · ' + fmtDate(e.d) : '') });
+    var stillBox = h('div', { class: 'epstill' + (e.im ? '' : ' ph') }, e.im ? h('img', { src: e.im, alt: '', loading: 'lazy' }) : 'טוען תמונה…');
+    var ov = h('p', { class: 'epov', text: 'טוען תקציר…' });
+    var rateEl = h('div', { class: 'epratebox' },
+      h('span', { class: 'big ' + (v > 0 ? rateCls(v) : ''), text: v > 0 ? '★ ' + v.toFixed(1) : '—' }),
+      h('span', { class: 'muted', text: v > 0 ? 'דירוג הפרק ב-IMDb' : 'אין דירוג לפרק הזה' }));
+    var seenBtn = null;
+    if (db.items[it.id]) {
+      seenBtn = h('button', { class: 'btn block', text: st.s ? 'סמן כלא נצפה' : 'סמן כנצפה', onclick: function () {
+        var cur = (it.ep && it.ep[key]) || {};
+        setEp(it, key, { s: !cur.s });
+        seenBtn.textContent = cur.s ? 'סמן כנצפה' : 'סמן כלא נצפה';
+      } });
+    }
+    var card = h('div', { class: 'epcard' }, stillBox, serName, ttl, infoEl, ov, rateEl, seenBtn,
+      h('button', { class: 'btn block', onclick: close, text: 'סגור' }));
+    epDetail(it, n, r).then(function (d) {
+      if (!d) { ov.textContent = 'אין תקציר לפרק הזה'; if (!e.im) stillBox.textContent = 'אין תמונה לפרק הזה'; return; }
+      ttl.textContent = d.title || (d.il || !hasHe(e.t) ? e.t : 'Episode ' + r) || ('Episode ' + r);
+      if (!d.il) serName.textContent = d.showName || it.title;
+      if (d.runtime) infoEl.textContent += ' · ' + d.runtime + ' דק׳';
+      ov.textContent = d.overview || 'אין תקציר לפרק הזה';
+      if (d.still && !e.im) { stillBox.textContent = ''; stillBox.classList.remove('ph'); stillBox.appendChild(h('img', { src: d.still, alt: '', loading: 'lazy' })); }
+      else if (!e.im) stillBox.textContent = 'אין תמונה לפרק הזה';
+    }).catch(function () {
+      ov.textContent = 'אין תקציר לפרק הזה';
+      if (!e.im) stillBox.textContent = 'אין תמונה לפרק הזה';
+    });
+    return card;
   }
   function ratingGrid(it) {
     var seasons = Object.keys(it.seasons || {}).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return n >= 1 && it.seasons[n] && it.seasons[n].length; }).sort(function (a, b) { return a - b; });
