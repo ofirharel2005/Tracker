@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="165"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="166"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -665,6 +665,17 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .dtop .best-ico { font-size: .95rem; }
 .dtop .back { min-height: 40px; }
 
+/* ===== v166: איפה לצפות – שורת לוגואים קטנה, בלי כרטיס גדול ===== */
+.prov { margin: 14px 0 0; }
+.prov-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .95rem; font-weight: 700; }
+.prov-h .muted { font-size: .8rem; font-weight: 600; }
+.prov-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.prov-t { width: 64px; height: 64px; border-radius: 16px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .7); }
+.prov-t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.prov-t b { font-size: .68rem; padding: 4px; text-align: center; line-height: 1.2; }
+.prov-more { display: inline-block; margin-top: 10px; font-size: .84rem; }
+.prov-src { margin: 6px 0 0; font-size: .7rem; color: var(--muted); }
+
 </style>
 </head>
 <body>
@@ -762,7 +773,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 165';
+  var APP_VERSION = '19.12.2026 גרסה 166';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4261,29 +4272,24 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       clear(extrasBox);
       if (!x) return;
       if (x.cont) extrasBox.appendChild(h('div', { class: 'cont ' + x.cont.k }, h('b', { text: 'המשך' }), h('p', { text: x.cont.t })));
-      if (x.prov && (x.prov.flat.length || x.prov.rent.length || x.prov.buy.length || (x.prov.world && Object.keys(x.prov.world).length))) {
-        var pb = h('div', { class: 'card prov' }, h('b', { text: 'איפה לצפות בישראל' }));
-        if (!(x.prov.flat.length || x.prov.rent.length || x.prov.buy.length)) pb.appendChild(h('p', { class: 'muted', text: 'לא נמצא כרגע בשירותי סטרימינג, השכרה או קנייה בישראל.' }));
-        [['flat', 'במנוי'], ['rent', 'להשכרה'], ['buy', 'לקנייה']].forEach(function (g) {
-          if (!x.prov[g[0]].length) return;
-          var row = h('div', { class: 'provrow' }, h('span', { class: 'muted', text: g[1] }));
-          x.prov[g[0]].forEach(function (p) {
-            var chip = h('span', { class: 'pchip' });
-            if (p.l) { var im = h('img', { src: 'https://image.tmdb.org/t/p/w92' + p.l, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); chip.appendChild(im); }
-            chip.appendChild(h('bdi', { text: p.n })); row.appendChild(chip);
-          });
-          pb.appendChild(row);
+      // איפה לצפות: שורת לוגואים קטנה. במנוי קודם, ואם אין – להשכרה, ואם אין – לקנייה
+      if (x.prov && (x.prov.flat.length || x.prov.rent.length || x.prov.buy.length)) {
+        var provList = x.prov.flat.length ? x.prov.flat : (x.prov.rent.length ? x.prov.rent : x.prov.buy);
+        var provLbl = x.prov.flat.length ? 'במנוי' : (x.prov.rent.length ? 'להשכרה' : 'לקנייה');
+        var pb = h('div', { class: 'prov' }, h('div', { class: 'prov-h' }, h('span', { text: 'איפה לצפות' }), h('span', { class: 'muted', text: provLbl })));
+        var tiles = h('div', { class: 'prov-row' });
+        provList.forEach(function (p) {
+          var tile = h('div', { class: 'prov-t', title: p.n || '' });
+          if (p.l) {
+            var im = h('img', { src: 'https://image.tmdb.org/t/p/w92' + p.l, alt: p.n || '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+            im.addEventListener('error', function () { im.remove(); tile.appendChild(h('b', { text: p.n || '' })); });
+            tile.appendChild(im);
+          } else tile.appendChild(h('b', { text: p.n || '' }));
+          tiles.appendChild(tile);
         });
-        var wk = x.prov.world ? Object.keys(x.prov.world) : [];
-        if (wk.length) {
-          var CHE = { US: 'ארה״ב', GB: 'בריטניה', CA: 'קנדה', AU: 'אוסטרליה', DE: 'גרמניה', FR: 'צרפת', ES: 'ספרד', IT: 'איטליה', NL: 'הולנד', BR: 'ברזיל', JP: 'יפן', IN: 'הודו' };
-          var wbox = h('div', { class: 'provworld' }); wbox.hidden = true;
-          wk.forEach(function (cc) { wbox.appendChild(h('div', { class: 'wrow' }, h('b', { text: CHE[cc] || cc }), h('span', { class: 'muted' }, h('bdi', { text: x.prov.world[cc].join(', ') })))); });
-          var wbtn = h('button', { class: 'btn block', style: 'margin-top:10px', onclick: function () { wbox.hidden = !wbox.hidden; wbtn.textContent = wbox.hidden ? 'איפה עוד בעולם? (במנוי)' : 'הסתר'; } }, 'איפה עוד בעולם? (במנוי)');
-          pb.appendChild(wbtn); pb.appendChild(wbox);
-        }
-        if (x.prov.link && /^https:\/\/www\.themoviedb\.org\//.test(x.prov.link)) pb.appendChild(h('p', { style: 'margin:8px 0 0;font-size:.82rem' }, h('a', { href: x.prov.link, target: '_blank', rel: 'noopener', text: 'כל האפשרויות באתר TMDB' })));
-        pb.appendChild(h('p', { class: 'muted', style: 'font-size:.72rem;margin:8px 0 0', text: 'המידע מ־JustWatch, דרך TMDB.' }));
+        pb.appendChild(tiles);
+        if (x.prov.link && /^https:\/\/www\.themoviedb\.org\//.test(x.prov.link)) pb.appendChild(h('a', { class: 'prov-more', href: x.prov.link, target: '_blank', rel: 'noopener', text: 'כל האפשרויות' }));
+        pb.appendChild(h('p', { class: 'prov-src', text: 'המידע מ־JustWatch, דרך TMDB.' }));
         extrasBox.appendChild(pb);
       }
       if (x.cast && x.cast.length) {
