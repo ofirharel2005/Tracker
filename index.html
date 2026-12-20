@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="126"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="127"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -493,6 +493,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .seg.statseg button { min-height: 34px; font-size: .78rem; padding: 0 10px; }
 .seg.statseg button small { font-size: .72rem; }
 .rgrid td.r-blank { background: transparent; }
+.rgrid td.rcell { cursor: pointer; }
+.epcard h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.epcard p { margin: 6px 0; }
 
 </style>
 </head>
@@ -591,7 +594,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 126';
+  var APP_VERSION = '19.12.2026 גרסה 127';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4033,6 +4036,16 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (v >= 5.0) return 'r-bad';
     return 'r-gar';
   }
+  // כרטיס פרק: נפתח בלחיצה על תא בטבלת הדירוגים
+  function epCard(it, n, r, e, close) {
+    var v = parseFloat(e.ir);
+    return h('div', { class: 'epcard' },
+      h('h2', { text: e.t || ('פרק ' + r) }),
+      h('p', { class: 'muted', text: (heFix(it.title, it.heTitle) || it.title) + ' · עונה ' + n + ', פרק ' + r }),
+      h('p', null, h('b', { text: 'תאריך: ' }), h('span', { text: e.d ? fmtDate(e.d) : 'לא ידוע' })),
+      h('p', null, h('b', { text: 'דירוג IMDb: ' }), h('span', { text: v > 0 ? '★ ' + v.toFixed(1) : 'אין דירוג' })),
+      h('button', { class: 'btn block', onclick: close }, 'סגור'));
+  }
   function ratingGrid(it) {
     var seasons = Object.keys(it.seasons || {}).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return n >= 1 && it.seasons[n] && it.seasons[n].length; }).sort(function (a, b) { return a - b; });
     var any = seasons.some(function (n) { return it.seasons[n].some(function (e) { return parseFloat(e.ir) > 0; }); });
@@ -4051,7 +4064,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           var e = (it.seasons[n] || []).filter(function (x) { return x.e === r; })[0];
           var v = e ? parseFloat(e.ir) : NaN;
           if (!e) row.appendChild(h('td', { class: 'r-blank' }));   // אין פרק כזה בעונה: תא ריק
-          else row.appendChild(isNaN(v) || v <= 0 ? h('td', { class: 'r-blank' }) : h('td', { class: rateCls(v), text: v.toFixed(1) }));
+          else row.appendChild(h('td', {
+            class: (isNaN(v) || v <= 0 ? 'r-blank' : rateCls(v)) + ' rcell',
+            text: isNaN(v) || v <= 0 ? '' : v.toFixed(1),
+            onclick: function () { openSheet(function (close) { return epCard(it, n, r, e, close); }); }
+          }));
         });
         body.appendChild(row);
       })(r);
