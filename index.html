@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="222"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="223"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -829,6 +829,9 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -915,7 +918,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 222';
+  var APP_VERSION = '19.12.2026 גרסה 223';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3837,6 +3840,7 @@ body.detail #nav { display: none; }
       return h('a', { class: 'ctype' + (current === t[0] ? ' on' : ''), href: '#/genre/' + key + '/' + t[0], text: t[1] });
     }));
   }
+  var genreCache = {};
   function viewGenre(key, type) {
     type = type || 'all';
     var cat = CATS.filter(function (c) { return c[0] === key; })[0];
@@ -3850,8 +3854,19 @@ body.detail #nav { display: none; }
     setView(root);
     if (!cat) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'הקטגוריה לא נמצאה' }))); return; }
     if (!tmKey()) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'צריך מפתח TMDB בהגדרות כדי לראות קטגוריות' }))); return; }
-    body.appendChild(h('div', { class: 'spin', text: 'טוען…' }));
     var mq = type !== 'series' ? genreQuery(cat, 'movie', type) : null, tq = type !== 'movie' ? genreQuery(cat, 'tv', type) : null;
+    var gkey = key + '|' + type, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
+    function showList(list) {
+      clear(body);
+      if (!list.length) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין כלום להציג כרגע' }))); return; }
+      var grid = h('div', { class: 'sgrid' });
+      list.forEach(function (r) { grid.appendChild(kit.tile(r)); });
+      body.appendChild(grid);
+      kit.backfill(function () { return list; });
+    }
+    // חזרה לקטגוריה שנטענה לאחרונה: מציגים מיד מהזיכרון, בלי מסך טעינה
+    if (gc) showList(gc.list); else body.appendChild(h('div', { class: 'spin', text: 'טוען…' }));
+    if (fresh) return;
     Promise.all([mq ? tmList('/discover/movie', mq, 'movie', 4) : Promise.resolve([]), tq ? tmList('/discover/tv', tq, 'tv', 4) : Promise.resolve([])])
       .then(function (pr) {
         if (!alive()) return;
@@ -3859,14 +3874,10 @@ body.detail #nav { display: none; }
         for (var i = 0; i < Math.max(a.length, b.length); i++) {
           [a[i], b[i]].forEach(function (x) { if (x && !seen[x.id]) { seen[x.id] = 1; list.push(x); } });
         }
-        clear(body);
-        if (!list.length) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין כלום להציג כרגע' }))); return; }
-        var grid = h('div', { class: 'sgrid' });
-        list.forEach(function (r) { grid.appendChild(kit.tile(r)); });
-        body.appendChild(grid);
-        kit.backfill(function () { return list; });
+        genreCache[gkey] = { t: Date.now(), list: list };
+        if (!gc) showList(list);
       })
-      .catch(function () { if (alive()) { clear(body); body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון, נסה שוב' }))); } });
+      .catch(function () { if (alive() && !gc) { clear(body); body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון, נסה שוב' }))); } });
   }
 
   function viewHome() {
