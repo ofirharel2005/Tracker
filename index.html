@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="174"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="175"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -787,7 +787,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 174';
+  var APP_VERSION = '19.12.2026 גרסה 175';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3282,6 +3282,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     'walter white': 'וולטר ווייט', 'jesse pinkman': 'ג\'סי פינקמן', 'hank schrader': 'הנק שרדר', 'skyler white': 'סקיילר ווייט',
     'saul goodman': 'סול גודמן', 'gustavo fring': 'גוסטבו פרינג', 'mike ehrmantraut': 'מייק ארמנטראוט', 'marie schrader': 'מארי שרדר'
   };
+  function timeoutP(ms) { return new Promise(function (ok) { setTimeout(function () { ok(''); }, ms); }); }
   function charHe(c) {
     var k = String(c || '').split(' / ')[0].replace(/\s*\(.*?\)\s*$/, '').trim().toLowerCase();
     return CHAR_HE[k] || '';
@@ -3289,8 +3290,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   function loadExtras(it, cb) {
     if (!tmKey()) return;
     var c = extrasMem[it.id] || extrasStore[it.id];
-    if (c && c.v === 10 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
-    var out = { v: 10, t: Date.now(), cast: [], trailer: '', cont: null, prov: null }, left = 3;
+    if (c && c.v === 11 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
+    var out = { v: 11, t: Date.now(), cast: [], trailer: '', cont: null, prov: null }, left = 3;
     function done() { if (--left === 0) { extrasMem[it.id] = out; extrasStore[it.id] = out; extrasSave(); } }
     tmFind(it).then(function (ref) {
       if (!ref) { cb(null); return; }
@@ -3310,7 +3311,13 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         return Promise.all(out.cast.map(function (p) {
           var jobs = [];
           // שם השחקן בעברית מ-TMDB עצמו (לא תרגום אוטומטי); אם אין שם בעברית – השם באנגלית
-          if (!p.h) jobs.push(Promise.race([tmGet('/person/' + p.i).then(function (pj) { return HE.test(pj.name || '') ? pj.name : ''; }).catch(function () { return ''; }), new Promise(function (ok) { setTimeout(function () { ok(''); }, 2500); })]).then(function (he) { p.h = he || p.n; }));
+          // קודם השם בעברית מ-TMDB; אם אין – תרגום אוטומטי; ואם גם זה נכשל – השם באנגלית
+          if (!p.h) jobs.push(Promise.race([tmGet('/person/' + p.i).then(function (pj) { return HE.test(pj.name || '') ? pj.name : ''; }).catch(function () { return ''; }), timeoutP(2500)]).then(function (he) {
+            if (he) return he;
+            return Promise.race([gtranslate(p.n).catch(function () { return ''; }), timeoutP(2500)]);
+          }).then(function (he2) { p.h = he2 || p.n; }));
+          // שם דמות שאין לו מילון: תרגום אוטומטי
+          if (!p.hc && p.c && !HE.test(p.c)) jobs.push(Promise.race([gtranslate(p.c).catch(function () { return ''; }), timeoutP(2500)]).then(function (he) { p.hc = he || ''; }));
           return Promise.all(jobs);
         })).then(function () { cb(out); });
       }).catch(function () { }).then(done);
