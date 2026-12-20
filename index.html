@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="210"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="211"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -736,17 +736,31 @@ body.detail #nav { display: none; }
 #nav .navlogo span { font-weight: 800; font-size: 1.02rem; }
 @media (max-width: 420px) { #nav .navlogo span { display: none; } #nav .navlogo img { width: 24px; height: 24px; } }
 
+/* v211: תפריט קטגוריות נפתח מהסרגל העליון */
+#nav .catbtn { flex: 0 0 auto; padding: 8px 9px; border: 0; border-bottom: 2px solid transparent; background: none; color: #e6e9f5; font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; text-shadow: 0 0 10px rgba(130, 150, 255, .35); }
+#nav .catbtn[aria-expanded="true"] { color: #fff; border-bottom-color: var(--accent, #6d8bff); }
+.catmenu { position: fixed; top: 0; left: 0; right: 0; z-index: 39; box-sizing: border-box; max-height: 80vh; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; padding: calc(60px + env(safe-area-inset-top, 0px)) 16px 18px; background: #14161f; border-bottom: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 16px 30px rgba(0, 0, 0, .5); }
+.catmenu[hidden] { display: none; }
+.catmenu a { padding: 11px 8px; border-radius: 8px; color: #e6e9f5; text-decoration: none; font-weight: 600; }
+.catmenu a:hover, .catmenu a:active { background: rgba(255, 255, 255, .07); }
+@media (min-width: 700px) { .catmenu { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-inline: 40px; } }
+/* v211: הפאנל נפתח מתחת לסרגל ולא מכסה אותו */
+.catmenu { top: calc(54px + env(safe-area-inset-top, 0px)); padding-top: 14px; }
+@media (min-width: 900px) { .catmenu { top: 0; left: 210px; padding-top: 22px; } }
+
 </style>
 </head>
 <body>
 <main id="view" aria-live="polite"></main>
 <nav id="nav" aria-label="ניווט ראשי">
   <a class="navlogo" href="#/" aria-label="Watchlist, לדף הבית"><img src="wl-192.png" alt="" width="28" height="28"><span>Watchlist</span></a>
+  <button class="catbtn" type="button" aria-expanded="false" aria-controls="catmenu">קטגוריות ▾</button>
   <a href="#/" data-tab="home"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V19a1 1 0 0 0 1 1h3.5v-5h3v5H17a1 1 0 0 0 1-1V9.5"/></svg><span>בית</span></a>
   <a href="#/library" data-tab="lib"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>הספרייה</span></a>
   <a href="#/search" data-tab="search"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>חיפוש</span></a>
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
+  <div id="catmenu" class="catmenu" hidden></div>
 </nav>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
@@ -834,7 +848,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 210';
+  var APP_VERSION = '19.12.2026 גרסה 211';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3694,6 +3708,21 @@ body.detail #nav { display: none; }
   function catStrip() {
     return h('div', { class: 'cats' }, CATS.map(function (c) { return h('a', { class: 'catchip', href: '#/genre/' + c[0], text: c[1] }); }));
   }
+  // תפריט קטגוריות נפתח מסרגל העליון
+  function initCatMenu() {
+    var btn = document.querySelector('#nav .catbtn'), menu = document.getElementById('catmenu');
+    if (!btn || !menu) return;
+    function close() { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (!menu.childNodes.length) CATS.forEach(function (c) { menu.appendChild(h('a', { href: '#/genre/' + c[0], text: c[1] })); });
+      var open = menu.hidden;
+      menu.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+    });
+    menu.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) close(); });
+    window.addEventListener('hashchange', close);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initCatMenu); else initCatMenu();
   function genreQuery(cat, kind) {
     var base = 'sort_by=popularity.desc&vote_count.gte=50';
     if (cat[0] === 'anime') return kind === 'tv' ? base + '&with_genres=16&with_origin_country=JP' : base + '&with_genres=16&with_original_language=ja';
@@ -3786,7 +3815,6 @@ body.detail #nav { display: none; }
       clear(body); kit.reset();
       if (!tmKey()) body.appendChild(h('a', { class: 'tmbanner', href: '#/settings' }, h('b', { text: 'רוצה רשימות פופולריים מדויקות?' }), h('span', { text: 'מוסיפים בהגדרות מפתח חינמי של TMDB, ומקבלים את מה שבאמת פופולרי בעולם, עם שמות בעברית.' })));
       var bb = backupBanner(); if (bb) body.appendChild(bb);
-      body.appendChild(catStrip());
       var cr = continueRow(); if (cr) body.appendChild(cr);
       var nbox = h('div'), rbox = h('div');
       body.appendChild(nbox); body.appendChild(rbox);
