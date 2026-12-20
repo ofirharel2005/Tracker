@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="113"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="114"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -488,6 +488,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .imdbtile { width: 62px; height: 62px; border-radius: 12px; background: #f5c518; color: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; text-decoration: none; flex-shrink: 0; }
 .imdbtile-l { font-size: .7rem; font-weight: 900; letter-spacing: .02em; }
 .imdbtile b { font-size: .95rem; font-weight: 800; }
+.dtiles { display: flex; gap: 8px; }
+.imdbtile.rtile { background: #2563eb; color: #fff; }
 
 </style>
 </head>
@@ -586,7 +588,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 113';
+  var APP_VERSION = '19.12.2026 גרסה 114';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1159,7 +1161,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     document.body.classList.toggle('detail', page === 'i');
     var tab = page === '' ? 'home' : page === 'library' ? 'lib' : (page === 'search' || page === 'settings' || page === 'seasonal') ? page : page === 'p' ? 'search' : page === 'lists' ? 'lists' : '';
     [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('on', a.getAttribute('data-tab') === tab); });
-    if (page === 'i') viewDetail(decodeURIComponent(parts[2] || ''), token);
+    if (page === 'i' && parts[3] === 'ratings') viewRatings(decodeURIComponent(parts[2] || ''), token);
+    else if (page === 'i') viewDetail(decodeURIComponent(parts[2] || ''), token);
     else if (page === 'search') viewSearch();
     else if (page === 'settings') viewSettings();
     else if (page === 'seasonal') viewSeasonal();
@@ -3487,6 +3490,45 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (!it) showErr(root, errText(e));
     }
   }
+  // מסך דירוגי פרקים מלא: נפתח מהריבוע בעמוד הפרטים
+  async function viewRatings(id, t) {
+    var root = h('div', { class: 'view' }), busy = true;
+    if (!/^tt\d+$/.test(id)) { setView(root); showErr(root, 'הקישור לא תקין.'); return; }
+    var it = db.items[id];
+    if (!it) { var base = metaCache[id] || stubs[id]; if (base) it = Object.assign({ id: id, ep: {}, seasons: {}, status: null, rating: 0 }, base); }
+    if (!it) {
+      root.appendChild(backLink()); root.appendChild(h('div', { class: 'spin', text: 'טוען…' })); setView(root);
+      try {
+        var j0 = await omdb({ i: id, plot: 'short' });
+        if (t !== token) return;
+        it = metaFrom(j0); it.id = id; it.ep = {}; it.seasons = {}; it.status = null; it.rating = 0;
+      } catch (e) { if (t !== token) return; showErr(root, errText(e)); return; }
+    }
+    if (!it.seasons) it.seasons = {};
+    function paint() {
+      clear(root);
+      root.appendChild(backLink());
+      root.appendChild(h('h1', null, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })));
+      var rg = ratingGrid(it);
+      root.appendChild(rg || h('p', { class: 'muted', text: busy ? 'טוען דירוגי פרקים…' : 'אין דירוגי פרקים זמינים לסדרה הזאת.' }));
+    }
+    paint(); setView(root);
+    try {
+      if (!it.totalSeasons) {
+        var j = await omdb({ i: id, plot: 'short' });
+        if (t !== token) return;
+        it.totalSeasons = parseInt(j.totalSeasons, 10) || 0;
+      }
+      var total = Math.min(it.totalSeasons || 0, 60);
+      for (var n = 1; n <= total; n++) {
+        if (t !== token) return;
+        if (!it.seasons[n] || !it.seasons[n].length) { try { await loadSeason(it, n, true); } catch (e) { /* ממשיכים */ } }
+        paint();
+      }
+    } catch (e) { /* נשארים עם מה שנטען */ }
+    busy = false;
+    if (t === token) paint();
+  }
   function showErr(root, msg) {
     clear(root);
     root.appendChild(backLink());
@@ -3804,7 +3846,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     // ריבוע IMDb בפינה: לחיצה פותחת את הדף של הסרט/הסדרה ב-IMDb
     var imdbTile = h('a', { class: 'imdbtile', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' },
       h('span', { class: 'imdbtile-l', text: 'IMDb' }), h('b', { text: it.imdb ? '★ ' + it.imdb : '—' }));
-    root.appendChild(h('div', { class: 'dtop' }, backLink(), imdbTile));
+    var rtTile = it.type === 'series' ? h('a', { class: 'imdbtile rtile', href: '#/i/' + it.id + '/ratings', 'aria-label': 'דירוג פרקים' },
+      h('span', { class: 'imdbtile-l', text: 'פרקים' }), h('b', { text: '★' })) : null;
+    root.appendChild(h('div', { class: 'dtop' }, backLink(), h('div', { class: 'dtiles' }, rtTile, imdbTile)));
     root.appendChild(hero);
     showTitles();
     if (!it.heTitle && !heLabels[it.id]) fetchHeLabels([{ id: it.id, title: it.title }]).then(function (got) {
