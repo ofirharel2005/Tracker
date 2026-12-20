@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="122"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="123"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -590,7 +590,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 122';
+  var APP_VERSION = '19.12.2026 גרסה 123';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3524,9 +3524,30 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
   }
   // מביא מ-OMDb (IMDb) את דירוגי הפרקים של עונה, כשהמקור לא כולל אותם
+  // קובץ דירוגי הפרקים של IMDb (מהנתונים הרשמיים של IMDb), נטען פעם אחת בהפעלה
+  var EPR = null, eprPending = null;
+  function loadEpRatings() {
+    if (EPR) return Promise.resolve(EPR);
+    if (eprPending) return eprPending;
+    eprPending = fetch(location.pathname.replace(/[^\/]*$/, '') + 'ep-ratings.json?v=20261220', { cache: 'force-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { EPR = j || {}; return EPR; })
+      .catch(function () { EPR = {}; return EPR; });
+    return eprPending;
+  }
   async function mergeIR(it, n) {
     var list = (it.seasons && it.seasons[n]) || [];
     if (!list.length || list.every(function (e) { return parseFloat(e.ir) > 0; })) return;
+    // קודם מהקובץ של IMDb (כולל כל הפרקים), ואם אין בו את הסדרה – מ-OMDb
+    var all = await loadEpRatings();
+    var rows = all[it.id];
+    if (rows && rows.length) {
+      var got = {};
+      rows.forEach(function (x) { if (x[0] === n) got[x[1]] = (x[2] / 10).toFixed(1); });
+      list.forEach(function (e) { if (!(parseFloat(e.ir) > 0) && got[e.e]) e.ir = got[e.e]; });
+      if (db.items[it.id]) save();
+      if (list.every(function (e) { return parseFloat(e.ir) > 0; })) return;
+    }
     var j = await omdb({ i: it.id, Season: n });
     var map = {};
     (j.Episodes || []).forEach(function (e) { map[parseInt(e.Episode, 10)] = na(e.imdbRating); });
