@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="149"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="150"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -636,7 +636,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 149';
+  var APP_VERSION = '19.12.2026 גרסה 150';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3702,9 +3702,15 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (flat) {
       var off = 0;
       for (var sn = 1; sn < n; sn++) off += ((it.seasons && it.seasons[sn]) || []).length;
+      // TMDB מספר חלק מהעונות בהמשך (למשל 341 בעונה 16): אז המספר כבר מצטבר, בלי הזזה
+      var firstE = Math.min.apply(null, list.map(function (e) { return e.e; }));
+      var absolute = firstE > 1;
       var gotF = {};
       rows.forEach(function (x) { gotF[x[1]] = (x[2] / 10).toFixed(1); });
-      list.forEach(function (e) { if (!(parseFloat(e.ir) > 0) && gotF[off + e.e]) e.ir = gotF[off + e.e]; });
+      list.forEach(function (e) {
+        var k = absolute ? e.e : off + e.e;
+        if (!(parseFloat(e.ir) > 0) && gotF[k]) e.ir = gotF[k];
+      });
       if (db.items[it.id]) save();
       return;
     }
