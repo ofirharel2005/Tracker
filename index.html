@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="199"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="200"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -690,6 +690,32 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .cast.open { flex-wrap: wrap; overflow: visible; row-gap: 14px; }
 .castmore { margin: 4px 0 8px; }
 
+/* ===== v200: תפריט עליון בסרגל כהה עם הלוגו שלנו, במקום הסרגל התחתון/הצדדי ===== */
+#nav {
+  position: fixed; top: 0; left: 0; right: 0; bottom: auto; width: auto; max-width: none; margin: 0;
+  display: flex; flex-direction: row; align-items: center; gap: 4px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+  background: linear-gradient(90deg, #0a0b10 0%, #161a33 70%, #232759 100%);
+  border: 0; border-bottom: 1px solid rgba(255, 255, 255, .08); border-radius: 0;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .35); backdrop-filter: none; -webkit-backdrop-filter: none;
+  z-index: 40; overflow-x: auto; scrollbar-width: none;
+}
+#nav::-webkit-scrollbar { display: none; }
+#nav::before { content: ''; order: -2; flex: 0 0 auto; width: 28px; height: 28px; margin-inline-end: 6px; background: url(wl-192.png) center / contain no-repeat; }
+#nav::after { content: 'Watchlist'; order: -1; flex: 0 0 auto; margin-inline-end: 10px; font-weight: 800; font-size: 1.02rem; color: #fff; letter-spacing: .2px; }
+#nav a {
+  flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 0; padding: 8px 9px; border-radius: 0;
+  border-bottom: 2px solid transparent; color: #e6e9f5; font-size: .92rem; font-weight: 700; text-decoration: none; background: none;
+  text-shadow: 0 0 10px rgba(130, 150, 255, .35);
+}
+#nav a .ico { display: none; }
+#nav a span { font-size: inherit; }
+#nav a.on, #nav a[aria-current="page"] { background: none; color: #fff; border-bottom-color: var(--accent, #6d8bff); }
+body { padding-inline-start: 0; padding-top: calc(52px + env(safe-area-inset-top, 0px)); }
+body.detail { padding-top: 0; }
+body.detail #nav { display: none; }
+@media (max-width: 420px) { #nav::after { display: none; } #nav a { padding: 8px 7px; font-size: .88rem; } }
+
 </style>
 </head>
 <body>
@@ -787,7 +813,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 199';
+  var APP_VERSION = '19.12.2026 גרסה 200';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
