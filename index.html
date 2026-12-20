@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="147"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="148"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -636,7 +636,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 147';
+  var APP_VERSION = '19.12.2026 גרסה 148';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4263,6 +4263,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     });
     return card;
   }
+  // הודעה לעונות שב-IMDb אין להן אף דירוג פרק (כדי שיהיה ברור למה התאים ריקים)
+  function missingNote(it, seasons) {
+    var miss = seasons.filter(function (n) { return !(it.seasons[n] || []).some(function (e) { return parseFloat(e.ir) > 0; }); });
+    if (!miss.length) return null;
+    return h('p', { class: 'muted', style: 'font-size:.85rem', text: 'אין דירוגי IMDb לעונות: ' + miss.join(', ') });
+  }
   function ratingGrid(it) {
     var seasons = Object.keys(it.seasons || {}).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return n >= 1 && it.seasons[n] && it.seasons[n].length; }).sort(function (a, b) { return a - b; });
     var any = seasons.some(function (n) { return it.seasons[n].some(function (e) { return parseFloat(e.ir) > 0; }); });
@@ -4286,7 +4292,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         });
         blocks.appendChild(grid);
       });
-      return h('div', { class: 'rwrap' }, h('h3', { text: 'דירוג פרקים (IMDb)' }), legendA, h('div', { class: 'rscroll' }, blocks));
+      return h('div', { class: 'rwrap' }, h('h3', { text: 'דירוג פרקים (IMDb)' }), legendA, missingNote(it, seasons), h('div', { class: 'rscroll' }, blocks));
     }
     var maxE = 0;
     seasons.forEach(function (n) { it.seasons[n].forEach(function (e) { if (e.e > maxE) maxE = e.e; }); });
@@ -4323,7 +4329,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       h('span', { class: 'r-abs', text: 'מעולה במיוחד 9.7+' }), h('span', { class: 'r-awe', text: 'מצוין 9.0+' }),
       h('span', { class: 'r-gre', text: 'טוב מאוד 8.0+' }), h('span', { class: 'r-good', text: 'טוב 7.0+' }),
       h('span', { class: 'r-avg', text: 'בינוני 6.0+' }), h('span', { class: 'r-bad', text: 'חלש 5.0+' }), h('span', { class: 'r-gar', text: 'גרוע' }));
-    return h('div', { class: 'rwrap' }, h('h3', { text: 'דירוג פרקים (IMDb)' }), legend, h('div', { class: 'rscroll' }, tbl));
+    return h('div', { class: 'rwrap' }, h('h3', { text: 'דירוג פרקים (IMDb)' }), legend, missingNote(it, seasons), h('div', { class: 'rscroll' }, tbl));
   }
 
   // ---------- סנכרון בין מכשירים (GitHub Gist פרטי) ----------
