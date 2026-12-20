@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="134"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="135"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -620,7 +620,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 134';
+  var APP_VERSION = '19.12.2026 גרסה 135';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -847,7 +847,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   // פילרים באנימה
   var FILLKEY = 'watchlist-filler', fillStore = {};
   try { fillStore = JSON.parse(localStorage.getItem(FILLKEY) || '{}'); } catch (e) { fillStore = {}; }
-  function isAnimeItem(it) { return it.type === 'series' && /animation|אנימציה/i.test(String(it.genre || '')); }
+  // אנימה: סדרה עם ז'אנר אנימציה, או סדרה יפנית שנבדקה ב-TMDB (it.animeTm)
+  function isAnimeItem(it) { return it.type === 'series' && (/animation|אנימציה/i.test(String(it.genre || '')) || it.animeTm === true); }
   async function loadFiller(it) {
     var c = fillStore[it.id];
     if (c && now() - c.t < 7 * 86400000) return c.mal ? c : null;
@@ -1457,6 +1458,26 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     setView(root);
     paintSeg();
     paintList();
+    // סדרות יפניות בלי תג אנימציה ב-OMDb: בודקים ב-TMDB פעם אחת ומסווגים כאנימה
+    (async function () {
+      if (!tmKey()) return;
+      var todo = Object.keys(db.items).map(function (k) { return db.items[k]; }).filter(function (it) { return it.type === 'series' && !it.animeTmChecked; }).slice(0, 40);
+      for (var i = 0; i < todo.length; i++) {
+        var it = todo[i];
+        try {
+          var ref = await tmFind(it);
+          if (ref && ref.k === 'tv') {
+            var d = await tmGetEn('/tv/' + ref.id);
+            var anim = (d.genres || []).some(function (g) { return g.id === 16; });
+            it.animeTm = !!anim && (d.origin_country || []).indexOf('JP') >= 0;
+          }
+          it.animeTmChecked = true;
+          save();
+          if (document.body.contains(listWrap)) paintList();
+        } catch (e) { /* נבדוק בפעם הבאה */ }
+        await sleep(300);
+      }
+    })();
     // מידע פרקים לסדרות בספרייה (תאריכי שידור, כמות פרקים), ברקע
     (async function () {
       var todo = all.filter(function (it) { return it.type === 'series' && !epImgState[it.id]; })
