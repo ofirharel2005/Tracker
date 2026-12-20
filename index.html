@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="144"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="145"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -630,7 +630,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 144';
+  var APP_VERSION = '19.12.2026 גרסה 145';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3690,6 +3690,18 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     // קודם מהקובץ של IMDb (כולל כל הפרקים), ואם אין בו את הסדרה – מ-OMDb
     var all = await loadEpRatings();
     var rows = all[it.id];
+    // סדרה שב-IMDb כל הפרקים שלה תחת עונה 1 (למשל One Piece): ממפים לפי מספר פרק מצטבר
+    var flat = rows && rows.length && rows.every(function (x) { return x[0] === 1; }) &&
+      Object.keys(it.seasons || {}).filter(function (k) { return (it.seasons[k] || []).length; }).length > 1;
+    if (flat) {
+      var off = 0;
+      for (var sn = 1; sn < n; sn++) off += ((it.seasons && it.seasons[sn]) || []).length;
+      var gotF = {};
+      rows.forEach(function (x) { gotF[x[1]] = (x[2] / 10).toFixed(1); });
+      list.forEach(function (e) { if (!(parseFloat(e.ir) > 0) && gotF[off + e.e]) e.ir = gotF[off + e.e]; });
+      if (db.items[it.id]) save();
+      return;
+    }
     if (rows && rows.length) {
       var got = {};
       rows.forEach(function (x) { if (x[0] === n) got[x[1]] = (x[2] / 10).toFixed(1); });
@@ -3732,6 +3744,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         if (t !== token) return;
         it.totalSeasons = parseInt(j.totalSeasons, 10) || 0;
       }
+      // מספר העונות המדויק מ-TMDB (OMDb לפעמים מחזיר 1 לסדרות ארוכות)
+      if (tmKey()) { try { await tmSeasonCount(it); } catch (e) { /* נשארים עם מה שיש */ } if (t !== token) return; }
       var total = Math.min(it.totalSeasons || 0, 60);
       for (var n = 1; n <= total; n++) {
         if (t !== token) return;
