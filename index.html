@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="177"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="178"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -787,7 +787,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 177';
+  var APP_VERSION = '19.12.2026 גרסה 178';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1487,7 +1487,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         var sn = countSeen(it), tt = totalEps(it);
         if (sn || tt) cnt = h('div', { class: 'tc', text: tt ? sn + '/' + tt + ' פרקים' : sn + ' פרקים נצפו' });
       }
-      return h('a', { class: 'tile', href: '#/i/' + it.id }, box, h('div', { class: 'tt' }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })), cnt);
+      return h('a', { class: 'tile', href: '#/i/' + it.id }, box, h('div', { class: 'tt' }, h('bdi', { text: dispTitle(it) })), cnt);
     }
     // מסך סקירה: שורה של פוסטרים לכל סטטוס, כמו במסך הבית
     function paintOverview() {
@@ -1739,7 +1739,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var max = it.totalSeasons || 1;
       for (var n = 1; n <= max; n++) (function (sn) { loadSeason(it, sn, true).then(paint).catch(function () { /* עונה שלא נטענה */ }); })(n);
       paint();
-      return h('div', { class: 'epsheet' }, h('h2', { text: heFix(it.title, it.heTitle) || it.title }), list,
+      return h('div', { class: 'epsheet' }, h('h2', { text: dispTitle(it) }), list,
         h('button', { class: 'btn block', onclick: close, text: 'סגור' }));
     });
   }
@@ -1790,7 +1790,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       h('div', { class: 'rc-body' },
         h('div', { class: 'rc-top' },
           h('div', { class: 'rc-main' },
-            h('a', { class: 'rc-title', href: '#/i/' + it.id }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })),
+            h('a', { class: 'rc-title', href: '#/i/' + it.id }, h('bdi', { text: dispTitle(it) })),
             h('div', { class: 'rc-sub' }, h('span', { text: metaTxt }), airing ? h('span', { class: 'airing', text: 'משודרת' }) : null, score)),
           edit),
         h('div', { class: 'rbar s-' + (it.status || 'none') }, h('i', { style: 'width:' + pct + '%' })),
@@ -1809,7 +1809,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var seen = countSeen(it);
     var sub = it.type === 'series' ? (it.status === 'watching' && seen ? seen + ' פרקים נצפו' : 'סדרה') : 'סרט';
     if (it.year && !(it.status === 'watching' && seen)) sub += ', ' + it.year;
-    return h('a', { class: 'item', href: '#/i/' + it.id }, p, h('div', { class: 't' }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })), h('div', { class: 's', text: sub }));
+    return h('a', { class: 'item', href: '#/i/' + it.id }, p, h('div', { class: 't' }, h('bdi', { text: dispTitle(it) })), h('div', { class: 's', text: sub }));
   }
 
   // ---------- מסך: חיפוש ----------
@@ -2073,6 +2073,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   }
 
   // גיבוי אחרון לשם בכתב לטיני שאין לו תרגום: תעתיק לאותיות עבריות, כדי שלא יוצג שום דבר באנגלית
+  // השם שמוצג ברשימות: קודם שם עברי רשמי/מתורגם, ואם אין – תעתיק לעברית, ואם גם זה לא – השם המקורי
+  function dispTitle(it) { return heFix(it.title, it.heTitle) || latinToHe(it.title) || it.title; }
   function latinToHe(text) {
     var t = String(text || '').replace(/[şŞ]/g, 'sh').replace(/[çÇ]/g, 'ch').replace(/[ğĞ]/g, 'g').replace(/[ıİ]/g, 'i').replace(/ß/g, 'ss')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -3643,7 +3645,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
               e.preventDefault(); e.stopPropagation();
               setEp(it, info.next[0] + 'x' + info.next[1], { s: true }); toast('סומן: עונה ' + info.next[0] + ' פרק ' + info.next[1]); paint();
             } }, '+') : null),
-          h('div', { class: 'tt' }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title }))));
+          h('div', { class: 'tt' }, h('bdi', { text: dispTitle(it) }))));
       });
       sec.appendChild(grid);
       return sec;
@@ -3937,7 +3939,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     function paint() {
       clear(root);
       root.appendChild(backLink());
-      root.appendChild(h('h1', null, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })));
+      root.appendChild(h('h1', null, h('bdi', { text: dispTitle(it) })));
       var rg = ratingGrid(it);
       root.appendChild(rg || h('p', { class: 'muted', text: busy ? 'טוען דירוגי פרקים…' : 'אין דירוגי פרקים זמינים לסדרה הזאת.' }));
     }
@@ -4011,7 +4013,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           lbox.appendChild(h('button', { class: 'lopt' + (on ? ' on' : ''), onclick: function () {
             var i = L.items.findIndex(function (x) { return x.id === it.id; });
             if (i >= 0) L.items.splice(i, 1);
-            else L.items.push({ id: it.id, t: heFix(it.title, it.heTitle) || it.title, y: it.year || '', p: it.poster || '' });
+            else L.items.push({ id: it.id, t: dispTitle(it), y: it.year || '', p: it.poster || '' });
             L.updated = now(); save(); paintLbox(); toast(i >= 0 ? 'הוסר מ"' + L.name + '"' : 'נוסף ל"' + L.name + '"');
           } }, (on ? '✓ ' : '+ ') + L.name));
         });
@@ -4265,7 +4267,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (it.year) facts.appendChild(h('span', { text: it.year }));
     if (it.runtime) facts.appendChild(h('span', { text: runtimeHe(it.runtime) }));
     if (it.imdb) facts.appendChild(h('span', { text: '★ ' + it.imdb + ' ב־IMDb' }));
-    var h1el = h('h1', null, h('bdi', { text: heFix(it.title, it.heTitle) || it.title }));
+    var h1el = h('h1', null, h('bdi', { text: dispTitle(it) }));
     var engEl = h('div', { class: 'muted', style: 'margin:-4px 0 8px' });
     function showTitles() {
       var he = heFix(it.title, it.heTitle || heLabels[it.id]);
@@ -4448,7 +4450,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var st = (it.ep && it.ep[key]) || {};
     var hasHe = function (x) { return /[\u0590-\u05FF]/.test(x || ''); };
     var ttl = h('h2', { text: e.t || ('פרק ' + r) });
-    var serName = h('p', { class: 'epser', text: heFix(it.title, it.heTitle) || it.title });
+    var serName = h('p', { class: 'epser', text: dispTitle(it) });
     var infoEl = h('p', { class: 'epinfo', text: 'עונה ' + n + ' · פרק ' + r + (e.d ? ' · ' + fmtDate(e.d) : '') });
     var stillBox = h('div', { class: 'epstill' + (e.im ? '' : ' ph') }, e.im ? h('img', { src: e.im, alt: '', loading: 'lazy' }) : 'טוען תמונה…');
     var ov = h('p', { class: 'epov', text: 'טוען תקציר…' });
@@ -4794,7 +4796,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var why = it.status === 'watching' ? (info && info.next ? 'להמשיך: עונה ' + info.next[0] + ' פרק ' + info.next[1] : 'להמשיך לצפות') : 'מהרשימה שלך';
       pickBox.appendChild(h('div', { class: 'tcard' },
         h('a', { href: '#/i/' + it.id, class: 'tposter' }, poster(it)),
-        h('div', { class: 'grow' }, h('span', { class: 'muted', text: why }), h('h2', { style: 'margin:2px 0 6px' }, h('bdi', { text: heFix(it.title, it.heTitle) || it.title })), facts)));
+        h('div', { class: 'grow' }, h('span', { class: 'muted', text: why }), h('h2', { style: 'margin:2px 0 6px' }, h('bdi', { text: dispTitle(it) })), facts)));
       pickBox.appendChild(plot);
       pickBox.appendChild(h('div', { class: 'row', style: 'margin-top:12px' },
         h('a', { class: 'btn primary grow', href: '#/i/' + it.id, onclick: function () { if (it.status === 'want') { ensureItem(it); it.status = 'watching'; touch(it); } } }, 'בוא נתחיל'),
@@ -4949,7 +4951,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var top = items.filter(function (i) { return i.rating; }).sort(function (a, b) { return b.rating - a.rating; }).slice(0, 5);
     if (top.length) {
       var tb = h('div', { class: 'card' }, h('b', { text: 'הציונים הגבוהים שלי' }));
-      top.forEach(function (it) { tb.appendChild(h('a', { class: 'toprow', href: '#/i/' + it.id }, h('span', { class: 'score has', text: '★ ' + it.rating }), h('bdi', { text: heFix(it.title, it.heTitle) || it.title }))); });
+      top.forEach(function (it) { tb.appendChild(h('a', { class: 'toprow', href: '#/i/' + it.id }, h('span', { class: 'score has', text: '★ ' + it.rating }), h('bdi', { text: dispTitle(it) }))); });
       root.appendChild(tb);
     }
     var sum = 'הסיכום שלי ל־' + yr + ': ' + ys.hours + ' שעות צפייה, ' + ys.movies + ' סרטים, ' + ys.series + ' סדרות' + (ys.eps ? ' (' + ys.eps + ' פרקים)' : '') + (Object.keys(ys.gen).length ? '. הז׳אנר האהוב: ' + Object.keys(ys.gen).sort(function (a, b) { return ys.gen[b] - ys.gen[a]; })[0] : '') + '.';
