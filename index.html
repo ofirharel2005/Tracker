@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="114"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="115"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -588,7 +588,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 114';
+  var APP_VERSION = '19.12.2026 גרסה 115';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3745,8 +3745,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       clear(eps);
       if (it.type !== 'series') return;
       eps.appendChild(h('h2', { text: 'עונות ופרקים' }));
-      var rg = ratingGrid(it);
-      if (rg) eps.appendChild(rg);
       var total = seasonTotal();
       var sel = selSeason[it.id] || defaultSeason();
       if (sel > total) sel = 1;
@@ -3847,7 +3845,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var imdbTile = h('a', { class: 'imdbtile', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' },
       h('span', { class: 'imdbtile-l', text: 'IMDb' }), h('b', { text: it.imdb ? '★ ' + it.imdb : '—' }));
     var rtTile = it.type === 'series' ? h('a', { class: 'imdbtile rtile', href: '#/i/' + it.id + '/ratings', 'aria-label': 'דירוג פרקים' },
-      h('span', { class: 'imdbtile-l', text: 'פרקים' }), h('b', { text: '★' })) : null;
+      h('span', { class: 'imdbtile-l', text: 'דירוגים' }), h('b', { text: '★' })) : null;
     root.appendChild(h('div', { class: 'dtop' }, backLink(), h('div', { class: 'dtiles' }, rtTile, imdbTile)));
     root.appendChild(hero);
     showTitles();
