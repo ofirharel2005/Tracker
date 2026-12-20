@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="154"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="155"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -559,6 +559,58 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .rc-main { gap: 6px; }
 .rc-bottom { gap: 8px; }
 
+/* ===== עיצוב מחדש של דף הפרטים (סרט/סדרה) ===== */
+.dtop { margin-bottom: 2px; }
+.imdbtile, .imdbtile.rtile { width: 58px; height: 58px; border-radius: 16px; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .6); }
+.hero { align-items: flex-start; gap: 18px; margin: 10px 0 16px; padding: 18px; border-radius: 26px; background: linear-gradient(165deg, var(--surface2), var(--surface)); box-shadow: 0 22px 44px -30px rgba(0, 0, 0, .75); }
+.hero .poster { width: 128px; flex: 0 0 128px; border-radius: 16px; box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .85); }
+.hero .grow { min-width: 0; display: flex; flex-direction: column; }
+.hero h1 { font-family: var(--font-title); font-weight: 400; font-size: 1.55rem; line-height: 1.2; text-wrap: balance; margin: 0 0 4px; }
+.hero .grow > .muted { margin: 0 0 6px !important; font-size: .9rem; }
+.facts { gap: 6px; margin-top: 4px; }
+.facts span { padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); font-size: .8rem; font-weight: 600; line-height: 1.5; }
+.facts span:first-child { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.hero .grow > p.muted { margin-top: 8px; font-size: .85rem; }
+.plot { font-size: 1rem; line-height: 1.75; margin: 4px 0 14px; }
+.psrc { margin: 0 0 14px; }
+/* כפתורי סטטוס: מסלול אחד עם בחירה ברורה */
+.status3 { gap: 4px; padding: 4px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
+.status3 button { min-height: 46px; border: 0; background: transparent; color: var(--muted); border-radius: 16px; font-size: .9rem; }
+.status3 button.on { background: var(--surface2); color: var(--fg); box-shadow: inset 0 0 0 1.5px var(--line); }
+.status3 button.on.watched, .status3 button.on.want, .status3 button.on.watching, .status3 button.on.dropped { box-shadow: none; }
+.status3 button.on.watched { color: #052a1c; }
+.status3 button.on.want { color: #1b0a4a; }
+.status3 button.on.watching { color: #03232d; }
+/* הכי טוב: כפתור זהב עדין, מלא רק כשהוא פעיל */
+.bestbtn { margin-top: 10px; min-height: 48px; border-radius: 16px; background: transparent; border: 1.5px solid #e0a800; color: #e0a800; font-weight: 800; }
+.bestbtn.on { background: #e0a800; color: #2a1d00; }
+/* כפתורים משניים */
+.btn.ghost { background: transparent; border: 1.5px dashed var(--line); color: var(--fg); font-weight: 600; }
+.lbox { border-radius: 18px; }
+.seenall { min-height: 52px; border-radius: 16px; font-size: 1rem; box-shadow: 0 12px 24px -14px var(--accent); }
+/* פס התקדמות לסדרה */
+.wi { margin: 12px 0 2px; font-size: .84rem; gap: 8px; }
+.prog { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.prog-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: var(--muted); font-size: .84rem; }
+.prog-top b { color: var(--fg); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.prog-bar { height: 8px; border-radius: 999px; background: var(--surface2); overflow: hidden; }
+.prog-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--watching)); }
+.times { padding: 2px 4px; }
+/* הציון שלי: שורה בכרטיס משלה */
+.myrate { margin-top: 14px; padding: 12px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.myrate > b { font-size: 1rem; }
+.rate-pill.big { height: 44px; min-width: 64px; }
+.resume { border-radius: 18px; padding: 14px 16px; }
+/* עונות ופרקים */
+.seasons button { border-radius: 999px; min-width: 44px; min-height: 40px; }
+.ep { padding: 10px 0; }
+.ep .name b { font-size: .98rem; }
+@media (min-width: 900px) {
+  .hero { padding: 24px; gap: 26px; }
+  .hero .poster { width: 176px; flex: 0 0 176px; }
+  .hero h1 { font-size: 2.1rem; }
+}
+
 </style>
 </head>
 <body>
@@ -656,7 +708,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 154';
+  var APP_VERSION = '19.12.2026 גרסה 155';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3831,7 +3883,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       } }, it.best ? '★ הכי טוב שראיתי (הסר)' : '☆ סמן כ"הכי טוב שראיתי"');
       actions.appendChild(bestBtn);
       var lbox = h('div', { class: 'lbox' }); lbox.hidden = true;
-      var lbtn = h('button', { class: 'btn block', onclick: function () { lbox.hidden = !lbox.hidden; } }, 'הוסף לרשימה');
+      var lbtn = h('button', { class: 'btn block ghost', onclick: function () { lbox.hidden = !lbox.hidden; } }, 'הוסף לרשימה');
       function paintLbox() {
         clear(lbox);
         var ks = Object.keys(db.lists || {}).sort(function (a, b) { return db.lists[b].updated - db.lists[a].updated; });
@@ -3858,7 +3910,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           onclick: function () { markAllSeries(!allDone); }
         }, markBusy ? 'מסמן… (' + markBusy + ')' : allDone ? 'בטל סימון של כל הסדרה' : 'ראיתי הכל (כל הפרקים)'));
         if (!allDone && !markBusy && Object.keys(it.ep || {}).some(function (q) { return it.ep[q] && it.ep[q].s; })) {
-          actions.appendChild(h('button', { class: 'btn block', onclick: function () { markAllSeries(false); } }, 'בטל סימון של כל הפרקים'));
+          actions.appendChild(h('button', { class: 'btn block ghost', onclick: function () { markAllSeries(false); } }, 'בטל סימון של כל הפרקים'));
         }
       }
       actions.appendChild(h('div', { class: 'myrate' }, h('b', { text: 'הציון שלי' }),
@@ -3915,9 +3967,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       if (it.type === 'series') {
         var seen = countSeen(it), tot = totalEps(it);
         if (seen) {
-          var l1 = seen + (tot ? '/' + tot : '') + ' פרקים נצפו';
-          if (tot && seen < tot && it.status !== 'dropped') l1 += ' · נשארו ' + durHe((tot - seen) * minsOf(it));
-          box.appendChild(h('div', { text: l1 }));
+          // פס התקדמות: כמה נצפו מתוך סך הפרקים, וכמה זמן נשאר
+          var pct = tot ? Math.min(100, Math.round(seen / tot * 100)) : 0;
+          var left = (tot && seen < tot && it.status !== 'dropped') ? 'נשארו ' + durHe((tot - seen) * minsOf(it)) : '';
+          box.appendChild(h('div', { class: 'prog' },
+            h('div', { class: 'prog-top' }, h('b', { text: seen + (tot ? ' / ' + tot : '') + ' פרקים' }), h('span', { text: left })),
+            tot ? h('div', { class: 'prog-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + pct + '%' })) : null));
           var la = lastEpAt(it); if (la) box.appendChild(h('div', { text: 'נצפה לאחרונה: ' + fmtDate(la) }));
         }
       }
