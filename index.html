@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="178"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="179"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -787,7 +787,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 178';
+  var APP_VERSION = '19.12.2026 גרסה 179';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1681,6 +1681,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     })();
     // שמות בעברית לכל פריטי הספרייה שחסר להם שם בעברית: בקבוצות של 10, ואחרי כל קבוצה שומרים ומציגים
     (async function () {
+      if (!localStorage.getItem('he-long-v179')) {
+        Object.keys(db.items).forEach(function (k) { var it = db.items[k]; if (isLongTitle(it.title)) { delete it.heTitle; delete heLabels[k]; delete trStore.he[k]; delete heTried[k]; } });
+        trSave(); save();
+        try { localStorage.setItem('he-long-v179', '1'); } catch (e) { /* בלי שמירה */ }
+      }
       var todoHe = Object.keys(db.items).map(function (k) { return db.items[k]; })
         .filter(function (it) { return !it.heTitle && !heLabels[it.id] && !heTried[it.id]; });
       for (var q = 0; q < todoHe.length; q += 10) {
@@ -2074,7 +2079,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   // גיבוי אחרון לשם בכתב לטיני שאין לו תרגום: תעתיק לאותיות עבריות, כדי שלא יוצג שום דבר באנגלית
   // השם שמוצג ברשימות: קודם שם עברי רשמי/מתורגם, ואם אין – תעתיק לעברית, ואם גם זה לא – השם המקורי
-  function dispTitle(it) { return heFix(it.title, it.heTitle) || latinToHe(it.title) || it.title; }
+  function isLongTitle(t) { return String(t || '').trim().split(/\s+/).length > 5; }
+  function dispTitle(it) { return heFix(it.title, it.heTitle) || (isLongTitle(it.title) ? '' : latinToHe(it.title)) || it.title; }
   function latinToHe(text) {
     var t = String(text || '').replace(/[şŞ]/g, 'sh').replace(/[çÇ]/g, 'ch').replace(/[ğĞ]/g, 'g').replace(/[ıİ]/g, 'i').replace(/ß/g, 'ss')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -2235,10 +2241,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         } catch (e) { /* ממשיכים */ }
       }
       try {
-        var l3 = await heMachine(x.title);
+        var l3 = isLongTitle(x.title) ? '' : await heMachine(x.title);
         if (l3) { setHe(x.id, l3); got = true; return; }
       } catch (e) { /* אין שם בעברית */ }
-      var l4 = latinToHe(x.title);   // אין תרגום: תעתיק מקומי לעברית (יציב ותמיד באותיות עבריות)
+      var l4 = isLongTitle(x.title) ? '' : latinToHe(x.title);   // אין תרגום: תעתיק מקומי לעברית (יציב ותמיד באותיות עבריות)
       if (l4) { setHe(x.id, l4); got = true; return; }
       heFail[x.id] = 1;   // כתב שאי אפשר לתעתק (יפנית וכו') ולא נמצא תרגום: נציג את השם המקורי
     }));
