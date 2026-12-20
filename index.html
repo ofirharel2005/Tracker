@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="194"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="196"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -787,7 +787,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 194';
+  var APP_VERSION = '19.12.2026 גרסה 196';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3715,14 +3715,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         });
         nbox.appendChild(sec);
       }).catch(function () { /* בלי הרשימה */ });
-      loadRecs().then(function (list) {
-        if (!alive() || !document.body.contains(rbox) || !list.length) return;
-        var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'המלצות בשבילך' })));
-        var grid = h('div', { class: 'sgrid' });
-        list.slice(0, 6).forEach(function (r) { grid.appendChild(kit.tile(r)); });
-        sec.appendChild(grid); rbox.appendChild(sec);
-        kit.backfill(function () { return list.slice(0, 6); });
-      }).catch(function () { /* בלי המלצות */ });
       var secs = homeSections(homeTab);
       secs.forEach(function (sc, idx) {
         var list = sc[1], sec = h('div', { class: 'hsec' });
@@ -3748,7 +3740,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (sb) sb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg><span>עונתי</span>';
     var cb = root.querySelector('.calbtn');
     if (cb) cb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg><span>לוח פרקים</span>';
-    homeCb = function () { if (alive()) paint(); else homeCb = null; };
+    // רענון ברקע מצייר את הדף מחדש: שומרים את מיקום הגלילה, כי הדף מתרוקן לרגע ונגלל למקום אחר
+    homeCb = function () { if (alive()) { var sy = window.scrollY; paint(); if (Math.abs(window.scrollY - sy) > 2) window.scrollTo(0, sy); } else homeCb = null; };
     homePreloaded = false; homePreload();
   }
   // דף "הצג הכל": הרשימה המלאה, עם גלילה
