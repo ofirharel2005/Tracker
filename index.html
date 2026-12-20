@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="179"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="180"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -787,7 +787,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 179';
+  var APP_VERSION = '19.12.2026 גרסה 180';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1958,7 +1958,19 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     var map = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
     return map[x.toLowerCase()] ? String(map[x.toLowerCase()]) : '';
   }
+  // שמות עבריים שנכתבו ידנית לכותרות שבספרייה (מפתח: השם באנגלית באותיות קטנות). יש קודם כל
+  var HE_TITLE = {
+    'that time i got reincarnated as a slime': 'נולדתי מחדש ככחלון',
+    'more than a married couple, but not lovers': 'יותר מזוג נשוי, אבל לא אוהבים',
+    'the angel next door spoils me rotten': 'השכנה המלאכית מפנקת אותי',
+    're: zero - starting life in another world': 'Re:Zero - חיים בעולם אחר',
+    'the rising of the shield hero': 'גיבור המגן העולה',
+    'the misfit of demon king academy': 'הנבלה של אקדמיית מלך השדים',
+    'the greatest demon lord is reborn as a typical nobody': 'מלך השדים הגדול ביותר נולד מחדש כאדם רגיל',
+    '7th time loop': 'לולאת זמן 7'
+  };
   function heFix(en, he) {
+    if (en && HE_TITLE[String(en).toLowerCase()]) return HE_TITLE[String(en).toLowerCase()];
     if (!he || !en) return he || '';
     var out = he, m, n;
     var rules = [
