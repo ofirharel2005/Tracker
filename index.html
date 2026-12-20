@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="130"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="131"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -515,6 +515,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .epsea { margin: 14px 0 4px; font-size: 1rem; }
 .eprow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(127,127,127,.2); }
 .eprow .eptx { flex: 1; min-width: 0; }
+.rc-bottom { flex-wrap: wrap; }
+.rc-rate, .rc-eps { white-space: nowrap; }
 
 </style>
 </head>
@@ -613,7 +615,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 130';
+  var APP_VERSION = '19.12.2026 גרסה 131';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1436,8 +1438,12 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     root.appendChild(segWrap);
     root.appendChild(h('div', { class: 'libsearch' }, qIn));
     var fWrap = h('div', { class: 'ffold' }, h('div', { class: 'filters' }, typeSel, sortSel), h('div', { class: 'filters2' }, genreSel, decSel, myMinSel, imdbMinSel));
-    fWrap.hidden = !(lib.showF || filtersActive());
-    var fBtn = h('button', { class: 'statlink fbtn', onclick: function () { lib.showF = fWrap.hidden; fWrap.hidden = !fWrap.hidden; saveUI(); } }, 'סינון');
+    fWrap.hidden = !lib.showF;
+    // כשיש סינון פעיל הכפתור מנקה אותו; אחרת הוא פותח ומסתיר את פאנל הסינון
+    var fBtn = h('button', { class: 'statlink fbtn', onclick: function () {
+      if (filtersActive()) { lib.q = ''; lib.type = 'all'; lib.genre = 'all'; lib.decade = 'all'; lib.myMin = 0; lib.imdbMin = 0; lib.showF = false; saveUI(); go(); return; }
+      lib.showF = fWrap.hidden; fWrap.hidden = !fWrap.hidden; saveUI();
+    } }, filtersActive() ? 'נקה סינון' : 'סינון');
     var hr = root.querySelector('.headrow'); hr.insertBefore(fBtn, viewBtn);
     root.appendChild(fWrap);
     root.appendChild(countEl);
