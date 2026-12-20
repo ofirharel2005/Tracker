@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="208"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="209"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -724,6 +724,11 @@ body.detail #nav { display: none; }
 .dtab { flex: 1; min-height: 42px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .dtab.on { background: var(--accent); color: var(--accent-fg); }
 
+/* v209: סרגל קטגוריות בבית */
+.cats { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.cats::-webkit-scrollbar { display: none; }
+.catchip { flex: 0 0 auto; white-space: nowrap; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-decoration: none; font-weight: 700; font-size: .9rem; }
+
 </style>
 </head>
 <body>
@@ -821,7 +826,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 208';
+  var APP_VERSION = '19.12.2026 גרסה 209';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1412,6 +1417,7 @@ body.detail #nav { display: none; }
     else if (page === 'search') viewSearch();
     else if (page === 'settings') viewSettings();
     else if (page === 'seasonal') viewSeasonal();
+    else if (page === 'genre') viewGenre(parts[2] || '');
     else if (page === 'stats') viewStats();
     else if (page === 'week') viewWeek();
     else if (page === 'tonight') viewTonight();
@@ -3664,6 +3670,58 @@ body.detail #nav { display: none; }
     }
     return { reset: reset, tile: tile, backfill: backfill };
   }
+  // ---------- קטגוריות: סרגל ז'אנרים בבית, ודף לכל ז'אנר (סרטים וסדרות יחד) ----------
+  // [מפתח, שם בעברית, מזהה ז'אנר לסרטים או null, מזהה ז'אנר לסדרות או null]
+  var CATS = [
+    ['action', 'אקשן', 28, 10759], ['adventure', 'הרפתקאות', 12, 10759], ['animation', 'אנימציה', 16, 16],
+    ['comedy', 'קומדיה', 35, 35], ['crime', 'פשע', 80, 80], ['documentary', 'דוקומנטרי', 99, 99],
+    ['drama', 'דרמה', 18, 18], ['family', 'משפחה', 10751, 10751], ['fantasy', 'פנטזיה', 14, 10765],
+    ['history', 'היסטוריה', 36, 36], ['horror', 'אימה', 27, 27], ['music', 'מוזיקה', 10402, 10402],
+    ['mystery', 'מסתורין', 9648, 9648], ['romance', 'רומנטיקה', 10749, 10749], ['scifi', 'מדע בדיוני', 878, 10765],
+    ['thriller', 'מתח', 53, 53], ['war', 'מלחמה', 10752, 10768], ['western', 'מערבון', 37, 37],
+    ['tvmovie', 'סרטי טלוויזיה', 10770, null], ['kids', 'ילדים', null, 10762], ['reality', 'ריאליטי', null, 10764],
+    ['news', 'חדשות', null, 10763], ['soap', 'סבון', null, 10766], ['talk', 'טוק שואו', null, 10767],
+    ['anime', 'אנימה', 'anime', 'anime']
+  ];
+  function catStrip() {
+    return h('div', { class: 'cats' }, CATS.map(function (c) { return h('a', { class: 'catchip', href: '#/genre/' + c[0], text: c[1] }); }));
+  }
+  function genreQuery(cat, kind) {
+    var base = 'sort_by=popularity.desc&vote_count.gte=50';
+    if (cat[0] === 'anime') return kind === 'tv' ? base + '&with_genres=16&with_origin_country=JP' : base + '&with_genres=16&with_original_language=ja';
+    var g = kind === 'tv' ? cat[3] : cat[2];
+    return g ? base + '&with_genres=' + g : null;
+  }
+  function viewGenre(key) {
+    var cat = CATS.filter(function (c) { return c[0] === key; })[0];
+    var root = h('div', { class: 'view' }), body = h('div');
+    var alive = function () { return document.body.contains(body); };
+    var kit = tileKit(alive);
+    root.appendChild(h('a', { class: 'hback', href: '#/' }, '‹ חזרה'));
+    root.appendChild(h('h1', { text: cat ? cat[1] : 'קטגוריה' }));
+    root.appendChild(body);
+    setView(root);
+    if (!cat) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'הקטגוריה לא נמצאה' }))); return; }
+    if (!tmKey()) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'צריך מפתח TMDB בהגדרות כדי לראות קטגוריות' }))); return; }
+    body.appendChild(h('div', { class: 'spin', text: 'טוען…' }));
+    var mq = genreQuery(cat, 'movie'), tq = genreQuery(cat, 'tv');
+    Promise.all([mq ? tmList('/discover/movie', mq, 'movie', 4) : Promise.resolve([]), tq ? tmList('/discover/tv', tq, 'tv', 4) : Promise.resolve([])])
+      .then(function (pr) {
+        if (!alive()) return;
+        var a = pr[0], b = pr[1], list = [], seen = {};
+        for (var i = 0; i < Math.max(a.length, b.length); i++) {
+          [a[i], b[i]].forEach(function (x) { if (x && !seen[x.id]) { seen[x.id] = 1; list.push(x); } });
+        }
+        clear(body);
+        if (!list.length) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין כלום להציג כרגע' }))); return; }
+        var grid = h('div', { class: 'sgrid' });
+        list.forEach(function (r) { grid.appendChild(kit.tile(r)); });
+        body.appendChild(grid);
+        kit.backfill(function () { return list; });
+      })
+      .catch(function () { if (alive()) { clear(body); body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון, נסה שוב' }))); } });
+  }
+
   function viewHome() {
     var root = h('div', { class: 'view home' });
     var tabsEl = h('div', { class: 'seg3' }), body = h('div');
@@ -3720,6 +3778,7 @@ body.detail #nav { display: none; }
       clear(body); kit.reset();
       if (!tmKey()) body.appendChild(h('a', { class: 'tmbanner', href: '#/settings' }, h('b', { text: 'רוצה רשימות פופולריים מדויקות?' }), h('span', { text: 'מוסיפים בהגדרות מפתח חינמי של TMDB, ומקבלים את מה שבאמת פופולרי בעולם, עם שמות בעברית.' })));
       var bb = backupBanner(); if (bb) body.appendChild(bb);
+      body.appendChild(catStrip());
       var cr = continueRow(); if (cr) body.appendChild(cr);
       var nbox = h('div'), rbox = h('div');
       body.appendChild(nbox); body.appendChild(rbox);
