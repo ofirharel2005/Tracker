@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="220"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="221"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -826,6 +826,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -912,7 +914,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 220';
+  var APP_VERSION = '19.12.2026 גרסה 221';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1490,6 +1492,22 @@ body.detail #nav { display: none; }
     }
   }
 
+  // שחזור גלילה: הדף נבנה אחרי הניווט (רשימות נטענות), לכן מנסים שוב כמה פעמים עד שהגובה מספיק; עוצרים אם המשתמש גלל בעצמו
+  var restoring = false, restoreT = 0;
+  function restoreScroll(y) {
+    clearTimeout(restoreT); restoring = true;
+    var tries = 0;
+    function stop() { restoring = false; clearTimeout(restoreT); window.removeEventListener('touchstart', stop); window.removeEventListener('wheel', stop); }
+    window.addEventListener('touchstart', stop, { passive: true });
+    window.addEventListener('wheel', stop, { passive: true });
+    (function tick() {
+      if (!restoring) return;
+      window.scrollTo(0, y);
+      tries++;
+      if (tries >= 40 || (tries > 1 && Math.abs(window.scrollY - y) < 2)) { stop(); return; }
+      restoreT = setTimeout(tick, 100);
+    })();
+  }
   function go() {
     token++;
     var hash = location.hash.replace(/^#/, '') || '/';
@@ -1512,7 +1530,7 @@ body.detail #nav { display: none; }
     else if (page === 'library') viewLibrary();
     else if (page === 'list') viewList(parts[2] || 'all', parseInt(parts[3], 10) || 0);
     else viewHome();
-    window.scrollTo(0, page === 'i' || page === 'settings' ? 0 : (scrolls[hash] || 0));
+    restoreScroll(page === 'i' || page === 'settings' ? 0 : (scrolls[hash] || 0));
     curHash = hash;
     saveUI();
   }
@@ -1531,7 +1549,7 @@ body.detail #nav { display: none; }
   // שומר מיקום גלילה גם כשנכנסים לפריט
   var lastScrollTs = 0;
   window.addEventListener('scroll', function () { lastScrollTs = Date.now(); }, { passive: true });
-  window.addEventListener('scroll', function () { scrolls[curHash] = window.scrollY; saveUI(); }, { passive: true });
+  window.addEventListener('scroll', function () { if (!restoring) { scrolls[curHash] = window.scrollY; saveUI(); } }, { passive: true });
 
   // ---------- מסך: הספרייה ----------
   function viewLibrary() {
