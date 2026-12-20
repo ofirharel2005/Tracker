@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="192"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="193"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -787,7 +787,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 192';
+  var APP_VERSION = '19.12.2026 גרסה 193';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3686,6 +3686,22 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var cr = continueRow(); if (cr) body.appendChild(cr);
       var nbox = h('div'), rbox = h('div');
       body.appendChild(nbox); body.appendChild(rbox);
+      var tbox = h('div'); body.appendChild(tbox);
+      loadTop7().then(function (list) {
+        if (!alive() || !document.body.contains(tbox) || !list.length) return;
+        var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'הפרקים המדורגים של השבוע' })));
+        list.forEach(function (x) {
+          var mine = db.items[x.imdb];
+          var attrs = { class: 'upc', href: mine ? '#/i/' + x.imdb : 'https://www.imdb.com/title/' + x.imdb + '/' };
+          if (!mine) { attrs.target = '_blank'; attrs.rel = 'noopener'; }
+          var showName = mine ? (heFix(mine.title, mine.heTitle) || mine.title) : x.show;
+          sec.appendChild(h('a', attrs,
+            h('div', { class: 'upc-t' }, h('b', null, h('bdi', { text: showName })),
+              h('span', { class: 'muted', text: 'עונה ' + x.s + ', פרק ' + x.e + (x.title ? ' · ' + x.title : '') })),
+            h('span', { class: 'upc-when', text: 'דירוג ' + x.rating })));
+        });
+        tbox.appendChild(sec);
+      });
       loadNexts().then(function (list) {
         if (!alive() || !document.body.contains(nbox)) return;
         if (!list.length) return;
@@ -4715,6 +4731,41 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   // ---------- מה יוצא בקרוב מהספרייה שלי ----------
   var NEXTKEY = 'watchlist-nexts', nextStore = {};
+  // ---------- הפרקים המדורגים של השבוע: לפי דירוג IMDb, השבוע הוא שבת עד שישי ----------
+  var TOP7KEY = 'top7-v1';
+  function weekStartSat(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 1) % 7)); return x; }
+  function ymdOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  async function loadTop7() {
+    var start = weekStartSat(new Date()), wk = ymdOf(start);
+    var store = {}; try { store = JSON.parse(localStorage.getItem(TOP7KEY) || '{}'); } catch (e) { store = {}; }
+    if (store.wk === wk && store.list && store.list.length) return store.list;
+    // רשימה ריקה נשמרת לשעה בלבד (הדירוגים או השידורים עוד לא הגיעו)
+    if (store.wk === wk && now() - store.t < 3600 * 1000) return store.list || [];
+    var urls = [];
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(start); d.setDate(start.getDate() + i);
+      urls.push('https://api.tvmaze.com/schedule?country=US&date=' + ymdOf(d));
+      urls.push('https://api.tvmaze.com/schedule/web?date=' + ymdOf(d));
+    }
+    var res = await Promise.all(urls.map(function (u) { return fetch(u).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }); }));
+    var all = await loadEpRatings();
+    var seen = {}, list = [];
+    res.forEach(function (arr) {
+      (arr || []).forEach(function (e) {
+        var imdb = e.show && e.show.externals && e.show.externals.imdb;
+        if (!imdb || !e.season || !e.number) return;
+        var key = imdb + '|' + e.season + '|' + e.number;
+        if (seen[key]) return; seen[key] = true;
+        var hit = (all[imdb] || []).filter(function (x) { return x[0] === e.season && x[1] === e.number; })[0];
+        if (!hit) return;
+        list.push({ imdb: imdb, show: e.show.name, s: e.season, e: e.number, title: e.name || '', date: e.airdate || '', rating: (hit[2] / 10).toFixed(1) });
+      });
+    });
+    list.sort(function (a, b) { return parseFloat(b.rating) - parseFloat(a.rating) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0); });
+    list = list.slice(0, 7);
+    try { localStorage.setItem(TOP7KEY, JSON.stringify({ wk: wk, t: now(), list: list })); } catch (e) { /* בלי שמירה */ }
+    return list;
+  }
   async function loadNexts() {
     if (!tmKey()) return [];
     var store = {}; try { store = JSON.parse(localStorage.getItem(NEXTKEY) || '{}'); } catch (e) { store = {}; }
