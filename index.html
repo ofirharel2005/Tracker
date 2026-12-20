@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="129"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="130"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -510,6 +510,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .epratebox .big.r-avg { background: #f97316; }
 .epratebox .big.r-bad { background: #dc2626; }
 .epratebox .big.r-gar { background: #7e22ce; }
+.rc-rate, .rc-eps { min-height: 34px; padding: 4px 10px; margin-inline-start: 6px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; font-size: .85rem; cursor: pointer; }
+.rc-rate.has { color: #facc15; border-color: #facc15; }
+.epsea { margin: 14px 0 4px; font-size: 1rem; }
+.eprow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(127,127,127,.2); }
+.eprow .eptx { flex: 1; min-width: 0; }
 
 </style>
 </head>
@@ -608,7 +613,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 129';
+  var APP_VERSION = '19.12.2026 גרסה 130';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1467,6 +1472,50 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   var STATUS_NAME = { watching: 'בצפייה', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
   var EDIT_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8M4 12h5M4 17h8"/><path d="M19.5 4.5l-8 8-.8 3.3 3.3-.8 8-8a1.6 1.6 0 0 0-2.5-2.5z"/></svg>';
+  // דירוג ישירות מהספרייה (אותו דירוג כמו בעמוד הפרטים)
+  function rateItem(it) {
+    return pickRating(it.title, it.rating).then(function (n) {
+      if (n === undefined) return false;
+      if (n === 0 && !db.items[it.id]) return false;
+      ensureItem(it);
+      it.rating = n;
+      if (n && (it.type === 'movie' ? it.status !== 'watched' : !it.status)) { it.status = 'watched'; if (!it.watchedAt) it.watchedAt = now(); }
+      touch(it);
+      return true;
+    });
+  }
+  // רשימת הפרקים של סדרה, עם דירוג לכל פרק
+  function epsSheet(it, repaint) {
+    openSheet(function (close) {
+      var list = h('div', { class: 'eplist' }, h('p', { class: 'muted', text: 'טוען פרקים…' }));
+      function paint() {
+        list.textContent = '';
+        var seasons = Object.keys(it.seasons || {}).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return n >= 1 && it.seasons[n] && it.seasons[n].length; }).sort(function (a, b) { return a - b; });
+        if (!seasons.length) { list.appendChild(h('p', { class: 'muted', text: 'הפרקים עוד לא נטענו. נסו שוב בעוד רגע.' })); return; }
+        seasons.forEach(function (n) {
+          list.appendChild(h('h3', { class: 'epsea', text: 'עונה ' + n }));
+          it.seasons[n].forEach(function (e) {
+            var k = n + 'x' + e.e, st = (it.ep && it.ep[k]) || {};
+            list.appendChild(h('div', { class: 'eprow' },
+              h('div', { class: 'eptx' }, h('b', null, h('bdi', { text: e.t || ('פרק ' + e.e) })), h('span', { class: 'muted', text: ' · פרק ' + e.e })),
+              h('button', { class: 'rate-pill' + (st.r ? ' has' : ''), 'aria-label': 'דרג פרק ' + e.e, text: st.r ? '★ ' + st.r : 'דרג',
+                onclick: function () {
+                  pickRating(e.t, st.r).then(function (v) {
+                    if (v === undefined) return;
+                    if (v === 0) setEp(it, k, { r: 0 }); else setEp(it, k, { r: v, s: true });
+                    paint(); repaint();
+                  });
+                } })));
+          });
+        });
+      }
+      var max = it.totalSeasons || 1;
+      for (var n = 1; n <= max; n++) (function (sn) { loadSeason(it, sn, true).then(paint).catch(function () { /* עונה שלא נטענה */ }); })(n);
+      paint();
+      return h('div', { class: 'epsheet' }, h('h2', { text: heFix(it.title, it.heTitle) || it.title }), list,
+        h('button', { class: 'btn block', onclick: close, text: 'סגור' }));
+    });
+  }
   function rowCard(it, repaint) {
     var isSeries = it.type === 'series';
     var info = isSeries ? epInfo(it) : null;
@@ -1501,6 +1550,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     }
     var edit = h('button', { class: 'rc-btn edit', 'aria-label': 'פתח', title: 'פתח', onclick: function (e) { e.stopPropagation(); location.hash = '#/i/' + it.id; } });
     edit.innerHTML = EDIT_SVG;
+    var rateBtn = h('button', { class: 'rc-rate' + (it.rating ? ' has' : ''), 'aria-label': 'דרג', title: 'דרג', text: it.rating ? '★ ' + it.rating : 'דרג',
+      onclick: function (e) { e.preventDefault(); e.stopPropagation(); rateItem(it).then(function (ok) { if (ok) repaint(); }); } });
+    var epsBtn = isSeries ? h('button', { class: 'rc-eps', 'aria-label': 'פרקים ודירוג', text: 'פרקים ודירוג',
+      onclick: function (e) { e.preventDefault(); e.stopPropagation(); epsSheet(it, repaint); } }) : null;
     var score = it.rating ? h('span', { class: 'score has', text: '★ ' + it.rating }) : (it.imdb ? h('span', { class: 'score', text: '★ ' + it.imdb }) : null);
     return h('div', { class: 'rc', onclick: function () { location.hash = '#/i/' + it.id; } },
       poster(it),
@@ -1513,7 +1566,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         h('div', { class: 'rbar s-' + (it.status || 'none') }, h('i', { style: 'width:' + pct + '%' })),
         h('div', { class: 'rc-bottom' },
           h('div', { class: 'rc-cnt' }, h('b', { dir: 'rtl', text: cnt }), score),
-          mvs, plus)));
+          mvs, rateBtn, epsBtn, plus)));
   }
   function card(it) {
     var p = poster(it);
