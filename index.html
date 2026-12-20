@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="198"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="199"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -787,7 +787,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 198';
+  var APP_VERSION = '19.12.2026 גרסה 199';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3688,7 +3688,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       var cr = continueRow(); if (cr) body.appendChild(cr);
       var nbox = h('div'), rbox = h('div');
       body.appendChild(nbox); body.appendChild(rbox);
-      var tbox = h('div'); body.appendChild(tbox);
+      var tbox = h('div');   // מצורף בסוף הדף, כדי שהתוכן שנטען אחר כך לא ידחוף את מה שרואים
       loadTop7().then(function (list) {
         if (!alive() || !document.body.contains(tbox) || !list.length) return;
         var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'הפרקים המדורגים של השבוע' })));
@@ -3733,6 +3733,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         list.slice(0, 6).forEach(function (r) { grid.appendChild(kit.tile(r)); });
         sec.appendChild(grid); body.appendChild(sec);
       });
+      body.appendChild(tbox);
       kit.backfill(function () { var out = []; secs.forEach(function (sc) { out = out.concat((sc[1] || []).slice(0, 6)); }); return out; });
     }
     paintTabs(); paint();
