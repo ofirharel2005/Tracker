@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="159"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="160"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -656,6 +656,14 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .heroRate .prog-top b { font-size: .82rem; }
 .heroRate .prog-bar { height: 4px; }
 
+/* ===== v160: שורת הכפתורים העליונה נשארת למעלה בזמן הגלילה, קומפקטית ושקופה חלקית ===== */
+.dtop { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; margin: 0 -2px 4px; padding: 8px 2px 6px; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.dtop .imdbtile, .dtop .imdbtile.rtile, .dtop .best-tile { width: 50px; height: 50px; border-radius: 14px; }
+.dtop .imdbtile-l, .dtop .best-l { font-size: .6rem; }
+.dtop .imdbtile b { font-size: .82rem; }
+.dtop .best-ico { font-size: .95rem; }
+.dtop .back { min-height: 40px; }
+
 </style>
 </head>
 <body>
@@ -753,7 +761,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 159';
+  var APP_VERSION = '19.12.2026 גרסה 160';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
