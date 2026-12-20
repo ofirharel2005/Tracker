@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="116"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="117"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -588,7 +588,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 116';
+  var APP_VERSION = '19.12.2026 גרסה 117';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1179,6 +1179,17 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     saveUI();
   }
   window.addEventListener('hashchange', function () { scrolls[curHash] = window.scrollY; go(); });
+  // לחיצה על "חיפוש" בתחתית: פותחים מיד שדה קלט נסתר (בתוך לחיצת המשתמש), כדי שהמקלדת תעלה בלי השהייה
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('#nav a[href="#/search"]');
+    if (!a) return;
+    try {
+      var pr = document.createElement('input');
+      pr.setAttribute('type', 'text');
+      pr.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0';
+      document.body.appendChild(pr); pr.focus(); window.__kbdPrime = pr;
+    } catch (x) { /* בלי זה */ }
+  }, true);
   // שומר מיקום גלילה גם כשנכנסים לפריט
   window.addEventListener('scroll', function () { scrolls[curHash] = window.scrollY; saveUI(); }, { passive: true });
 
@@ -1922,7 +1933,10 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     root.appendChild(h('form', { onsubmit: function (e) { e.preventDefault(); sr.q = input.value.trim(); liveSearch(true); input.blur(); } },
       h('div', { class: 'grow' }, input)));
     // לחיצה על "חיפוש" פותחת ישר את שדה ההקלדה
-    try { input.focus(); } catch (e) { /* בלי פוקוס */ }
+    try {
+      input.focus();
+      if (window.__kbdPrime) { var pr0 = window.__kbdPrime; window.__kbdPrime = null; input.focus(); pr0.remove(); }
+    } catch (e) { /* בלי פוקוס */ }
     setTimeout(function () { if (document.body.contains(input) && document.activeElement !== input) { try { input.focus(); } catch (e) { /* ממשיכים */ } } }, 300);
     var seg = h('div', { class: 'seg', style: 'margin-top:10px' });
     [['', 'הכל'], ['series', 'סדרות'], ['movie', 'סרטים'], ['anime', 'אנימה'], ['person', 'שחקנים']].forEach(function (p) {
