@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="160"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="161"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -761,7 +761,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 160';
+  var APP_VERSION = '19.12.2026 גרסה 161';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1300,7 +1300,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   // ---------- ניווט ----------
   var token = 0, curHash = '', scrolls = {};
-  var lib = { status: 'all', type: 'all', sort: 'updated', q: '', view: 'grid', showF: false, genre: 'all', decade: 'all', myMin: 0, imdbMin: 0 };
+  var lib = { status: 'all', type: 'all', sort: 'rating', q: '', view: 'grid', showF: false, genre: 'all', decade: 'all', myMin: 0, imdbMin: 0 };
   var selSeason = {};
 
   var UIKEY = 'watchlist-ui', uiTimer = null;
@@ -1321,6 +1321,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (!ui) return;
     if (ui.scrolls && typeof ui.scrolls === 'object') scrolls = ui.scrolls;
     if (ui.lib && typeof ui.lib === 'object') ['status', 'type', 'sort', 'q', 'view'].forEach(function (k) { if (typeof ui.lib[k] === 'string') lib[k] = ui.lib[k]; });
+    // מעבר חד-פעמי: הספרייה נפתחת ממוינת לפי הציון שלי (מהגבוה לנמוך), עד שהמשתמש בוחר מיון אחר
+    if (!ui.r161) { lib.sort = 'rating'; ui.r161 = true; try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch (e) { /* בלי שמירה */ } }
     var q = ui.search;
     if (q && typeof q === 'object') {
       sr.gen = String(q.gen || ''); sr.dec = String(q.dec || ''); sr.min = +q.min || 0;
