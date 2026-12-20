@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="155"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="156"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -611,6 +611,26 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   .hero h1 { font-size: 2.1rem; }
 }
 
+/* ===== סדר ומרווחים בדף הפרטים: כל קבוצה בפני עצמה, לא דחוס ===== */
+.dactions { display: flex; flex-direction: column; gap: 16px; margin: 4px 0 8px; }
+.dactions > * { margin: 0 !important; }
+.dactions > .status3 { order: 1; }
+.dactions > .bestbtn { order: 2; }
+.dactions > .myrate { order: 3; }
+.dactions > .resume { order: 4; }
+.dactions > .wi { order: 5; }
+.dactions > .seenall { order: 6; }
+.dactions > .btn.ghost:not(.addlist) { order: 7; }
+.dactions > .btn.addlist { order: 8; }
+.dactions > .lbox { order: 9; }
+.dactions .lbox { margin: 0; }
+.dactions .myrate { margin: 0; }
+.dactions .resume { padding: 16px; }
+.dactions .wi { padding: 0 4px; }
+.plot { margin: 8px 0 18px; }
+.psrc { margin: 0 0 18px; }
+.hero { margin-bottom: 22px; }
+
 </style>
 </head>
 <body>
@@ -708,7 +728,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 155';
+  var APP_VERSION = '19.12.2026 גרסה 156';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3852,7 +3872,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 
   function paintDetail(root, it, t) {
     clear(root);
-    var actions = h('div'), eps = h('div');
+    var actions = h('div', { class: 'dactions' }), eps = h('div');
 
     function paintActions() {
       clear(actions);
@@ -3883,7 +3903,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
       } }, it.best ? '★ הכי טוב שראיתי (הסר)' : '☆ סמן כ"הכי טוב שראיתי"');
       actions.appendChild(bestBtn);
       var lbox = h('div', { class: 'lbox' }); lbox.hidden = true;
-      var lbtn = h('button', { class: 'btn block ghost', onclick: function () { lbox.hidden = !lbox.hidden; } }, 'הוסף לרשימה');
+      var lbtn = h('button', { class: 'btn block ghost addlist', onclick: function () { lbox.hidden = !lbox.hidden; } }, 'הוסף לרשימה');
       function paintLbox() {
         clear(lbox);
         var ks = Object.keys(db.lists || {}).sort(function (a, b) { return db.lists[b].updated - db.lists[a].updated; });
