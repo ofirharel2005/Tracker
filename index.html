@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="111"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="112"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -580,7 +580,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 111';
+  var APP_VERSION = '19.12.2026 גרסה 112';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3855,11 +3855,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
         if (x.prov.link && /^https:\/\/www\.themoviedb\.org\//.test(x.prov.link)) pb.appendChild(h('p', { style: 'margin:8px 0 0;font-size:.82rem' }, h('a', { href: x.prov.link, target: '_blank', rel: 'noopener', text: 'כל האפשרויות באתר TMDB' })));
         pb.appendChild(h('p', { class: 'muted', style: 'font-size:.72rem;margin:8px 0 0', text: 'המידע מ־JustWatch, דרך TMDB.' }));
         extrasBox.appendChild(pb);
-      }
-      if (x.trailer) {
-        extrasBox.appendChild(h('a', { class: 'trailer', href: 'https://www.youtube.com/watch?v=' + encodeURIComponent(x.trailer), target: '_blank', rel: 'noopener' },
-          h('img', { src: 'https://i.ytimg.com/vi/' + encodeURIComponent(x.trailer) + '/hqdefault.jpg', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }),
-          h('span', { class: 'play', text: '▶' }), h('b', { text: 'צפה בטריילר' })));
       }
       if (x.cast && x.cast.length) {
         extrasBox.appendChild(h('h2', { text: 'צוות שחקנים' }));
