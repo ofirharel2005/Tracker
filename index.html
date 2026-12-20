@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="136"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="137"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -527,6 +527,11 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   .deskrate { display: block; position: absolute; bottom: 16px; right: 10px; z-index: 2; min-height: 30px; padding: 3px 11px; border-radius: 999px; border: 1px solid #f5c518; background: rgba(0,0,0,.78); color: #fff; font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .deskrate.has { color: #f5c518; }
 }
+@media (min-width: 900px) {
+  .item .poster > .badge { display: none; }
+  .deskrate { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); min-width: 78px; background: #2563eb; border: 0; color: #fff; font-size: .9rem; padding: 6px 16px; }
+  .deskrate.has { color: #fff; }
+}
 
 </style>
 </head>
@@ -625,7 +630,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 136';
+  var APP_VERSION = '19.12.2026 גרסה 137';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1611,7 +1616,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
     if (it.rating) p.appendChild(h('div', { class: 'badge', text: String(it.rating) }));
     if (it.imdb) p.appendChild(h('div', { class: 'imdbbadge', text: 'IMDb ★ ' + it.imdb }));
     // דירוג ישיר מהפוסטר (במחשב בלבד)
-    p.appendChild(h('button', { class: 'deskrate' + (it.rating ? ' has' : ''), 'aria-label': 'דרג את הסדרה', text: it.rating ? '★ ' + it.rating : '★ דרג',
+    p.appendChild(h('button', { class: 'deskrate' + (it.rating ? ' has' : ''), 'aria-label': 'דרג את הסדרה', text: it.rating ? '★ ' + it.rating : 'דרג',
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); rateItem(it).then(function (ok) { if (ok) go(); }); } }));
     if (it.status) p.appendChild(h('div', { class: 'stat ' + it.status }));
     var seen = countSeen(it);
