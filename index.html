@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="140"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="141"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -532,11 +532,6 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   .deskrate { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); min-width: 78px; background: #2563eb; border: 0; color: #fff; font-size: .9rem; padding: 6px 16px; }
   .deskrate.has { color: #fff; }
 }
-/* תוצאות חיפוש גדולות יותר */
-.res { padding: 16px; gap: 18px; margin: 14px 0; }
-.res .poster { width: 110px; flex: 0 0 110px; border-radius: 14px; }
-.res .info b { font-size: 1.2rem; line-height: 1.35; }
-.res .info { font-size: 1rem; }
 
 </style>
 </head>
@@ -635,7 +630,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 140';
+  var APP_VERSION = '19.12.2026 גרסה 141';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2189,6 +2184,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           if ((p2[0].results || []).length || (p2[1].results || []).length) { pair = p2; break; }
         }
       }
+      // עמוד שני מכל שפה: כך מגיעות יותר תוצאות מעמוד אחד (כ-20 לכל שפה)
+      var pair2 = await Promise.all([tmGetR('/search/multi', 'query=' + q + '&page=2').catch(function () { return { results: [] }; }), tmGetEn('/search/multi', 'query=' + q + '&page=2').catch(function () { return { results: [] }; })]);
+      pair = [{ results: (pair[0].results || []).concat(pair2[0].results || []) }, { results: (pair[1].results || []).concat(pair2[1].results || []) }];
       (pair[1].results || []).forEach(function (x) { en[x.media_type + ':' + x.id] = x; });
       var rg = decRange();
       var seenK = {};
@@ -2204,7 +2202,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
           if (sr.min && (x.vote_average || 0) < sr.min) return false;
           if (rg) { var yy = parseInt(((x.media_type === 'movie' ? x.release_date : x.first_air_date) || '').slice(0, 4), 10) || 0; if (yy < rg[0] || yy > rg[1]) return false; }
           return true;
-        }).slice(0, 10);
+        }).slice(0, 30);
     }
     var ids = await Promise.all(list.map(function (x) {
       var key = 'tm:' + x.media_type + ':' + x.id;
