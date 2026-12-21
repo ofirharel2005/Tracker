@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="274"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="275"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -959,6 +959,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1045,7 +1046,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 274';
+  var APP_VERSION = '19.12.2026 גרסה 275';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1366,7 +1367,7 @@ body.detail #nav { display: none; }
             var old = it.seasons[n] || [];
             it.seasons[n] = sj.episodes.map(function (e) {
               var o = old.filter(function (y) { return y.e === e.episode_number; })[0];
-              return { e: e.episode_number, t: !e.name || /^(episode|פרק)\s*\d+$/i.test(e.name) ? 'פרק ' + e.episode_number : e.name, d: e.air_date || '', ir: (o && o.ir) || '', im: e.still_path ? 'https://image.tmdb.org/t/p/w300' + e.still_path : '' };
+              return { e: e.episode_number, t: !e.name || /^(episode|פרק)\s*\d+$/i.test(e.name) ? 'פרק ' + e.episode_number : e.name, d: e.air_date || '', ir: (o && o.ir) || '', iv: o ? o.iv : undefined, im: e.still_path ? 'https://image.tmdb.org/t/p/w300' + e.still_path : '' };
             });
             it.tmdbSeasons = true;
             seaStore(it, n, it.seasons[n], true);
@@ -1378,7 +1379,7 @@ body.detail #nav { display: none; }
     }
     var j = await omdb({ i: it.id, Season: n });
     it.seasons[n] = (j.Episodes || []).map(function (e) {
-      return { e: parseInt(e.Episode, 10) || 0, t: na(e.Title) || 'פרק ' + e.Episode, d: na(e.Released), ir: na(e.imdbRating) };
+      return { e: parseInt(e.Episode, 10) || 0, t: na(e.Title) || 'פרק ' + e.Episode, d: na(e.Released), ir: na(e.imdbRating), iv: na(e.imdbVotes) };
     });
     if (!it.totalSeasons) it.totalSeasons = parseInt(j.totalSeasons, 10) || 0;
     seaStore(it, n, it.seasons[n], false);
@@ -5119,9 +5120,29 @@ body.detail #nav { display: none; }
     var infoEl = h('p', { class: 'epinfo', text: 'עונה ' + n + ' · פרק ' + r + (e.d ? ' · ' + fmtDate(e.d) : '') });
     var stillBox = h('div', { class: 'epstill' + (e.im ? '' : ' ph') }, e.im ? h('img', { src: e.im, alt: '', loading: 'lazy' }) : 'טוען תמונה…');
     var ov = h('p', { class: 'epov', text: 'טוען תקציר…' });
+    var votesEl = h('span', { class: 'muted', text: '' });
     var rateEl = h('div', { class: 'epratebox' },
       h('span', { class: 'big ' + (v > 0 ? rateCls(v) : ''), text: v > 0 ? '★ ' + v.toFixed(1) : '—' }),
-      h('span', { class: 'muted', text: v > 0 ? 'דירוג הפרק ב-IMDb' : 'אין דירוג לפרק הזה' }));
+      h('span', { class: 'muted', text: v > 0 ? 'דירוג הפרק ב-IMDb' : 'אין דירוג לפרק הזה' }),
+      votesEl);
+    function showVotes(iv) {
+      var num = parseInt(String(iv || '').replace(/[^\d]/g, ''), 10);
+      votesEl.textContent = num > 0 ? '· ' + num.toLocaleString('he-IL') + ' הצביעו' : '';
+    }
+    showVotes(e.iv);
+    if (v > 0 && e.iv === undefined && /^tt\d+$/.test(it.id)) {
+      // פרק שנשמר בלי כמות הצבעות: טוענים את העונה פעם אחת ושומרים
+      omdb({ i: it.id, Season: n }).then(function (j) {
+        var list = (j && j.Episodes) || [];
+        list.forEach(function (x) {
+          var num = parseInt(x.Episode, 10) || 0, iv = na(x.imdbVotes);
+          var target = ((it.seasons && it.seasons[n]) || []).filter(function (q) { return q.e === num; })[0];
+          if (target) target.iv = iv;
+          if (num === r) { e.iv = iv; showVotes(iv); }
+        });
+        if (db.items[it.id]) save();
+      }).catch(function () { /* בלי כמות הצבעות */ });
+    }
     var seenBtn = null;
     if (db.items[it.id]) {
       seenBtn = h('button', { class: 'btn block', text: st.s ? 'סמן כלא נצפה' : 'סמן כנצפה', onclick: function () {
