@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="302"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="303"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1010,6 +1010,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1096,7 +1097,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 302';
+  var APP_VERSION = '19.12.2026 גרסה 303';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3268,7 +3269,7 @@ body.detail #nav { display: none; }
           if (tmKey()) {
             var f = await tmGetR('/find/' + rr.id, 'external_source=imdb_id');
             var hit = (f.movie_results || [])[0] || (f.tv_results || [])[0];
-            if (hit && hit.poster_path) p = 'https://image.tmdb.org/t/p/w500' + hit.poster_path;
+            if (hit && hit.poster_path) p = 'https://image.tmdb.org/t/p/w780' + hit.poster_path;
             // השם בעברית מאותה בקשה (TMDB מחזיר עברית כשיש לו), בלי תרגום נפרד
             if (hit) { hn = String(hit.title || hit.name || ''); if (HE.test(hn) && !heLabels[rr.id]) setHe(rr.id, hn); }
           }
@@ -3280,7 +3281,7 @@ body.detail #nav { display: none; }
             var cand = (sq.results || []).filter(function (x) { return x.poster_path && (x.media_type === 'movie' || x.media_type === 'tv'); });
             var exact = cand.filter(function (x) { return String(x.title || x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === want; });
             var pick = exact.filter(function (x) { return !rr.year || String(x.release_date || x.first_air_date || '').slice(0, 4) === rr.year; })[0] || exact[0];
-            if (pick) p = 'https://image.tmdb.org/t/p/w500' + pick.poster_path;
+            if (pick) p = 'https://image.tmdb.org/t/p/w780' + pick.poster_path;
           }
           spTried[rr.id] = 1; if (p) { spCache[rr.id] = p; spSave(); }
           if (p || hn) it[1](p, hn);
@@ -5367,7 +5368,7 @@ body.detail #nav { display: none; }
         var ref = await tmFind(it);
         if (ref && ref.k === 'tv') {
           var d = await tmGet('/tv/' + ref.id);
-          out.backdrop = d.backdrop_path ? 'https://image.tmdb.org/t/p/w1280' + d.backdrop_path : '';
+          out.backdrop = d.backdrop_path ? 'https://image.tmdb.org/t/p/original' + d.backdrop_path : '';
           var co = (d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]);
           out.studio = co ? String(co.name || '') : '';
           // נתוני גיבוי מ-TMDB, כשאין אותם מ-IMDb
