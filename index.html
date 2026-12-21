@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="243"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="244"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -913,6 +913,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -999,7 +1000,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 243';
+  var APP_VERSION = '19.12.2026 גרסה 244';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2665,7 +2666,8 @@ body.detail #nav { display: none; }
     if (my !== sr.seq) return false;
     var out = [], seen = {};
     list.forEach(function (x, i) {
-      var tt = ids[i]; if (!tt || seen[tt]) return; seen[tt] = 1;
+      // בלי קוד IMDb (נפוץ באנימה) משתמשים במזהה של TMDB, כדי שהתוצאה לא תיעלם
+      var tt = ids[i] || ('tm:' + x.media_type + ':' + x.id); if (seen[tt]) return; seen[tt] = 1;
       var mv = x.media_type === 'movie', e = en[x.media_type + ':' + x.id] || {};
       var heT = (mv ? x.title : x.name) || '', enT = (mv ? e.title : e.name) || (mv ? x.original_title : x.original_name) || heT;
       var date = (mv ? x.release_date : x.first_air_date) || '';
@@ -2954,7 +2956,7 @@ body.detail #nav { display: none; }
       ['want', 'watching', 'watched', 'dropped'].forEach(function (k) {
         stRow.appendChild(h('button', { class: mine && mine.status === k ? 'on' : '', onclick: function () { setStatusFromSearch(r, k); } }, STATUS_NAME[k]));
       });
-      resWrap.appendChild(h('div', { class: 'resbox' }, h('div', { class: 'res resrow' }, h('a', { class: 'resmain', href: '#/i/' + r.id }, poster(r), info), allBtn), /^tt\d+$/.test(r.id) ? stRow : null));
+      resWrap.appendChild(h('div', { class: 'resbox' }, h('div', { class: 'res resrow' }, h('a', { class: 'resmain', href: /^tt\d+$/.test(r.id) ? '#/i/' + r.id : '#/search', onclick: /^tt\d+$/.test(r.id) ? null : function (e) { e.preventDefault(); openTm(r); } }, poster(r), info), allBtn), /^tt\d+$/.test(r.id) ? stRow : null));
     });
     if (sr.loading) resWrap.appendChild(h('div', { class: 'spin', text: 'מחפש…' }));
     if (sr.err) resWrap.appendChild(h('p', { class: 'err', text: sr.err }));
