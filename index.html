@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="226"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="227"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -808,6 +808,9 @@ body.detail #nav { display: none; }
   #nav a, #nav .catbtn { font-size: .8rem; }
 }
 
+/* v227: הציון האישי בספרייה כחול ומסומן כ"הציון שלי" */
+.rc-rate.has, .deskrate.has { color: #fff; background: #2563eb; border-color: #2563eb; }
+
 </style>
 </head>
 <body>
@@ -820,6 +823,7 @@ body.detail #nav { display: none; }
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -927,7 +931,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 226';
+  var APP_VERSION = '19.12.2026 גרסה 227';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1943,7 +1947,7 @@ body.detail #nav { display: none; }
     }
     var edit = h('button', { class: 'rc-btn edit', 'aria-label': 'פתח', title: 'פתח', onclick: function (e) { e.stopPropagation(); location.hash = '#/i/' + it.id; } });
     edit.innerHTML = EDIT_SVG;
-    var rateBtn = h('button', { class: 'rc-rate' + (it.rating ? ' has' : ''), 'aria-label': 'דרג', title: 'דרג', text: it.rating ? '★ ' + it.rating : 'דרג',
+    var rateBtn = h('button', { class: 'rc-rate' + (it.rating ? ' has' : ''), 'aria-label': 'דרג', title: 'דרג', text: it.rating ? 'הציון שלי ' + it.rating : 'דרג',
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); rateItem(it).then(function (ok) { if (ok) repaint(); }); } });
     var epsBtn = isSeries ? h('button', { class: 'rc-eps', 'aria-label': 'פרקים ודירוג', text: 'פרקים ודירוג',
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); epsSheet(it, repaint); } }) : null;
@@ -1967,7 +1971,7 @@ body.detail #nav { display: none; }
     if (it.rating) p.appendChild(h('div', { class: 'badge', text: String(it.rating) }));
     if (it.imdb) p.appendChild(h('div', { class: 'imdbbadge', text: 'IMDb ★ ' + it.imdb }));
     // דירוג ישיר מהפוסטר (במחשב בלבד)
-    p.appendChild(h('button', { class: 'deskrate' + (it.rating ? ' has' : ''), 'aria-label': 'דרג את הסדרה', text: it.rating ? '★ ' + it.rating : 'דרג',
+    p.appendChild(h('button', { class: 'deskrate' + (it.rating ? ' has' : ''), 'aria-label': 'דרג את הסדרה', text: it.rating ? 'הציון שלי ' + it.rating : 'דרג',
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); rateItem(it).then(function (ok) { if (ok) go(); }); } }));
     if (it.status) p.appendChild(h('div', { class: 'stat ' + it.status }));
     var seen = countSeen(it);
