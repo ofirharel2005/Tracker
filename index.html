@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="252"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="253"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -926,6 +926,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1012,7 +1014,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 252';
+  var APP_VERSION = '19.12.2026 גרסה 253';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3975,6 +3977,43 @@ body.detail #nav { display: none; }
       return h('button', { type: 'button', class: 'ctype' + (genreRate === t[0] ? ' on' : ''), text: t[1], onclick: function () { genreRate = t[0]; viewGenre(key, type); } });
     }));
   }
+  // סינון לפי דירוג IMDb: TMDB לא נותן את הדירוג הזה, אז מביאים אותו מ-OMDb (עם מטמון של שבוע)
+  var imdbRC = {};
+  try { imdbRC = JSON.parse(localStorage.getItem('watchlist-imdbr') || '{}') || {}; } catch (e) { imdbRC = {}; }
+  function imdbRateOf(tt) {
+    var c = imdbRC[tt];
+    if (c && Date.now() - c[1] < 7 * DAY) return Promise.resolve(c[0]);
+    return omdb({ i: tt }).then(function (j) {
+      var v = parseFloat(j.imdbRating), val = isNaN(v) ? null : v;
+      imdbRC[tt] = [val, Date.now()];
+      try { localStorage.setItem('watchlist-imdbr', JSON.stringify(imdbRC)); } catch (e) { /* בלי שמירה */ }
+      return val;
+    }).catch(function (e) { if (e && (e.message === 'LIMIT' || e.message === 'BAD_KEY')) throw e; return null; });
+  }
+  async function ratedList(mq, tq, ro) {
+    if (!db.settings.apiKey) throw new Error('NO_KEY');
+    var a = mq ? await tmList('/discover/movie', mq, 'movie', 3) : [];
+    var b = tq ? await tmList('/discover/tv', tq, 'tv', 3) : [];
+    var cand = [];
+    for (var i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) cand.push(a[i]); if (b[i]) cand.push(b[i]); }
+    cand = cand.slice(0, 40);
+    var tts = await Promise.all(cand.map(function (it) {
+      if (/^tt\d+$/.test(it.id)) return it.id;
+      if (tmExt[it.id]) return tmExt[it.id];
+      var parts = it.id.split(':');
+      return tmGetR('/' + parts[1] + '/' + parts[2] + '/external_ids').then(function (j) {
+        if (j && j.imdb_id) { tmExt[it.id] = j.imdb_id; try { localStorage.setItem('watchlist-ext', JSON.stringify(tmExt)); } catch (e) { /* בלי שמירה */ } }
+        return (j && j.imdb_id) || '';
+      }).catch(function () { return ''; });
+    }));
+    var rated = await Promise.all(cand.map(function (it, k) {
+      if (!tts[k]) return Promise.resolve(null);
+      return imdbRateOf(tts[k]).then(function (r) { return { it: it, tt: tts[k], r: r }; });
+    }));
+    var out = rated.filter(function (x) { return x && x.r != null && (ro[0] === 'low' ? x.r < 5 : x.r >= +ro[2]); });
+    out.sort(function (x, y) { return ro[0] === 'low' ? x.r - y.r : y.r - x.r; });
+    return out.slice(0, 24).map(function (x) { return Object.assign({}, x.it, { id: x.tt, score: x.r.toFixed(1) }); });
+  }
   function viewGenre(key, type) {
     type = type || 'all';
     var cat = CATS.filter(function (c) { return c[0] === key; })[0];
@@ -3990,11 +4029,9 @@ body.detail #nav { display: none; }
     if (!cat) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'הקטגוריה לא נמצאה' }))); return; }
     if (!tmKey()) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'צריך מפתח TMDB בהגדרות כדי לראות קטגוריות' }))); return; }
     var ro = RATE_OPTS.filter(function (t) { return t[0] === genreRate; })[0] || RATE_OPTS[0];
-    var rate = (ro[2] ? '&vote_average.gte=' + ro[2] : '') + (ro[3] ? '&vote_average.lte=' + ro[3] : '');
+    var byImdb = genreRate !== 'all', rate = '';
     var mq = type !== 'series' ? genreQuery(cat, 'movie', type) : null, tq = type !== 'movie' ? genreQuery(cat, 'tv', type) : null;
-    // עם סינון דירוג: ממיינים לפי הדירוג עצמו (ולא לפי פופולריות), כדי שיהיו תוצאות בדירוג שנבחר
     if (mq) mq += rate; if (tq) tq += rate;
-    if (rate) { var so = ro[0] === 'low' ? 'vote_average.asc' : 'vote_average.desc'; if (mq) mq = mq.replace('sort_by=popularity.desc', 'sort_by=' + so); if (tq) tq = tq.replace('sort_by=popularity.desc', 'sort_by=' + so); }
     var gkey = key + '|' + type + '|' + genreRate, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
     function showList(list) {
       clear(body);
@@ -4007,17 +4044,22 @@ body.detail #nav { display: none; }
     // חזרה לקטגוריה שנטענה לאחרונה: מציגים מיד מהזיכרון, בלי מסך טעינה
     if (gc) showList(gc.list); else body.appendChild(h('div', { class: 'spin', text: 'טוען…' }));
     if (fresh) return;
-    Promise.all([mq ? tmList('/discover/movie', mq, 'movie', 4) : Promise.resolve([]), tq ? tmList('/discover/tv', tq, 'tv', 4) : Promise.resolve([])])
+    var src = byImdb ? ratedList(mq, tq, ro) : Promise.all([mq ? tmList('/discover/movie', mq, 'movie', 4) : Promise.resolve([]), tq ? tmList('/discover/tv', tq, 'tv', 4) : Promise.resolve([])])
       .then(function (pr) {
-        if (!alive()) return;
         var a = pr[0], b = pr[1], list = [], seen = {};
         for (var i = 0; i < Math.max(a.length, b.length); i++) {
           [a[i], b[i]].forEach(function (x) { if (x && !seen[x.id]) { seen[x.id] = 1; list.push(x); } });
         }
+        return list;
+      });
+    src.then(function (list) {
+        if (!alive()) return;
         genreCache[gkey] = { t: Date.now(), list: list };
         if (!gc) showList(list);
       })
-      .catch(function () { if (alive() && !gc) { clear(body); body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'לא הצלחתי לטעון, נסה שוב' }))); } });
+      .catch(function (e) {
+        if (alive() && !gc) { clear(body); body.appendChild(h('div', { class: 'empty' }, h('b', { text: e && e.message === 'NO_KEY' ? 'סינון לפי IMDb דורש מפתח OMDb בהגדרות' : 'לא הצלחתי לטעון, נסה שוב' }))); }
+      });
   }
 
   function viewHome() {
