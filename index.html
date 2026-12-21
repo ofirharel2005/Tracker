@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="278"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="279"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -963,6 +963,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1049,7 +1050,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 278';
+  var APP_VERSION = '19.12.2026 גרסה 279';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4887,6 +4888,7 @@ body.detail #nav { display: none; }
         return;
       }
       if (!season.length) { list.appendChild(h('p', { class: 'muted', text: 'אין פרקים לעונה הזאת.' })); return; }
+      prefetchEpCards(it, sel, season);
 
       var seenN = season.filter(function (e) { return (it.ep[sel + 'x' + e.e] || {}).s; }).length;
       var allSeen = seenN === season.length;
@@ -5143,6 +5145,34 @@ body.detail #nav { display: none; }
     for (var i = 0; i + 2 < arr.length; i += 3) if (arr[i] === n && arr[i + 1] === r) return arr[i + 2];
     return null;
   }
+  // פרטי פרק (שם, תקציר בעברית, תמונה) נשמרים במכשיר, כדי שפרק שנפתח פעם אחת ייפתח מיד
+  var EPC_KEY = 'watchlist-epc', epcMem = null, epcRun = {};
+  function epcAll() {
+    if (!epcMem) { try { epcMem = JSON.parse(localStorage.getItem(EPC_KEY) || '{}') || {}; } catch (e) { epcMem = {}; } }
+    return epcMem;
+  }
+  function epcGet(k) { return epcAll()[k] || null; }
+  function epcPut(k, d) {
+    var all = epcAll();
+    all[k] = { title: d.title || '', overview: d.overview || '', still: d.still || '', runtime: d.runtime || 0, showName: d.showName || '', il: !!d.il };
+    var keys = Object.keys(all);
+    if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(function (x) { delete all[x]; });
+    try { localStorage.setItem(EPC_KEY, JSON.stringify(all)); } catch (e) { /* אין מקום */ }
+  }
+  // כשפותחים עונה, מכינים ברקע את כל הפרקים שלה (אחד אחרי השני), כדי שכל פרק ייפתח מיד
+  function prefetchEpCards(it, n, season) {
+    var rk = it.id + ':' + n;
+    if (epcRun[rk] || !tmKey() || !/^tt\d+$/.test(it.id)) return;
+    epcRun[rk] = true;
+    var todo = season.filter(function (e) { return !epcGet(it.id + ':' + n + ':' + e.e); }).map(function (e) { return e.e; });
+    (function next() {
+      var r = todo.shift();
+      if (r === undefined) return;
+      epDetail(it, n, r).then(function (d) { if (d) epcPut(it.id + ':' + n + ':' + r, d); })
+        .catch(function () { /* ממשיכים לפרק הבא */ })
+        .then(function () { setTimeout(next, 400); });
+    })();
+  }
   function epCard(it, n, r, e, close) {
     var v = parseFloat(e.ir), key = n + 'x' + r;
     var st = (it.ep && it.ep[key]) || {};
@@ -5197,10 +5227,11 @@ body.detail #nav { display: none; }
         if (x && /^tt\d+$/.test(x.imdb_id || '')) imdbA.href = 'https://www.imdb.com/title/' + x.imdb_id + '/';
       }).catch(function () { /* נשאר הקישור לעונה */ });
     }
-    epDetail(it, n, r).then(function (d) {
+    var ekey = it.id + ':' + n + ':' + r, cdet = epcGet(ekey);
+    (cdet ? Promise.resolve(cdet) : epDetail(it, n, r).then(function (d) { if (d) epcPut(ekey, d); return d; })).then(function (d) {
       if (!d) { ov.textContent = 'אין תקציר לפרק הזה'; if (!e.im) stillBox.textContent = 'אין תמונה לפרק הזה'; return; }
       ttl.textContent = d.title || (d.il || !hasHe(e.t) ? e.t : 'Episode ' + r) || ('Episode ' + r);
-      if (!d.il) serName.textContent = d.showName || it.title;
+      if (!d.il) serName.textContent = dispTitle(it) || d.showName || it.title;
       if (d.runtime) infoEl.textContent += ' · ' + d.runtime + ' דק׳';
       ov.textContent = d.overview || 'אין תקציר לפרק הזה';
       if (d.still && !e.im) { stillBox.textContent = ''; stillBox.classList.remove('ph'); stillBox.appendChild(h('img', { src: d.still, alt: '', loading: 'lazy' })); }
