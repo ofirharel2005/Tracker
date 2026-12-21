@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="295"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="296"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -532,8 +532,8 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   .deskrate { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); min-width: 78px; background: #2563eb; border: 0; color: #fff; font-size: .9rem; padding: 6px 16px; }
   .deskrate.has { color: #fff; }
 }
-.rflat { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
-.rflat-c { width: 52px; min-height: 44px; border: 0; border-radius: 8px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; cursor: pointer; padding: 2px; }
+.rflat { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin-bottom: 14px; }
+.rflat-c { width: 100%; min-height: 40px; border: 0; border-radius: 8px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; cursor: pointer; padding: 2px; }
 .rflat-c.r-blank { background: rgba(127,127,127,.18); color: inherit; }
 .rflat-c b { font-size: .85rem; }
 .rf-n { font-size: .66rem; opacity: .85; }
@@ -541,9 +541,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 /* בטלפון: אריחי הדירוגים קטנים יותר, כדי שיוצגו יותר פרקים במסך */
 @media (max-width: 899px) {
   .rflat { gap: 3px; }
-  .rflat-c { width: calc((100% - 27px) / 8); min-width: 0; min-height: 40px; border-radius: 6px; padding: 1px; }
-  .rflat-c b { font-size: .72rem; }
-  .rf-n { font-size: .52rem; }
+  .rflat-c { min-width: 0; min-height: 36px; border-radius: 6px; padding: 1px; }
+  .rflat-c b { font-size: .7rem; }
+  .rf-n { font-size: .5rem; }
   .rflat-h { font-size: .85rem; margin: 10px 0 4px; }
 }
 /* כל כרטיסי הספרייה באותו מבנה: IMDb בשורה משלו, וכפתורי הפרקים והדירוג תמיד באותה שורה */
@@ -885,6 +885,8 @@ body.detail #nav { display: none; }
 .rhero-gen { display: flex; flex-wrap: wrap; gap: 6px; }
 .rhero-gen span { padding: 2px 10px; border-radius: 999px; background: #2563eb; color: #fff; font-size: .75rem; }
 
+.rhero-gen span.rhero-studio { background: #2563eb; }
+
 </style>
 </head>
 <body>
@@ -897,6 +899,7 @@ body.detail #nav { display: none; }
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1080,7 +1083,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 295';
+  var APP_VERSION = '19.12.2026 גרסה 296';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5338,9 +5341,13 @@ body.detail #nav { display: none; }
     if (heroCache[it.id]) return heroCache[it.id];
     var out = { backdrop: '', rating: '', votes: '', years: '', studio: '', genres: [] };
     try {
+      var lr = (await loadImdbDb()).filter(function (x) { return 'tt' + x[0] === it.id; })[0];
+      if (lr) { out.rating = (lr[1] / 10).toFixed(1); out.years = lr[2] ? String(lr[2]) : ''; out.genres = String(lr[4] || '').split(',').filter(Boolean); }
+    } catch (e) { /* בלי נתונים מקומיים */ }
+    try {
       var j = await omdb({ i: it.id, plot: 'short' });
-      out.rating = na(j.imdbRating); out.votes = na(j.imdbVotes); out.years = na(j.Year);
-      out.genres = String(na(j.Genre)).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      out.rating = na(j.imdbRating) || out.rating; out.votes = na(j.imdbVotes); out.years = na(j.Year) || out.years;
+      if (na(j.Genre)) out.genres = String(na(j.Genre)).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     } catch (e) { /* בלי נתוני IMDb */ }
     if (tmKey()) {
       try {
@@ -5366,9 +5373,8 @@ body.detail #nav { display: none; }
       if (d.rating) meta.insertBefore(h('div', { class: 'rhero-rate', text: '★ ' + d.rating + '/10' + (d.votes ? ' (' + d.votes + ' הצבעות)' : '') }), meta.firstChild);
       var sub = h('div', { class: 'rhero-sub' });
       if (d.years) sub.appendChild(h('span', { dir: 'ltr', text: d.years }));
-      if (d.years && d.studio) sub.appendChild(document.createTextNode(' · '));
-      if (d.studio) sub.appendChild(h('span', { dir: 'ltr', text: d.studio }));
-      if (d.years || d.studio) meta.appendChild(sub);
+      if (d.studio) meta.appendChild(h('div', { class: 'rhero-gen' }, h('span', { dir: 'ltr', text: d.studio })));
+      if (d.years) meta.appendChild(sub);
       if (d.genres.length) {
         var gw = h('div', { class: 'rhero-gen' });
         d.genres.forEach(function (g) { gw.appendChild(h('span', { text: genreHe(g) })); });
