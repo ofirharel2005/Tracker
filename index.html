@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="288"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="289"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -973,6 +973,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1059,7 +1060,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 288';
+  var APP_VERSION = '19.12.2026 גרסה 289';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3233,6 +3234,15 @@ body.detail #nav { display: none; }
             if (hit) { hn = String(hit.title || hit.name || ''); if (HE.test(hn) && !heLabels[rr.id]) setHe(rr.id, hn); }
           }
           if (!p && db.settings.apiKey) { var j = await omdb({ i: rr.id }); p = na(j.Poster) || ''; await new Promise(function (ok) { setTimeout(ok, 120); }); }
+          // גיבוי אחרון: חיפוש לפי שם באנגלית (כשלא נמצא לפי קוד IMDb)
+          if (!p && tmKey() && rr.title) {
+            var sq = await tmGetR('/search/multi', 'query=' + encodeURIComponent(rr.title));
+            var want = String(rr.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            var cand = (sq.results || []).filter(function (x) { return x.poster_path && (x.media_type === 'movie' || x.media_type === 'tv'); });
+            var exact = cand.filter(function (x) { return String(x.title || x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === want; });
+            var pick = exact.filter(function (x) { return !rr.year || String(x.release_date || x.first_air_date || '').slice(0, 4) === rr.year; })[0] || exact[0];
+            if (pick) p = 'https://image.tmdb.org/t/p/w342' + pick.poster_path;
+          }
           if (p) { spCache[rr.id] = p; spSave(); } else { spCache[rr.id] = ''; }
           if (p || hn) it[1](p, hn);
         }
