@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="239"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="240"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -903,6 +903,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -989,7 +990,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 239';
+  var APP_VERSION = '19.12.2026 גרסה 240';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3859,7 +3860,8 @@ body.detail #nav { display: none; }
     ['mystery', 'מסתורין', 9648, 9648], ['romance', 'רומנטיקה', 10749, 10749], ['scifi', 'מדע בדיוני', 878, 10765],
     ['thriller', 'מתח', 53, 53], ['war', 'מלחמה', 10752, 10768], ['western', 'מערבון', 37, 37],
     ['tvmovie', 'סרטי טלוויזיה', 10770, null], ['kids', 'ילדים', null, 10762], ['reality', 'ריאליטי', null, 10764],
-    ['anime', 'אנימה', 'anime', 'anime']
+    ['anime', 'אנימה', 'anime', 'anime'],
+    ['all', 'הכל', null, null]
   ];
   function catStrip() {
     return h('div', { class: 'cats' }, CATS.map(function (c) { return h('a', { class: 'catchip', href: '#/genre/' + c[0], text: c[1] }); }));
@@ -3895,8 +3897,8 @@ body.detail #nav { display: none; }
     var jp = kind === 'tv' ? '&with_origin_country=JP' : '&with_original_language=ja';
     var g = kind === 'tv' ? cat[3] : cat[2];
     if (cat[0] === 'anime') return base + '&with_genres=16' + jp;
-    if (type === 'anime') return g ? base + '&with_genres=16,' + g + jp : null;
-    return g ? base + '&with_genres=' + g : null;
+    if (type === 'anime') return base + '&with_genres=16' + (g ? ',' + g : '') + jp;
+    return g ? base + '&with_genres=' + g : base;
   }
   // תפריט הקטגוריות: שורת סוגים (הכל / סרטים / סדרות / אנימה) ומתחתיה הקטגוריות לפי הסוג שנבחר
   function fillCatMenu(menu) {
