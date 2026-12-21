@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="264"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="266"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -949,6 +949,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1035,7 +1037,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 264';
+  var APP_VERSION = '19.12.2026 גרסה 266';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4124,7 +4126,7 @@ body.detail #nav { display: none; }
     others.forEach(function (c) { if (IMDB_GENRE[c[0]]) want[IMDB_GENRE[c[0]]] = 1; });
     var all = ro[0] === 'all', low = ro[0] === 'low', gte = low ? 0 : +ro[2] * 10, lt = low ? 50 : 1000;
     var out = [];
-    for (var i = 0; i < db2.length && out.length < 60; i++) {
+    for (var i = 0; i < db2.length && out.length < 300; i++) {
       var x = db2[i], rating = x[1], gs = x[4] ? x[4].split(',') : [];
       if (type === 'movie' && x[3] !== 'm') continue;
       if (type === 'series' && x[3] !== 's') continue;
@@ -4169,10 +4171,19 @@ body.detail #nav { display: none; }
     function showList(list) {
       clear(body); kit.reset();
       if (!list.length) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין כלום להציג כרגע' }))); return; }
-      var grid = h('div', { class: 'sgrid' });
-      list.forEach(function (r) { grid.appendChild(kit.tile(r)); });
+      // 60 כרטיסים בכל פעם, עם "הצג עוד" כדי לראות את הבאים בדירוג
+      var grid = h('div', { class: 'sgrid' }), shown = 60;
+      var more = h('button', { type: 'button', class: 'btn block', text: 'הצג עוד' });
+      function paintGrid() {
+        clear(grid);
+        list.slice(0, shown).forEach(function (r) { grid.appendChild(kit.tile(r)); });
+        more.hidden = shown >= list.length;
+        kit.backfill(function () { return list.slice(0, shown); });
+      }
+      more.onclick = function () { shown += 60; paintGrid(); };
       body.appendChild(grid);
-      kit.backfill(function () { return list; });
+      body.appendChild(more);
+      paintGrid();
     }
     // חזרה לקטגוריה שנטענה לאחרונה: מציגים מיד מהזיכרון, בלי מסך טעינה
     if (gc) showList(gc.list); else body.appendChild(h('div', { class: 'spin', text: 'טוען…' }));
