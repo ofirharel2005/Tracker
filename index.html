@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="246"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="247"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -920,6 +920,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1006,7 +1007,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 246';
+  var APP_VERSION = '19.12.2026 גרסה 247';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3959,10 +3960,11 @@ body.detail #nav { display: none; }
     }));
   }
   var genreCache = {};
-  var genreMin = 0; // דירוג מינימלי לקטגוריות (0 = הכל)
+  var genreRate = 'all'; // סינון דירוג לקטגוריות
+  var RATE_OPTS = [['all', 'כל הדירוגים', '', ''], ['low', 'מתחת ל-5', '', '4.9'], ['6', '6+', '6', ''], ['7', '7+', '7', ''], ['8', '8+', '8', ''], ['9', '9+', '9', '']];
   function ratingChips(key, type) {
-    return h('div', { class: 'ctypes ratechips' }, [[0, 'כל הדירוגים'], [7, '7+'], [8, '8+'], [9, '9+']].map(function (t) {
-      return h('button', { type: 'button', class: 'ctype' + (genreMin === t[0] ? ' on' : ''), text: t[1], onclick: function () { genreMin = t[0]; viewGenre(key, type); } });
+    return h('div', { class: 'ctypes ratechips' }, RATE_OPTS.map(function (t) {
+      return h('button', { type: 'button', class: 'ctype' + (genreRate === t[0] ? ' on' : ''), text: t[1], onclick: function () { genreRate = t[0]; viewGenre(key, type); } });
     }));
   }
   function viewGenre(key, type) {
@@ -3979,10 +3981,11 @@ body.detail #nav { display: none; }
     setView(root);
     if (!cat) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'הקטגוריה לא נמצאה' }))); return; }
     if (!tmKey()) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'צריך מפתח TMDB בהגדרות כדי לראות קטגוריות' }))); return; }
-    var rate = genreMin ? '&vote_average.gte=' + genreMin : '';
+    var ro = RATE_OPTS.filter(function (t) { return t[0] === genreRate; })[0] || RATE_OPTS[0];
+    var rate = (ro[2] ? '&vote_average.gte=' + ro[2] : '') + (ro[3] ? '&vote_average.lte=' + ro[3] : '');
     var mq = type !== 'series' ? genreQuery(cat, 'movie', type) : null, tq = type !== 'movie' ? genreQuery(cat, 'tv', type) : null;
     if (mq) mq += rate; if (tq) tq += rate;
-    var gkey = key + '|' + type + '|' + genreMin, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
+    var gkey = key + '|' + type + '|' + genreRate, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
     function showList(list) {
       clear(body);
       if (!list.length) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין כלום להציג כרגע' }))); return; }
