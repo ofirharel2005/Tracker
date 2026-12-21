@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="297"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="300"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -876,7 +876,7 @@ body.detail #nav { display: none; }
 .rhero { position: relative; margin: 4px 0 16px; }
 .rhero-bg { position: absolute; inset: 0; }
 .rhero-bg img { width: 100%; height: 100%; object-fit: cover; opacity: .6; display: block; }
-.rhero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, #050b12 8%, rgba(5, 11, 18, .25) 75%); }
+
 .rhero-in { position: relative; padding: 24px 0 8px; }
 .rhero-meta { display: flex; flex-direction: column; gap: 6px; }
 .rhero-rate { font-weight: 700; color: #fcd34d; }
@@ -887,8 +887,9 @@ body.detail #nav { display: none; }
 
 .rhero-gen span.rhero-studio { background: #2563eb; }
 
-/* תמונת הסדרה ברקע של כל עמוד הדירוגים */
-.rpage-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+/* תמונת הסדרה ברקע של כל המסך, מאחורי העמוד (קבועה, בלי מסגרת) */
+.rpage-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.rview { position: relative; z-index: 1; }
 .rpage-bg img { width: 100%; height: 100%; object-fit: cover; opacity: .4; display: block; }
 .rpage-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(5, 11, 18, .45) 0%, rgba(5, 11, 18, .85) 45%, #050b12 100%); }
 
@@ -904,6 +905,9 @@ body.detail #nav { display: none; }
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1090,7 +1094,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 297';
+  var APP_VERSION = '19.12.2026 גרסה 300';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1123,7 +1127,7 @@ body.detail #nav { display: none; }
     return el;
   }
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
-  function setView(node) { var v = $('#view'); clear(v); v.appendChild(node); }
+  function setView(node) { document.querySelectorAll('.rpage-bg').forEach(function (n) { n.remove(); }); var v = $('#view'); clear(v); v.appendChild(node); }
 
   var toastT;
   function toast(msg) {
@@ -5377,10 +5381,11 @@ body.detail #nav { display: none; }
     heroData(it).then(function (d) {
       if (!document.body.contains(root)) return;
       // תמונת הסדרה ברקע של כל העמוד (מאחורי הפרטים והפרקים)
-      if (d.backdrop && root) {
-        var pb = h('div', { class: 'rpage-bg' }, h('img', { src: d.backdrop, alt: '', referrerpolicy: 'no-referrer' }));
-        root.style.position = 'relative'; root.style.isolation = 'isolate'; root.style.color = '#e5edf5';
-        root.insertBefore(pb, root.firstChild);
+      if (d.backdrop) {
+        // רקע קבוע על כל המסך מאחורי העמוד, בלי מסגרת
+        document.querySelectorAll('.rpage-bg').forEach(function (n) { n.remove(); });
+        document.body.appendChild(h('div', { class: 'rpage-bg' }, h('img', { src: d.backdrop, alt: '', referrerpolicy: 'no-referrer' })));
+        root.style.color = '#e5edf5'; root.classList.add('rview');
       }
       if (d.rating) meta.insertBefore(h('div', { class: 'rhero-rate', text: '★ ' + d.rating + '/10' + (d.votes ? ' (' + d.votes + ' הצבעות)' : '') }), meta.firstChild);
       var sub = h('div', { class: 'rhero-sub' });
