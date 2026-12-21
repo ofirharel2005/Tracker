@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="256"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="257"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -939,6 +939,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1025,7 +1026,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 256';
+  var APP_VERSION = '19.12.2026 גרסה 257';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3942,12 +3943,11 @@ body.detail #nav { display: none; }
   // [מפתח, שם בעברית, מזהה ז'אנר לסרטים או null, מזהה ז'אנר לסדרות או null]
   var CATS = [
     ['action', 'אקשן', 28, 10759], ['adventure', 'הרפתקאות', 12, 10759], ['animation', 'אנימציה', 16, 16],
-    ['comedy', 'קומדיה', 35, 35], ['crime', 'פשע', 80, 80], ['documentary', 'דוקומנטרי', 99, 99],
-    ['drama', 'דרמה', 18, 18], ['family', 'משפחה', 10751, 10751], ['fantasy', 'פנטזיה', 14, 10765],
+    ['comedy', 'קומדיה', 35, 35], ['crime', 'פשע', 80, 80], 
+    ['drama', 'דרמה', 18, 18],  ['fantasy', 'פנטזיה', 14, 10765],
     ['history', 'היסטוריה', 36, 36], ['horror', 'אימה', 27, 27], ['music', 'מוזיקה', 10402, 10402],
     ['mystery', 'מסתורין', 9648, 9648], ['romance', 'רומנטיקה', 10749, 10749], ['scifi', 'מדע בדיוני', 878, 10765],
-    ['thriller', 'מתח', 53, 53], ['war', 'מלחמה', 10752, 10768], ['western', 'מערבון', 37, 37],
-    ['tvmovie', 'סרטי טלוויזיה', 10770, null], ['kids', 'ילדים', null, 10762], ['reality', 'ריאליטי', null, 10764],
+    ['thriller', 'מתח', 53, 53], ['war', 'מלחמה', 10752, 10768], ['kids', 'ילדים', null, 10762],
     ['anime', 'אנימה', 'anime', 'anime'],
     ['all', 'הכל', null, null]
   ];
