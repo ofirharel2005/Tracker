@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="261"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="262"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -944,6 +944,9 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1030,7 +1033,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 261';
+  var APP_VERSION = '19.12.2026 גרסה 262';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3182,7 +3185,17 @@ body.detail #nav { display: none; }
     (async function () {
       while (spQueue.length) {
         var it = spQueue.shift(), rr = it[0];
-        try { var j = await omdb({ i: rr.id }); var p = na(j.Poster); if (p) { spCache[rr.id] = p; spSave(); it[1](p); } else { spCache[rr.id] = ''; } }
+        try {
+          // פוסטר: קודם TMDB (לפי קוד IMDb, בלי מכסה יומית), ואם אין שם - OMDb
+          var p = '';
+          if (tmKey()) {
+            var f = await tmGetR('/find/' + rr.id, 'external_source=imdb_id');
+            var hit = (f.movie_results || [])[0] || (f.tv_results || [])[0];
+            if (hit && hit.poster_path) p = 'https://image.tmdb.org/t/p/w342' + hit.poster_path;
+          }
+          if (!p && db.settings.apiKey) { var j = await omdb({ i: rr.id }); p = na(j.Poster) || ''; }
+          if (p) { spCache[rr.id] = p; spSave(); it[1](p); } else { spCache[rr.id] = ''; }
+        }
         catch (e) { if (String(e && e.message) === 'NO_KEY') break; }
         await new Promise(function (ok) { setTimeout(ok, 120); });
       }
@@ -3315,7 +3328,7 @@ body.detail #nav { display: none; }
         es.forEach(function (en) {
           if (!en.isIntersecting) return;
           io.unobserve(en.target);
-          var r = en.target.__r; if (!r || r.poster || spCache[r.id] !== undefined || !/^tt\d+$/.test(r.id) || !db.settings.apiKey) return;
+          var r = en.target.__r; if (!r || r.poster || spCache[r.id] !== undefined || !/^tt\d+$/.test(r.id) || (!db.settings.apiKey && !tmKey())) return;
           spFetch(r, function (p) { var box = en.target.querySelector('.tp'); if (box && !box.querySelector('img')) { var im = h('img', { src: p, alt: '', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); box.querySelector('.poster').appendChild(im); } });
         });
       }, { rootMargin: '400px' }) : null;
@@ -3899,7 +3912,7 @@ body.detail #nav { display: none; }
         es.forEach(function (en) {
           if (!en.isIntersecting) return;
           io.unobserve(en.target);
-          var r = en.target.__r; if (!r || r.poster || spCache[r.id] !== undefined || !/^tt\d+$/.test(r.id) || !db.settings.apiKey) return;
+          var r = en.target.__r; if (!r || r.poster || spCache[r.id] !== undefined || !/^tt\d+$/.test(r.id) || (!db.settings.apiKey && !tmKey())) return;
           spFetch(r, function (p) { var box = en.target.querySelector('.poster'); if (box && !box.querySelector('img')) { var im = h('img', { src: p, alt: '', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); box.appendChild(im); } });
         });
       }, { rootMargin: '400px' }) : null;
@@ -4151,7 +4164,7 @@ body.detail #nav { display: none; }
     if (mq) mq += rate; if (tq) tq += rate;
     var gkey = key + '|' + type + '|' + genreRate, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
     function showList(list) {
-      clear(body);
+      clear(body); kit.reset();
       if (!list.length) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין כלום להציג כרגע' }))); return; }
       var grid = h('div', { class: 'sgrid' });
       list.forEach(function (r) { grid.appendChild(kit.tile(r)); });
