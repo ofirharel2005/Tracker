@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="244"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="245"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -862,6 +862,9 @@ body.detail #nav { display: none; }
 .seamonths { display: flex; flex-wrap: wrap; gap: 6px; }
 .seamonths button { flex: 1 1 auto; min-height: 36px; padding: 6px 10px; font-size: .85rem; }
 
+/* v245: סינון לפי דירוג בעמודי הקטגוריות */
+.ratechips { margin: 0 0 10px; }
+
 </style>
 </head>
 <body>
@@ -874,6 +877,7 @@ body.detail #nav { display: none; }
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1000,7 +1004,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 244';
+  var APP_VERSION = '19.12.2026 גרסה 245';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3951,6 +3955,12 @@ body.detail #nav { display: none; }
     }));
   }
   var genreCache = {};
+  var genreMin = 0; // דירוג מינימלי לקטגוריות (0 = הכל)
+  function ratingChips(key, type) {
+    return h('div', { class: 'ctypes ratechips' }, [[0, 'כל הדירוגים'], [7, '7+'], [8, '8+'], [9, '9+']].map(function (t) {
+      return h('button', { type: 'button', class: 'ctype' + (genreMin === t[0] ? ' on' : ''), text: t[1], onclick: function () { genreMin = t[0]; viewGenre(key, type); } });
+    }));
+  }
   function viewGenre(key, type) {
     type = type || 'all';
     var cat = CATS.filter(function (c) { return c[0] === key; })[0];
@@ -3960,12 +3970,15 @@ body.detail #nav { display: none; }
     root.appendChild(h('a', { class: 'hback', href: '#/' }, '‹ חזרה'));
     root.appendChild(h('h1', { text: cat ? cat[1] : 'קטגוריה' }));
     if (cat) root.appendChild(typeChips(key, type));
+    if (cat) root.appendChild(ratingChips(key, type));
     root.appendChild(body);
     setView(root);
     if (!cat) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'הקטגוריה לא נמצאה' }))); return; }
     if (!tmKey()) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'צריך מפתח TMDB בהגדרות כדי לראות קטגוריות' }))); return; }
+    var rate = genreMin ? '&vote_average.gte=' + genreMin : '';
     var mq = type !== 'series' ? genreQuery(cat, 'movie', type) : null, tq = type !== 'movie' ? genreQuery(cat, 'tv', type) : null;
-    var gkey = key + '|' + type, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
+    if (mq) mq += rate; if (tq) tq += rate;
+    var gkey = key + '|' + type + '|' + genreMin, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
     function showList(list) {
       clear(body);
       if (!list.length) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין כלום להציג כרגע' }))); return; }
