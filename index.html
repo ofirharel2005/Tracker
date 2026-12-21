@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="249"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="250"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -923,6 +923,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1009,7 +1010,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 249';
+  var APP_VERSION = '19.12.2026 גרסה 250';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3246,19 +3247,20 @@ body.detail #nav { display: none; }
     root.appendChild(h('h1', { text: 'עונתי' }));
     root.appendChild(h('p', { class: 'muted', style: 'font-size:.85rem;margin:6px 2px 12px', text: 'כל מה שהוכרז ומוכר, גם לשנה-שנתיים קדימה: סדרות, אנימה וסרטים, מהפופולרי ביותר לפחות פופולרי. מופיעים רק דברים מוכרים.' }));
     // סינון: חיפוש בשם, ובחירה של כמה חודשים קדימה
-    var seaQ = '', seaMonths = 0;
+    var seaQ = '', seaMonths = 0; // טווח: 0 = הכל, 'w' = שבוע, מספר = חודשים
     var monthsEl = h('div', { class: 'seg3 seamonths' });
     var searchIn = h('input', { type: 'search', class: 'sea-q', placeholder: 'חיפוש בעונתי', 'aria-label': 'חיפוש בעונתי' });
     searchIn.addEventListener('input', function () { seaQ = searchIn.value.trim().toLowerCase(); paintSea(); });
     function paintMonths() {
       clear(monthsEl);
-      [[0, 'הכל'], [1, 'חודש'], [3, '3 חודשים'], [6, '6 חודשים'], [12, 'שנה']].forEach(function (t) {
+      [[0, 'הכל'], ['w', 'שבוע'], [1, 'חודש'], [3, '3 חודשים'], [6, '6 חודשים'], [12, 'שנה'], [24, 'שנתיים']].forEach(function (t) {
         monthsEl.appendChild(h('button', { class: seaMonths === t[0] ? 'on' : '', onclick: function () { seaMonths = t[0]; paintMonths(); paintSea(); } }, t[1]));
       });
     }
     function seaFilter(list) {
       var now = Date.now(), end = null;
-      if (seaMonths) { end = new Date(); end.setMonth(end.getMonth() + seaMonths); end = end.getTime(); }
+      if (seaMonths === 'w') end = now + 7 * 86400000;
+      else if (seaMonths) { var ed = new Date(); ed.setMonth(ed.getMonth() + seaMonths); end = ed.getTime(); }
       // מהמוכרים והמצופים ביותר למטה: לפי פופולריות
       var pkOf = function (r) { return r.pop != null ? r.pop : (r.w || 0); };
       return list.filter(function (r) {
