@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="279"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="280"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -964,6 +964,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1050,7 +1051,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 279';
+  var APP_VERSION = '19.12.2026 גרסה 280';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5165,13 +5166,15 @@ body.detail #nav { display: none; }
     if (epcRun[rk] || !tmKey() || !/^tt\d+$/.test(it.id)) return;
     epcRun[rk] = true;
     var todo = season.filter(function (e) { return !epcGet(it.id + ':' + n + ':' + e.e); }).map(function (e) { return e.e; });
-    (function next() {
+    // ארבעה פרקים במקביל, כדי שהתקצירים יהיו מוכנים מהר
+    function next() {
       var r = todo.shift();
       if (r === undefined) return;
       epDetail(it, n, r).then(function (d) { if (d) epcPut(it.id + ':' + n + ':' + r, d); })
         .catch(function () { /* ממשיכים לפרק הבא */ })
-        .then(function () { setTimeout(next, 400); });
-    })();
+        .then(next);
+    }
+    for (var w = 0; w < 4; w++) next();
   }
   function epCard(it, n, r, e, close) {
     var v = parseFloat(e.ir), key = n + 'x' + r;
@@ -5181,7 +5184,7 @@ body.detail #nav { display: none; }
     var serName = h('p', { class: 'epser', text: dispTitle(it) });
     var infoEl = h('p', { class: 'epinfo', text: 'עונה ' + n + ' · פרק ' + r + (e.d ? ' · ' + fmtDate(e.d) : '') });
     var stillBox = h('div', { class: 'epstill' + (e.im ? '' : ' ph') }, e.im ? h('img', { src: e.im, alt: '', loading: 'lazy' }) : 'טוען תמונה…');
-    var ov = h('p', { class: 'epov', text: 'טוען תקציר…' });
+    var ov = h('p', { class: 'epov', text: '' });
     var votesEl = h('span', { class: 'muted', text: '' });
     var rateEl = h('div', { class: 'epratebox' },
       h('span', { class: 'big ' + (v > 0 ? rateCls(v) : ''), text: v > 0 ? '★ ' + v.toFixed(1) : '—' }),
