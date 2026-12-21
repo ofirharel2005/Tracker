@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="253"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="254"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -928,6 +928,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1014,7 +1015,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 253';
+  var APP_VERSION = '19.12.2026 גרסה 254';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3860,6 +3861,15 @@ body.detail #nav { display: none; }
   // אריחי פוסטרים משותפים לבית ולדף "הצג הכל"
   function tileKit(alive, paintAgain) {
     var titleEls = {}, io = null;
+    // ציון IMDb נטען רק לכרטיסים שנראים על המסך
+    var scoreIo = (typeof IntersectionObserver === 'function') ? new IntersectionObserver(function (es) {
+      es.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        scoreIo.unobserve(en.target);
+        var s = en.target.__sc; if (!s) return;
+        imdbOfItem(s.r).then(function (v) { if (v && s.el.isConnected) { s.el.textContent = '★ ' + v; s.el.hidden = false; } }).catch(function () { /* בלי ציון */ });
+      });
+    }, { rootMargin: '300px' }) : null;
     function nameOf(r) { return homeName(r); }
     function reset() {
       titleEls = {};
@@ -3874,7 +3884,12 @@ body.detail #nav { display: none; }
       }, { rootMargin: '400px' }) : null;
     }
     function tile(r) {
-      var when = r.score ? '★ ' + r.score : (r.date && Date.parse(r.date + 'T12:00:00') > Date.now() ? dateChip(r.date, true) : (r.year || ''));
+      var ttc = /^tt\d+$/.test(r.id) ? r.id : tmExt[r.id];
+      var cachedI = ttc && imdbRC[ttc] && imdbRC[ttc][0] != null && Date.now() - imdbRC[ttc][1] < 7 * DAY ? imdbRC[ttc][0].toFixed(1) : '';
+      var imdbNow = r.imdbScore || cachedI;
+      var when = imdbNow ? '★ ' + imdbNow : (r.date && Date.parse(r.date + 'T12:00:00') > Date.now() ? dateChip(r.date, true) : (r.year || ''));
+      var twEl = h('span', { class: 'tw', text: when });
+      twEl.hidden = !when;
       var pimg = r.poster || spCache[r.id] || '';
       var tt = h('div', { class: 'tt' }, h('bdi', { text: nameOf(r) }));
       (titleEls[r.id] = titleEls[r.id] || []).push(tt);
@@ -3882,11 +3897,12 @@ body.detail #nav { display: none; }
       stub(r);
       var a = h('a', { class: 'tile', href: real ? '#/i/' + r.id : 'javascript:void(0)' },
         h('div', { class: 'tp' }, poster({ title: nameOf(r), poster: pimg }),
-          when ? h('span', { class: 'tw', text: when }) : null,
+          twEl,
           mine && mine.status ? h('span', { class: 'tm s-' + mine.status, text: STATUS[mine.status] }) : null), tt);
       if (!real) { a.addEventListener('click', function (e) { e.preventDefault(); if (String(r.id).indexOf('tm:') === 0) openTm(r); else openByTitle(r); }); extPrefetch(r, a); }
       a.__r = r;
       if (io && !pimg) io.observe(a);
+      if (scoreIo && !imdbNow) { a.__sc = { r: r, el: twEl }; scoreIo.observe(a); }
       return a;
     }
     var heBusy = false;
@@ -4012,7 +4028,20 @@ body.detail #nav { display: none; }
     }));
     var out = rated.filter(function (x) { return x && x.r != null && (ro[0] === 'low' ? x.r < 5 : x.r >= +ro[2]); });
     out.sort(function (x, y) { return ro[0] === 'low' ? x.r - y.r : y.r - x.r; });
-    return out.slice(0, 24).map(function (x) { return Object.assign({}, x.it, { id: x.tt, score: x.r.toFixed(1) }); });
+    return out.slice(0, 24).map(function (x) { return Object.assign({}, x.it, { id: x.tt, imdbScore: x.r.toFixed(1) }); });
+  }
+  // ציון IMDb לכל פריט: מזהה tt ישירות, או דרך TMDB (external_ids) עם מטמון
+  function imdbOfItem(r) {
+    var id = String(r.id || '');
+    var first = /^tt\d+$/.test(id) ? Promise.resolve(id) : tmExt[id] ? Promise.resolve(tmExt[id]) :
+      (id.indexOf('tm:') === 0 && tmKey()) ? (function () {
+        var parts = id.split(':');
+        return tmGetR('/' + parts[1] + '/' + parts[2] + '/external_ids').then(function (j) {
+          if (j && j.imdb_id) { tmExt[id] = j.imdb_id; try { localStorage.setItem('watchlist-ext', JSON.stringify(tmExt)); } catch (e) { /* בלי שמירה */ } }
+          return (j && j.imdb_id) || '';
+        }).catch(function () { return ''; });
+      })() : Promise.resolve('');
+    return first.then(function (tt) { return tt ? imdbRateOf(tt) : null; }).then(function (v) { return v == null ? '' : v.toFixed(1); });
   }
   function viewGenre(key, type) {
     type = type || 'all';
