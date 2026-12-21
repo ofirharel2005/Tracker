@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="257"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="258"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -940,6 +940,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1026,7 +1027,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 257';
+  var APP_VERSION = '19.12.2026 גרסה 258';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3984,6 +3985,7 @@ body.detail #nav { display: none; }
     var base = 'sort_by=popularity.desc&vote_count.gte=50';
     var jp = kind === 'tv' ? '&with_origin_country=JP' : '&with_original_language=ja';
     var g = kind === 'tv' ? cat[3] : cat[2];
+    if (cat[4]) return base + '&with_genres=16' + (g ? ',' + g : '') + jp;
     if (cat[0] === 'anime') return base + '&with_genres=16' + jp;
     if (type === 'anime') return base + '&with_genres=16' + (g ? ',' + g : '') + jp;
     return g ? base + '&with_genres=' + g : base;
@@ -4096,7 +4098,9 @@ body.detail #nav { display: none; }
       var numIds = function (v) { return /^\d+$/.test(String(v)) ? String(v) : ''; };
       var mIds = cats.map(function (c) { return numIds(c[2]); }).filter(Boolean).join('|');
       var tIds = cats.map(function (c) { return numIds(c[3]); }).filter(Boolean).join('|');
-      cat = ['multi', cats.map(function (c) { return c[1]; }).join(' + '), mIds, tIds];
+      // אנימה שמשולבת עם קטגוריה: אנימה וגם הקטגוריה (AND), למשל אנימת אקשן
+      var withAnime = cats.some(function (c) { return c[0] === 'anime'; });
+      cat = ['multi', cats.map(function (c) { return c[1]; }).join(' + '), mIds, tIds, withAnime];
     }
     var root = h('div', { class: 'view' }), body = h('div');
     var alive = function () { return document.body.contains(body); };
