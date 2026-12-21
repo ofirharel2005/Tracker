@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="275"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="276"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -960,6 +960,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1046,7 +1047,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 275';
+  var APP_VERSION = '19.12.2026 גרסה 276';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5088,6 +5089,20 @@ body.detail #nav { display: none; }
   // כרטיס פרק: נפתח בלחיצה על תא בטבלת הדירוגים
   var enSeaCache = {}, enShowCache = {};
   // שם, תקציר, תמונה ומשך של הפרק. שם באנגלית, אלא אם הסדרה ישראלית (אז בעברית)
+  var heOvCache = {};
+  // תקציר פרק בעברית רשמית: TMDB בעברית אם יש שם, אחרת תרגום של האנגלית, ושומרים בזיכרון
+  function epHeOverview(showId, n, r, enText) {
+    var key = showId + ':' + n + ':' + r;
+    if (heOvCache[key] !== undefined) return Promise.resolve(heOvCache[key]);
+    return tmGet('/tv/' + showId + '/season/' + n).then(function (sea) {
+      var x = (sea.episodes || []).filter(function (e) { return e.episode_number === r; })[0];
+      return x && x.overview ? x.overview : '';
+    }).catch(function () { return ''; }).then(function (he) {
+      if (he) return he;
+      if (!enText) return '';
+      return gtranslate(enText).then(function (t) { return t || ''; });
+    }).then(function (out) { heOvCache[key] = out; return out; });
+  }
   function epDetail(it, n, r) {
     if (!tmKey() || !/^tt\d+$/.test(it.id)) return Promise.resolve(null);
     return tmFind(it).then(function (ref) {
@@ -5099,14 +5114,16 @@ body.detail #nav { display: none; }
         if (!enSeaCache[ck]) enSeaCache[ck] = (il ? tmGet('/tv/' + ref.id + '/season/' + n) : tmGetEn('/tv/' + ref.id + '/season/' + n)).catch(function (er) { delete enSeaCache[ck]; throw er; });
         return enSeaCache[ck].then(function (sea) {
           var ep = (sea.episodes || []).filter(function (x) { return x.episode_number === r; })[0] || {};
-          return {
+          var base = {
             il: il,
             title: ep.name && !/^(episode|פרק)\s*\d+$/i.test(ep.name) ? ep.name : '',
-            overview: ep.overview || '',
             still: ep.still_path ? 'https://image.tmdb.org/t/p/w780' + ep.still_path : '',
             runtime: ep.runtime || 0,
             showName: show.name || ''
           };
+          if (il) { base.overview = ep.overview || ''; return base; }
+          // תקציר בעברית: קודם מ-TMDB, ואם אין - מתרגמים את האנגלית
+          return epHeOverview(ref.id, n, r, ep.overview || '').then(function (ov) { base.overview = ov; return base; });
         });
       });
     });
