@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="277"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="278"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -962,6 +962,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1048,7 +1049,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 277';
+  var APP_VERSION = '19.12.2026 גרסה 278';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5129,6 +5130,19 @@ body.detail #nav { display: none; }
       });
     });
   }
+  // כמות הצבעות לפרקים מקובץ IMDb (data/ep-votes.json): נטען פעם אחת, לפי מזהה הסדרה ומספר עונה ופרק
+  var epVotesP = null, epVotesMap = null;
+  function loadEpVotes() {
+    if (!epVotesP) epVotesP = fetch('data/ep-votes.json').then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
+      .then(function (j) { epVotesMap = j; return j; }).catch(function () { epVotesP = null; epVotesMap = {}; });
+    return epVotesP;
+  }
+  function localVotes(showId, n, r) {
+    var arr = epVotesMap && epVotesMap[showId];
+    if (!arr) return null;
+    for (var i = 0; i + 2 < arr.length; i += 3) if (arr[i] === n && arr[i + 1] === r) return arr[i + 2];
+    return null;
+  }
   function epCard(it, n, r, e, close) {
     var v = parseFloat(e.ir), key = n + 'x' + r;
     var st = (it.ep && it.ep[key]) || {};
@@ -5148,14 +5162,19 @@ body.detail #nav { display: none; }
       votesEl.textContent = num > 0 ? '· ' + num.toLocaleString('he-IL') + ' הצביעו' : '';
     }
     showVotes(e.ivc);
-    if (v > 0 && e.ivc === undefined && /^tt\d+$/.test(it.id)) {
-      // רשימת העונה ב-OMDb לא כוללת הצבעות, לכן מביאים את הפרק הבודד פעם אחת ושומרים
-      omdb({ i: it.id, Season: n, Episode: r }).then(function (j) {
-        var iv = na(j && j.imdbVotes);
-        e.ivc = iv; showVotes(iv);
-        var target = ((it.seasons && it.seasons[n]) || []).filter(function (q) { return q.e === r; })[0];
-        if (target) target.ivc = iv;
-        if (db.items[it.id]) save();
+    if (v > 0 && /^tt\d+$/.test(it.id)) {
+      loadEpVotes().then(function () {
+        // קודם מהקובץ של IMDb (מהיר, בלי רשת לכל פרק); אם אין שם - שואלים את OMDb פעם אחת
+        var lv = localVotes(it.id, n, r);
+        if (lv) { showVotes(lv); return; }
+        if (e.ivc !== undefined) return;
+        return omdb({ i: it.id, Season: n, Episode: r }).then(function (j) {
+          var iv = na(j && j.imdbVotes);
+          e.ivc = iv; showVotes(iv);
+          var target = ((it.seasons && it.seasons[n]) || []).filter(function (q) { return q.e === r; })[0];
+          if (target) target.ivc = iv;
+          if (db.items[it.id]) save();
+        });
       }).catch(function () { /* בלי כמות הצבעות */ });
     }
     var seenBtn = null;
