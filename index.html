@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="303"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="304"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -16,6 +16,9 @@
 <link rel="apple-touch-icon" href="wl-180.png">
 <link rel="icon" type="image/png" href="wl-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://image.tmdb.org" crossorigin>
+<link rel="preconnect" href="https://api.themoviedb.org">
+<link rel="preconnect" href="https://www.omdbapi.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&family=Suez+One&display=swap">
 <style>
@@ -1011,6 +1014,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1097,7 +1102,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 303';
+  var APP_VERSION = '19.12.2026 גרסה 304';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5354,29 +5359,27 @@ body.detail #nav { display: none; }
   async function heroData(it) {
     if (heroCache[it.id]) return heroCache[it.id];
     var out = { backdrop: '', rating: '', votes: '', years: '', studio: '', genres: [] };
+    // הבקשות לרשת יוצאות במקביל: OMDb ו-TMDB, והנתונים המקומיים נטענים מהזיכרון
+    var omdbP = omdb({ i: it.id, plot: 'short' }).catch(function () { return null; });
+    var tmP = tmKey() ? tmFind(it).then(function (ref) { return ref && ref.k === 'tv' ? tmGet('/tv/' + ref.id) : null; }).catch(function () { return null; }) : Promise.resolve(null);
     try {
       var lr = (await loadImdbDb()).filter(function (x) { return 'tt' + x[0] === it.id; })[0];
       if (lr) { out.rating = (lr[1] / 10).toFixed(1); out.years = lr[2] ? String(lr[2]) : ''; out.genres = String(lr[4] || '').split(',').filter(Boolean); }
     } catch (e) { /* בלי נתונים מקומיים */ }
-    try {
-      var j = await omdb({ i: it.id, plot: 'short' });
+    var j = await omdbP;
+    if (j) {
       out.rating = na(j.imdbRating) || out.rating; out.votes = na(j.imdbVotes); out.years = na(j.Year) || out.years;
       if (na(j.Genre)) out.genres = String(na(j.Genre)).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-    } catch (e) { /* בלי נתוני IMDb */ }
-    if (tmKey()) {
-      try {
-        var ref = await tmFind(it);
-        if (ref && ref.k === 'tv') {
-          var d = await tmGet('/tv/' + ref.id);
-          out.backdrop = d.backdrop_path ? 'https://image.tmdb.org/t/p/original' + d.backdrop_path : '';
-          var co = (d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]);
-          out.studio = co ? String(co.name || '') : '';
-          // נתוני גיבוי מ-TMDB, כשאין אותם מ-IMDb
-          if (!out.rating && d.vote_average) out.rating = Number(d.vote_average).toFixed(1);
-          if (!out.years && d.first_air_date) out.years = String(d.first_air_date).slice(0, 4) + (/Ended|Canceled/.test(d.status || '') && d.last_air_date ? '–' + String(d.last_air_date).slice(0, 4) : '–');
-          if (!out.genres.length && d.genres) out.genres = d.genres.map(function (g) { return g.name; }).filter(Boolean);
-        }
-      } catch (e) { /* בלי תמונה וסטודיו */ }
+    }
+    var d = await tmP;
+    if (d) {
+      out.backdrop = d.backdrop_path ? 'https://image.tmdb.org/t/p/w780' + d.backdrop_path : '';
+      var co = (d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]);
+      out.studio = co ? String(co.name || '') : '';
+      // נתוני גיבוי מ-TMDB, כשאין אותם מ-IMDb
+      if (!out.rating && d.vote_average) out.rating = Number(d.vote_average).toFixed(1);
+      if (!out.years && d.first_air_date) out.years = String(d.first_air_date).slice(0, 4) + (/Ended|Canceled/.test(d.status || '') && d.last_air_date ? '–' + String(d.last_air_date).slice(0, 4) : '–');
+      if (!out.genres.length && d.genres) out.genres = d.genres.map(function (g) { return g.name; }).filter(Boolean);
     }
     heroCache[it.id] = out;
     return out;
