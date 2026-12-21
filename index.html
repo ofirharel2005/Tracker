@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="270"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="271"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -955,6 +955,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1041,7 +1042,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 270';
+  var APP_VERSION = '19.12.2026 גרסה 271';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4222,6 +4223,23 @@ body.detail #nav { display: none; }
       });
   }
 
+  // בבית כל שורה של כרטיסים צריכה להיות מלאה: מסתירים את הכרטיסים שלא נכנסים לשורה מלאה, כי שורה חצי ריקה נראית מוזר
+  function fitHomeRows() {
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll('.home .hsec > .sgrid'), function (g) {
+        var all = Array.prototype.slice.call(g.children);
+        all.forEach(function (el) { el.style.display = ''; });
+        if (all.length < 2) return;
+        var y0 = all[0].offsetTop, cols = 0;
+        while (cols < all.length && all[cols].offsetTop === y0) cols++;
+        if (cols < 2 || all.length <= cols) return;
+        var keep = Math.floor(all.length / cols) * cols;
+        all.slice(keep).forEach(function (el) { el.style.display = 'none'; });
+      });
+    } catch (e) { /* בלי הסתרה */ }
+  }
+  var homeFitT = 0;
+  window.addEventListener('resize', function () { clearTimeout(homeFitT); homeFitT = setTimeout(fitHomeRows, 150); });
   function viewHome() {
     var root = h('div', { class: 'view home' });
     var tabsEl = h('div', { class: 'seg3' }), body = h('div');
@@ -4310,6 +4328,7 @@ body.detail #nav { display: none; }
         sec.appendChild(grid); body.appendChild(sec);
       });
       kit.backfill(function () { var out = []; secs.forEach(function (sc) { out = out.concat((sc[1] || []).slice(0, 6)); }); return out; });
+    fitHomeRows();
     }
     paintTabs(); paint();
     var tb = root.querySelector('.tonbtn');
