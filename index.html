@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="262"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="263"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -947,6 +947,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1033,7 +1034,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 262';
+  var APP_VERSION = '19.12.2026 גרסה 263';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4119,13 +4120,13 @@ body.detail #nav { display: none; }
     var others = cats.filter(function (c) { return c[0] !== 'anime' && c[0] !== 'all'; });
     var want = {};
     others.forEach(function (c) { if (IMDB_GENRE[c[0]]) want[IMDB_GENRE[c[0]]] = 1; });
-    var low = ro[0] === 'low', gte = low ? 0 : +ro[2] * 10, lt = low ? 50 : 1000;
+    var all = ro[0] === 'all', low = ro[0] === 'low', gte = low ? 0 : +ro[2] * 10, lt = low ? 50 : 1000;
     var out = [];
     for (var i = 0; i < db2.length && out.length < 60; i++) {
       var x = db2[i], rating = x[1], gs = x[4] ? x[4].split(',') : [];
       if (type === 'movie' && x[3] !== 'm') continue;
       if (type === 'series' && x[3] !== 's') continue;
-      if (low ? rating >= lt : rating < gte) continue;
+      if (!all && (low ? rating >= lt : rating < gte)) continue;
       if (anime && gs.indexOf('Animation') < 0) continue;
       if (others.length && !gs.some(function (g) { return want[g]; })) continue;
       out.push({ id: 'tt' + x[0], title: x[5], type: x[3] === 'm' ? 'movie' : 'series', year: x[2] ? String(x[2]) : '', date: '', imdbScore: (rating / 10).toFixed(1), src: 'imdb' });
@@ -4159,7 +4160,7 @@ body.detail #nav { display: none; }
     if (!cat) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'הקטגוריה לא נמצאה' }))); return; }
     if (!tmKey()) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'צריך מפתח TMDB בהגדרות כדי לראות קטגוריות' }))); return; }
     var ro = RATE_OPTS.filter(function (t) { return t[0] === genreRate; })[0] || RATE_OPTS[0];
-    var byImdb = genreRate !== 'all', rate = '';
+    var byImdb = true, rate = ''; // כל הקטגוריות מהרשימה של IMDb
     var mq = type !== 'series' ? genreQuery(cat, 'movie', type) : null, tq = type !== 'movie' ? genreQuery(cat, 'tv', type) : null;
     if (mq) mq += rate; if (tq) tq += rate;
     var gkey = key + '|' + type + '|' + genreRate, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
