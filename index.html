@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="301"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="302"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -890,8 +890,8 @@ body.detail #nav { display: none; }
 /* תמונת הסדרה ברקע של כל המסך, מאחורי העמוד (קבועה, בלי מסגרת) */
 .rpage-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .rview { position: relative; z-index: 1; }
-.rpage-bg img { width: 100%; height: 100%; object-fit: cover; opacity: .4; display: block; }
-.rpage-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(5, 11, 18, .45) 0%, rgba(5, 11, 18, .85) 45%, #050b12 100%); }
+.rpage-bg img { width: 100%; height: 100%; object-fit: cover; opacity: .55; display: block; }
+.rpage-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(5, 11, 18, .25) 0%, rgba(5, 11, 18, .7) 50%, #050b12 100%); }
 
 </style>
 </head>
@@ -905,6 +905,7 @@ body.detail #nav { display: none; }
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1095,7 +1096,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 301';
+  var APP_VERSION = '19.12.2026 גרסה 302';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3267,7 +3268,7 @@ body.detail #nav { display: none; }
           if (tmKey()) {
             var f = await tmGetR('/find/' + rr.id, 'external_source=imdb_id');
             var hit = (f.movie_results || [])[0] || (f.tv_results || [])[0];
-            if (hit && hit.poster_path) p = 'https://image.tmdb.org/t/p/w342' + hit.poster_path;
+            if (hit && hit.poster_path) p = 'https://image.tmdb.org/t/p/w500' + hit.poster_path;
             // השם בעברית מאותה בקשה (TMDB מחזיר עברית כשיש לו), בלי תרגום נפרד
             if (hit) { hn = String(hit.title || hit.name || ''); if (HE.test(hn) && !heLabels[rr.id]) setHe(rr.id, hn); }
           }
@@ -3279,7 +3280,7 @@ body.detail #nav { display: none; }
             var cand = (sq.results || []).filter(function (x) { return x.poster_path && (x.media_type === 'movie' || x.media_type === 'tv'); });
             var exact = cand.filter(function (x) { return String(x.title || x.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === want; });
             var pick = exact.filter(function (x) { return !rr.year || String(x.release_date || x.first_air_date || '').slice(0, 4) === rr.year; })[0] || exact[0];
-            if (pick) p = 'https://image.tmdb.org/t/p/w342' + pick.poster_path;
+            if (pick) p = 'https://image.tmdb.org/t/p/w500' + pick.poster_path;
           }
           spTried[rr.id] = 1; if (p) { spCache[rr.id] = p; spSave(); }
           if (p || hn) it[1](p, hn);
@@ -5366,7 +5367,7 @@ body.detail #nav { display: none; }
         var ref = await tmFind(it);
         if (ref && ref.k === 'tv') {
           var d = await tmGet('/tv/' + ref.id);
-          out.backdrop = d.backdrop_path ? 'https://image.tmdb.org/t/p/w780' + d.backdrop_path : '';
+          out.backdrop = d.backdrop_path ? 'https://image.tmdb.org/t/p/w1280' + d.backdrop_path : '';
           var co = (d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]);
           out.studio = co ? String(co.name || '') : '';
           // נתוני גיבוי מ-TMDB, כשאין אותם מ-IMDb
