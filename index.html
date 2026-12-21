@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="294"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="295"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -872,6 +872,19 @@ body.detail #nav { display: none; }
 .catmenu .catgo { grid-column: 1 / -1; margin-top: 10px; }
 .catmenu .catgo:disabled { opacity: .5; }
 
+/* גיבור עמוד הדירוגים: תמונת רקע של הסדרה ומעליה הפרטים */
+.rhero { position: relative; border-radius: 16px; overflow: hidden; min-height: 210px; margin: 4px 0 16px; background: #0b1620; }
+.rhero-bg { position: absolute; inset: 0; }
+.rhero-bg img { width: 100%; height: 100%; object-fit: cover; opacity: .6; display: block; }
+.rhero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, #050b12 8%, rgba(5, 11, 18, .25) 75%); }
+.rhero-in { position: relative; z-index: 1; padding: 96px 16px 16px; }
+.rhero-meta { display: flex; flex-direction: column; gap: 6px; }
+.rhero-rate { font-weight: 700; color: #fcd34d; }
+.rhero-title { font-size: 1.6rem; font-weight: 800; color: #fff; line-height: 1.2; }
+.rhero-sub { color: #cbd5e1; font-size: .9rem; }
+.rhero-gen { display: flex; flex-wrap: wrap; gap: 6px; }
+.rhero-gen span { padding: 2px 10px; border-radius: 999px; background: #2563eb; color: #fff; font-size: .75rem; }
+
 </style>
 </head>
 <body>
@@ -884,6 +897,8 @@ body.detail #nav { display: none; }
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1065,7 +1080,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 294';
+  var APP_VERSION = '19.12.2026 גרסה 295';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4651,7 +4666,7 @@ body.detail #nav { display: none; }
     function paint() {
       clear(root);
       root.appendChild(backLink());
-      root.appendChild(h('h1', null, h('bdi', { text: dispTitle(it) })));
+      root.appendChild(ratingHero(it));
       var rg = ratingGrid(it);
       root.appendChild(rg || h('p', { class: 'muted', text: busy ? 'טוען דירוגי פרקים…' : 'אין דירוגי פרקים זמינים לסדרה הזאת.' }));
     }
@@ -5316,6 +5331,51 @@ body.detail #nav { display: none; }
     var miss = seasons.filter(function (n) { return !(it.seasons[n] || []).some(function (e) { return parseFloat(e.ir) > 0; }); });
     if (!miss.length) return null;
     return h('p', { class: 'muted', style: 'font-size:.85rem', text: 'אין דירוגי IMDb לעונות: ' + miss.join(', ') });
+  }
+  // גיבור עמוד הדירוגים: תמונת רקע של הסדרה, דירוג, שנים, סטודיו וז'אנרים (נשלף פעם אחת לכל סדרה)
+  var heroCache = {};
+  async function heroData(it) {
+    if (heroCache[it.id]) return heroCache[it.id];
+    var out = { backdrop: '', rating: '', votes: '', years: '', studio: '', genres: [] };
+    try {
+      var j = await omdb({ i: it.id, plot: 'short' });
+      out.rating = na(j.imdbRating); out.votes = na(j.imdbVotes); out.years = na(j.Year);
+      out.genres = String(na(j.Genre)).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    } catch (e) { /* בלי נתוני IMDb */ }
+    if (tmKey()) {
+      try {
+        var ref = await tmFind(it);
+        if (ref && ref.k === 'tv') {
+          var d = await tmGet('/tv/' + ref.id);
+          out.backdrop = d.backdrop_path ? 'https://image.tmdb.org/t/p/w780' + d.backdrop_path : '';
+          var co = (d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]);
+          out.studio = co ? String(co.name || '') : '';
+        }
+      } catch (e) { /* בלי תמונה וסטודיו */ }
+    }
+    heroCache[it.id] = out;
+    return out;
+  }
+  function ratingHero(it) {
+    var bg = h('div', { class: 'rhero-bg' });
+    var meta = h('div', { class: 'rhero-meta' }, h('div', { class: 'rhero-title', text: dispTitle(it) }));
+    var box = h('div', { class: 'rhero' }, bg, h('div', { class: 'rhero-in' }, meta));
+    heroData(it).then(function (d) {
+      if (!box.isConnected && !document.body.contains(box)) return;
+      if (d.backdrop) bg.appendChild(h('img', { src: d.backdrop, alt: '', referrerpolicy: 'no-referrer' }));
+      if (d.rating) meta.insertBefore(h('div', { class: 'rhero-rate', text: '★ ' + d.rating + '/10' + (d.votes ? ' (' + d.votes + ' הצבעות)' : '') }), meta.firstChild);
+      var sub = h('div', { class: 'rhero-sub' });
+      if (d.years) sub.appendChild(h('span', { dir: 'ltr', text: d.years }));
+      if (d.years && d.studio) sub.appendChild(document.createTextNode(' · '));
+      if (d.studio) sub.appendChild(h('span', { dir: 'ltr', text: d.studio }));
+      if (d.years || d.studio) meta.appendChild(sub);
+      if (d.genres.length) {
+        var gw = h('div', { class: 'rhero-gen' });
+        d.genres.forEach(function (g) { gw.appendChild(h('span', { text: genreHe(g) })); });
+        meta.appendChild(gw);
+      }
+    });
+    return box;
   }
   function ratingGrid(it) {
     var seasons = Object.keys(it.seasons || {}).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return n >= 1 && it.seasons[n] && it.seasons[n].length; }).sort(function (a, b) { return a - b; });
