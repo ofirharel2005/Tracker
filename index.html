@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="254"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="255"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -865,6 +865,13 @@ body.detail #nav { display: none; }
 /* v245: סינון לפי דירוג בעמודי הקטגוריות */
 .ratechips { margin: 0 0 10px; }
 
+/* v255: בחירה של כמה קטגוריות יחד בתפריט */
+.catmenu .catpick { display: block; width: 100%; padding: 11px 8px; border: 1px solid transparent; border-radius: 8px; background: none; color: #e6e9f5; font: inherit; font-weight: 600; text-align: right; cursor: pointer; }
+.catmenu .catpick:hover, .catmenu .catpick:active { background: rgba(255, 255, 255, .07); }
+.catmenu .catpick.on { background: var(--accent, #6d8bff); color: #fff; }
+.catmenu .catgo { grid-column: 1 / -1; margin-top: 10px; }
+.catmenu .catgo:disabled { opacity: .5; }
+
 </style>
 </head>
 <body>
@@ -877,6 +884,7 @@ body.detail #nav { display: none; }
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1015,7 +1023,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 254';
+  var APP_VERSION = '19.12.2026 גרסה 255';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3978,8 +3986,23 @@ body.detail #nav { display: none; }
     menu.appendChild(h('div', { class: 'ctypes' }, CAT_TYPES.map(function (t) {
       return h('button', { type: 'button', class: 'ctype' + (catType === t[0] ? ' on' : ''), text: t[1], onclick: function (e) { e.stopPropagation(); catType = t[0]; fillCatMenu(menu); } });
     })));
-    CATS.forEach(function (c) { menu.appendChild(h('a', { href: '#/genre/' + c[0] + '/' + catType, text: c[1] })); });
+    CATS.forEach(function (c) {
+      if (c[0] === 'all') { menu.appendChild(h('a', { href: '#/genre/all/' + catType, text: c[1] })); return; }
+      var on = catSel.indexOf(c[0]) >= 0;
+      menu.appendChild(h('button', { type: 'button', class: 'catpick' + (on ? ' on' : ''), text: c[1], onclick: function (e) {
+        e.stopPropagation();
+        var i = catSel.indexOf(c[0]); if (i >= 0) catSel.splice(i, 1); else catSel.push(c[0]);
+        fillCatMenu(menu);
+      } }));
+    });
+    var go = h('button', { type: 'button', class: 'btn primary catgo', text: catSel.length ? 'הצג ' + catSel.length + ' קטגוריות' : 'בחר קטגוריה אחת או יותר', onclick: function (e) {
+      e.stopPropagation(); if (!catSel.length) return;
+      var k = catSel.join('+'); catSel = []; location.hash = '#/genre/' + k + '/' + catType;
+    } });
+    go.disabled = !catSel.length;
+    menu.appendChild(go);
   }
+  var catSel = []; // קטגוריות שנבחרו לחיפוש משותף (לחיצה על כמה קטגוריות)
   function typeChips(key, current) {
     return h('div', { class: 'ctypes' }, CAT_TYPES.map(function (t) {
       return h('a', { class: 'ctype' + (current === t[0] ? ' on' : ''), href: '#/genre/' + key + '/' + t[0], text: t[1] });
@@ -4045,7 +4068,16 @@ body.detail #nav { display: none; }
   }
   function viewGenre(key, type) {
     type = type || 'all';
-    var cat = CATS.filter(function (c) { return c[0] === key; })[0];
+    var keys = String(key || '').split('+').filter(Boolean);
+    var cats = keys.map(function (k) { return CATS.filter(function (c) { return c[0] === k; })[0]; }).filter(Boolean);
+    var cat = cats[0];
+    if (cats.length > 1) {
+      // כמה קטגוריות: מסרטים או סדרות שיש בהן לפחות אחת מהקטגוריות (OR), לפי מזהי הז׳אנר שלהן
+      var numIds = function (v) { return /^\d+$/.test(String(v)) ? String(v) : ''; };
+      var mIds = cats.map(function (c) { return numIds(c[2]); }).filter(Boolean).join('|');
+      var tIds = cats.map(function (c) { return numIds(c[3]); }).filter(Boolean).join('|');
+      cat = ['multi', cats.map(function (c) { return c[1]; }).join(' + '), mIds, tIds];
+    }
     var root = h('div', { class: 'view' }), body = h('div');
     var alive = function () { return document.body.contains(body); };
     var kit = tileKit(alive);
