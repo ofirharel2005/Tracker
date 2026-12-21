@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="263"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="264"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -948,6 +948,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1034,7 +1035,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 263';
+  var APP_VERSION = '19.12.2026 גרסה 264';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3179,10 +3180,12 @@ body.detail #nav { display: none; }
     toast('לא מצאתי את זה ב־IMDb');
   }
   var spQueue = [], spRun = false;
+  // הפוסטרים נטענים כמה במקביל (עד 6), כך שרשימה לא מחכה כרטיס אחרי כרטיס
+  var spActive = 0;
   function spFetch(r, apply) {
     spQueue.push([r, apply]);
-    if (spRun) return;
-    spRun = true;
+    if (spActive >= 6) return;
+    spActive++;
     (async function () {
       while (spQueue.length) {
         var it = spQueue.shift(), rr = it[0];
@@ -3194,13 +3197,12 @@ body.detail #nav { display: none; }
             var hit = (f.movie_results || [])[0] || (f.tv_results || [])[0];
             if (hit && hit.poster_path) p = 'https://image.tmdb.org/t/p/w342' + hit.poster_path;
           }
-          if (!p && db.settings.apiKey) { var j = await omdb({ i: rr.id }); p = na(j.Poster) || ''; }
+          if (!p && db.settings.apiKey) { var j = await omdb({ i: rr.id }); p = na(j.Poster) || ''; await new Promise(function (ok) { setTimeout(ok, 120); }); }
           if (p) { spCache[rr.id] = p; spSave(); it[1](p); } else { spCache[rr.id] = ''; }
         }
         catch (e) { if (String(e && e.message) === 'NO_KEY') break; }
-        await new Promise(function (ok) { setTimeout(ok, 120); });
       }
-      spRun = false;
+      spActive--;
     })();
   }
   function bucketOf(date) {
