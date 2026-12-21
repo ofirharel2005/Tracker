@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="258"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="259"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -941,6 +941,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1027,7 +1028,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 258';
+  var APP_VERSION = '19.12.2026 גרסה 259';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4088,6 +4089,33 @@ body.detail #nav { display: none; }
       })() : Promise.resolve('');
     return first.then(function (tt) { return tt ? imdbRateOf(tt) : null; }).then(function (v) { return v == null ? '' : v.toFixed(1); });
   }
+  // רשימה מלאה לפי IMDb: קובץ data/imdb.json (סרטים וסדרות עם ציון 6+ ולפחות 1,000 הצבעות)
+  var IMDB_GENRE = { action: 'Action', adventure: 'Adventure', animation: 'Animation', comedy: 'Comedy', crime: 'Crime', documentary: 'Documentary', drama: 'Drama', family: 'Family', fantasy: 'Fantasy', history: 'History', horror: 'Horror', music: 'Music', mystery: 'Mystery', romance: 'Romance', scifi: 'Sci-Fi', thriller: 'Thriller', war: 'War', kids: 'Family' };
+  var imdbDB = null;
+  function loadImdbDb() {
+    if (imdbDB) return Promise.resolve(imdbDB);
+    return fetch('data/imdb.json').then(function (r) { if (!r.ok) throw new Error('NODB'); return r.json(); }).then(function (j) { imdbDB = j; return j; });
+  }
+  async function imdbCatList(cats, type, ro) {
+    var db2 = await loadImdbDb();
+    var anime = type === 'anime' || cats.some(function (c) { return c[0] === 'anime'; });
+    var others = cats.filter(function (c) { return c[0] !== 'anime' && c[0] !== 'all'; });
+    var want = {};
+    others.forEach(function (c) { if (IMDB_GENRE[c[0]]) want[IMDB_GENRE[c[0]]] = 1; });
+    var low = ro[0] === 'low', gte = low ? 0 : +ro[2] * 10, lt = low ? 50 : 1000;
+    var out = [];
+    for (var i = 0; i < db2.length && out.length < 60; i++) {
+      var x = db2[i], rating = x[1], gs = x[4] ? x[4].split(',') : [];
+      if (type === 'movie' && x[3] !== 'm') continue;
+      if (type === 'series' && x[3] !== 's') continue;
+      if (low ? rating >= lt : rating < gte) continue;
+      if (anime && gs.indexOf('Animation') < 0) continue;
+      if (others.length && !gs.some(function (g) { return want[g]; })) continue;
+      out.push({ id: 'tt' + x[0], title: x[5], type: x[3] === 'm' ? 'movie' : 'series', year: x[2] ? String(x[2]) : '', date: '', imdbScore: (rating / 10).toFixed(1), src: 'imdb' });
+    }
+    if (low) out.sort(function (a, b) { return +a.imdbScore - +b.imdbScore; });
+    return out;
+  }
   function viewGenre(key, type) {
     type = type || 'all';
     var keys = String(key || '').split('+').filter(Boolean);
@@ -4129,7 +4157,7 @@ body.detail #nav { display: none; }
     // חזרה לקטגוריה שנטענה לאחרונה: מציגים מיד מהזיכרון, בלי מסך טעינה
     if (gc) showList(gc.list); else body.appendChild(h('div', { class: 'spin', text: 'טוען…' }));
     if (fresh) return;
-    var src = byImdb ? ratedList(mq, tq, ro) : Promise.all([mq ? tmList('/discover/movie', mq, 'movie', 4) : Promise.resolve([]), tq ? tmList('/discover/tv', tq, 'tv', 4) : Promise.resolve([])])
+    var src = byImdb ? imdbCatList(cats, type, ro) : Promise.all([mq ? tmList('/discover/movie', mq, 'movie', 4) : Promise.resolve([]), tq ? tmList('/discover/tv', tq, 'tv', 4) : Promise.resolve([])])
       .then(function (pr) {
         var a = pr[0], b = pr[1], list = [], seen = {};
         for (var i = 0; i < Math.max(a.length, b.length); i++) {
