@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="247"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="248"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -921,6 +921,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1007,7 +1008,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 247';
+  var APP_VERSION = '19.12.2026 גרסה 248';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2563,6 +2564,8 @@ body.detail #nav { display: none; }
     setView(root);
     paintResults();
     if (sr.type === 'person' && sr.q && !sr.people.length && !sr.loading) liveSearch(true);
+    // בלי טקסט: פותחים את החיפוש עם תוצאות פופולריות (אם יש מפתח TMDB)
+    if (!sr.q && sr.type !== 'person' && !sr.results.length && !sr.loading && tmKey() && db.settings.apiKey) liveSearch(true);
   }
 
   var searchTimer = null;
@@ -2947,7 +2950,7 @@ body.detail #nav { display: none; }
       return;
     }
     if (!sr.q && !sr.results.length && !sr.loading && !tmKey()) {
-      resWrap.appendChild(h('p', { class: 'muted', style: 'text-align:center;margin-top:24px', text: 'התוצאות יופיעו כאן תוך כדי הקלדה.' }));
+      resWrap.appendChild(h('div', { class: 'empty' }, h('b', { text: 'כדי לראות כאן תוצאות בלי לכתוב, צריך מפתח TMDB' }), h('p', { text: 'מפתח TMDB חינמי מוסיפים בהגדרות, בחלק של TMDB.' }), h('a', { class: 'btn primary', href: '#/settings' }, 'להגדרות')));
       return;
     }
     sr.results.filter(function (r) { return !isHidden(r); }).forEach(function (r) {
