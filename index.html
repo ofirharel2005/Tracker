@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="235"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="236"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -831,6 +831,12 @@ body.detail #nav { display: none; }
   #nav .navlogo img { width: 36px; height: 36px; border-radius: 9px; }
 }
 
+/* v236: בטלפון דירוג IMDb מוצג על הפוסטר בדף הסרט/הסדרה, והקוביה שבראש העמוד הוסרה */
+.hero .poster .imdbbadge { display: block; position: absolute; top: 6px; left: 6px; z-index: 2; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,.78); color: #f5c518; font-size: .7rem; font-weight: 800; white-space: nowrap; }
+@media (max-width: 899px) {
+  .imdbtile:not(.rtile) { display: none; }
+}
+
 </style>
 </head>
 <body>
@@ -843,6 +849,7 @@ body.detail #nav { display: none; }
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -960,7 +967,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 235';
+  var APP_VERSION = '19.12.2026 גרסה 236';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4606,7 +4613,10 @@ body.detail #nav { display: none; }
     }
     var provSlot = h('div', { class: 'provslot' });
     var contSlot = h('div', { class: 'contslot' });
-    var hero = h('div', { class: 'hero' }, poster(it),
+    // דירוג IMDb על הפוסטר (כמו במחשב), במקום הקוביה שבראש העמוד
+    var heroPoster = poster(it);
+    if (it.imdb) heroPoster.appendChild(h('div', { class: 'imdbbadge', text: 'IMDb ★ ' + it.imdb }));
+    var hero = h('div', { class: 'hero' }, heroPoster,
       h('div', { class: 'grow' }, h1el, engEl, facts,
         it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, heroRate, contSlot), provSlot);
     // ריבוע IMDb בפינה: לחיצה פותחת את הדף של הסרט/הסדרה ב-IMDb
