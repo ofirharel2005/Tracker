@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="293"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="294"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -532,18 +532,18 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
   .deskrate { bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); min-width: 78px; background: #2563eb; border: 0; color: #fff; font-size: .9rem; padding: 6px 16px; }
   .deskrate.has { color: #fff; }
 }
-.rflat { display: grid; grid-template-columns: repeat(20, 48px); gap: 4px; margin-bottom: 14px; }
-.rflat-c { width: 48px; min-height: 48px; border: 0; border-radius: 8px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; cursor: pointer; padding: 2px; }
+.rflat { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
+.rflat-c { width: 52px; min-height: 44px; border: 0; border-radius: 8px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font: inherit; cursor: pointer; padding: 2px; }
 .rflat-c.r-blank { background: rgba(127,127,127,.18); color: inherit; }
 .rflat-c b { font-size: .85rem; }
 .rf-n { font-size: .66rem; opacity: .85; }
 .rflat-h { margin: 12px 0 6px; font-size: .95rem; }
 /* בטלפון: אריחי הדירוגים קטנים יותר, כדי שיוצגו יותר פרקים במסך */
 @media (max-width: 899px) {
-  .rflat { grid-template-columns: repeat(20, 30px); gap: 3px; }
-  .rflat-c { width: 30px; min-height: 30px; border-radius: 6px; padding: 1px; }
-  .rflat-c b { font-size: .6rem; }
-  .rf-n { font-size: .5rem; }
+  .rflat { gap: 3px; }
+  .rflat-c { width: calc((100% - 27px) / 8); min-width: 0; min-height: 40px; border-radius: 6px; padding: 1px; }
+  .rflat-c b { font-size: .72rem; }
+  .rf-n { font-size: .52rem; }
   .rflat-h { font-size: .85rem; margin: 10px 0 4px; }
 }
 /* כל כרטיסי הספרייה באותו מבנה: IMDb בשורה משלו, וכפתורי הפרקים והדירוג תמיד באותה שורה */
@@ -978,6 +978,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1064,7 +1065,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 293';
+  var APP_VERSION = '19.12.2026 גרסה 294';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5320,16 +5321,17 @@ body.detail #nav { display: none; }
     var seasons = Object.keys(it.seasons || {}).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return n >= 1 && it.seasons[n] && it.seasons[n].length; }).sort(function (a, b) { return a - b; });
     var any = seasons.some(function (n) { return it.seasons[n].some(function (e) { return parseFloat(e.ir) > 0; }); });
     if (!any) return null;
-    // סדרה עם יותר מ-50 פרקים בעונה: הפרקים בשורות של 20 (אריחים). שאר הסדרות – הטבלה הרגילה
-    var longAnime = seasons.some(function (n) { return it.seasons[n].length > 50; });
-    if (longAnime) {
+    // כל הסדרות במבנה אחיד: כל עונה קבוצה של אריחי פרקים עם הממוצע שלה בכותרת
+    {
       var legendA = h('div', { class: 'rlegend' },
         h('span', { class: 'r-abs', text: 'מעולה במיוחד 9.7+' }), h('span', { class: 'r-awe', text: 'מצוין 9.0+' }),
         h('span', { class: 'r-gre', text: 'טוב מאוד 8.0+' }), h('span', { class: 'r-good', text: 'טוב 7.0+' }),
         h('span', { class: 'r-avg', text: 'בינוני 6.0+' }), h('span', { class: 'r-bad', text: 'חלש 5.0+' }), h('span', { class: 'r-gar', text: 'גרוע' }));
       var blocks = h('div', { class: 'rflat-wrap' });
       seasons.forEach(function (sn) {
-        blocks.appendChild(h('h4', { class: 'rflat-h', text: 'עונה ' + sn }));
+        var sv = it.seasons[sn].map(function (e) { return parseFloat(e.ir); }).filter(function (v) { return v > 0; });
+        var sm = sv.length ? (sv.reduce(function (a, b) { return a + b; }, 0) / sv.length).toFixed(1) : '';
+        blocks.appendChild(h('h4', { class: 'rflat-h', text: 'עונה ' + sn + (sm ? ' · ממוצע ' + sm : '') }));
         var grid = h('div', { class: 'rflat' });
         it.seasons[sn].slice().sort(function (x, y) { return x.e - y.e; }).forEach(function (e) {
           var v = parseFloat(e.ir), none = isNaN(v) || v <= 0;
@@ -5341,42 +5343,6 @@ body.detail #nav { display: none; }
       });
       return h('div', { class: 'rwrap' }, h('h3', { text: 'דירוג פרקים (IMDb)' }), legendA, missingNote(it, seasons), h('div', { class: 'rscroll' }, blocks));
     }
-    var maxE = 0;
-    seasons.forEach(function (n) { it.seasons[n].forEach(function (e) { if (e.e > maxE) maxE = e.e; }); });
-    var tbl = h('table', { class: 'rgrid' });
-    var head = h('tr', null, h('th', null));
-    seasons.forEach(function (n) { head.appendChild(h('th', { text: 'S' + n })); });
-    tbl.appendChild(h('thead', null, head));
-    var body = h('tbody');
-    for (var r = 1; r <= maxE; r++) {
-      (function (r) {
-        var row = h('tr', null, h('th', { text: 'E' + r }));
-        seasons.forEach(function (n) {
-          var e = (it.seasons[n] || []).filter(function (x) { return x.e === r; })[0];
-          var v = e ? parseFloat(e.ir) : NaN;
-          if (!e) row.appendChild(h('td', { class: 'r-blank' }));   // אין פרק כזה בעונה: תא ריק
-          else row.appendChild(h('td', {
-            class: (isNaN(v) || v <= 0 ? 'r-blank' : rateCls(v)) + ' rcell',
-            text: isNaN(v) || v <= 0 ? '' : v.toFixed(1),
-            onclick: function () { openSheet(function (close) { return epCard(it, n, r, e, close); }); }
-          }));
-        });
-        body.appendChild(row);
-      })(r);
-    }
-    var avg = h('tr', { class: 'ravg' }, h('th', { text: 'ממוצע' }));
-    seasons.forEach(function (n) {
-      var vals = it.seasons[n].map(function (e) { return parseFloat(e.ir); }).filter(function (v) { return v > 0; });
-      var m = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : NaN;
-      avg.appendChild(isNaN(m) ? h('td', { class: 'r-blank' }) : h('td', { class: rateCls(m), text: m.toFixed(1) }));
-    });
-    body.appendChild(avg);
-    tbl.appendChild(body);
-    var legend = h('div', { class: 'rlegend' },
-      h('span', { class: 'r-abs', text: 'מעולה במיוחד 9.7+' }), h('span', { class: 'r-awe', text: 'מצוין 9.0+' }),
-      h('span', { class: 'r-gre', text: 'טוב מאוד 8.0+' }), h('span', { class: 'r-good', text: 'טוב 7.0+' }),
-      h('span', { class: 'r-avg', text: 'בינוני 6.0+' }), h('span', { class: 'r-bad', text: 'חלש 5.0+' }), h('span', { class: 'r-gar', text: 'גרוע' }));
-    return h('div', { class: 'rwrap' }, h('h3', { text: 'דירוג פרקים (IMDb)' }), legend, missingNote(it, seasons), h('div', { class: 'rscroll' }, tbl));
   }
 
   // ---------- סנכרון בין מכשירים (GitHub Gist פרטי) ----------
