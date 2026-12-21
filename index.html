@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="284"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="285"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -969,6 +969,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1055,7 +1056,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 284';
+  var APP_VERSION = '19.12.2026 גרסה 285';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3672,8 +3673,8 @@ body.detail #nav { display: none; }
   function loadExtras(it, cb) {
     if (!tmKey()) return;
     var c = extrasMem[it.id] || extrasStore[it.id];
-    if (c && c.v === 11 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
-    var out = { v: 11, t: Date.now(), cast: [], trailer: '', cont: null, prov: null }, left = 3;
+    if (c && c.v === 12 && Date.now() - c.t < 2 * DAY) { extrasMem[it.id] = c; cb(c); return; }
+    var out = { v: 12, t: Date.now(), cast: [], trailer: '', cont: null, prov: null, studio: [] }, left = 4;
     function done() { if (--left === 0) { extrasMem[it.id] = out; extrasStore[it.id] = out; extrasSave(); } }
     tmFind(it).then(function (ref) {
       if (!ref) { cb(null); return; }
@@ -3704,6 +3705,10 @@ body.detail #nav { display: none; }
         })).then(function () { out.castReady = true; cb(out); });
       }).catch(function () { }).then(done);
       contInfo(kind, tid).catch(function () { return null; }).then(function (ci) { out.cont = ci; cb(out); done(); });
+      // חברות ההפקה (הסטודיו), לסרטים ולסדרות
+      tmGet('/' + kind + '/' + tid).then(function (j) {
+        out.studio = (j.production_companies || []).map(function (c) { return c.name || ''; }).filter(Boolean).slice(0, 2);
+      }).catch(function () { /* בלי סטודיו */ }).then(function () { cb(out); done(); });
       tmGet('/' + kind + '/' + tid + '/watch/providers').then(function (j) {
         var all = j.results || {}, il = all.IL || {};
         var pick = function (a) { return (a || []).map(function (p) { return { n: p.provider_name, l: p.logo_path || '' }; }); };
@@ -4953,6 +4958,7 @@ body.detail #nav { display: none; }
       if (he && he !== it.title) engEl.appendChild(h('bdi', { text: it.title }));
     }
     var provSlot = h('div', { class: 'provslot' });
+    var studioSlot = h('div');
     var contSlot = h('div', { class: 'contslot' });
     // דירוג IMDb על הפוסטר (כמו במחשב), במקום הקוביה שבראש העמוד
     var heroPoster = poster(it);
@@ -4961,7 +4967,7 @@ body.detail #nav { display: none; }
     var posterLink = h('a', { class: 'posterlink', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' }, heroPoster);
     var hero = h('div', { class: 'hero' }, posterLink,
       h('div', { class: 'grow' }, h1el, engEl, facts,
-        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, heroRate, contSlot), provSlot);
+        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, studioSlot, heroRate, contSlot), provSlot);
     // ריבוע IMDb בפינה: לחיצה פותחת את הדף של הסרט/הסדרה ב-IMDb
     var imdbTile = h('a', { class: 'imdbtile', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' },
       h('span', { class: 'imdbtile-l', text: 'IMDb' }), h('b', { text: it.imdb ? '★ ' + it.imdb : '—' }));
@@ -5004,8 +5010,9 @@ body.detail #nav { display: none; }
     root.appendChild(extrasBox);
     root.appendChild(eps);
     function paintExtras(x) {
-      clear(extrasBox); clear(provSlot); clear(contSlot);
+      clear(extrasBox); clear(provSlot); clear(contSlot); clear(studioSlot);
       if (!x) return;
+      if (x.studio && x.studio.length) studioSlot.appendChild(h('p', { class: 'muted', text: 'סטודיו: ' + x.studio.join(', ') }));
       // 'המשך' מוצג בתוך כרטיס הסרט, מתחת לדירוג האישי
       if (x.cont) contSlot.appendChild(h('div', { class: 'cont ' + x.cont.k }, h('b', { text: 'המשך' }), h('p', { text: x.cont.t })));
       // איפה לצפות: שורת לוגואים קטנה. במנוי קודם, ואם אין – להשכרה, ואם אין – לקנייה
