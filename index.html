@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="343"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="344"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -243,6 +243,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .tp { position: relative; }
 .tp .poster { width: 100%; border-radius: 14px; }
 .tw { position: absolute; inset-inline: 0; bottom: 0; padding: 18px 6px 6px; text-align: center; font-size: .72rem; font-weight: 700; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.78)); border-radius: 0 0 14px 14px; z-index: 2; }
+.tw.imdbtw { inset-inline-start: 8px; inset-inline-end: auto; top: 8px; bottom: auto; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.78); color: #f5c518; font-size: .75rem; font-weight: 800; white-space: nowrap; }
 .tm { position: absolute; inset-block-start: 6px; inset-inline-start: 6px; z-index: 2; font-size: .66rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); }
 .tt { margin-top: 6px; font-size: .84rem; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ts { font-size: .74rem; color: var(--muted); }
@@ -1060,6 +1061,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1146,7 +1149,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 343';
+  var APP_VERSION = '19.12.2026 גרסה 344';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4192,7 +4195,7 @@ body.detail #nav { display: none; }
         if (!en.isIntersecting) return;
         scoreIo.unobserve(en.target);
         var s = en.target.__sc; if (!s) return;
-        imdbOfItem(s.r).then(function (v) { if (v && s.el.isConnected) { s.el.textContent = '★ ' + v; s.el.hidden = false; } }).catch(function () { /* בלי ציון */ });
+        imdbOfItem(s.r).then(function (v) { if (v && s.el.isConnected) { s.el.textContent = 'IMDb ★ ' + v; s.el.classList.add('imdbtw'); s.el.hidden = false; } }).catch(function () { /* בלי ציון */ });
       });
     }, { rootMargin: '300px' }) : null;
     function nameOf(r) { return homeName(r); }
@@ -4212,8 +4215,8 @@ body.detail #nav { display: none; }
       var ttc = /^tt\d+$/.test(r.id) ? r.id : tmExt[r.id];
       var cachedI = ttc && imdbRC[ttc] && imdbRC[ttc][0] != null && Date.now() - imdbRC[ttc][1] < 7 * DAY ? imdbRC[ttc][0].toFixed(1) : '';
       var imdbNow = r.imdbScore || cachedI;
-      var when = imdbNow ? '★ ' + imdbNow : (r.date && Date.parse(r.date + 'T12:00:00') > Date.now() ? dateChip(r.date, true) : (r.year || ''));
-      var twEl = h('span', { class: 'tw', text: when });
+      var when = imdbNow ? 'IMDb ★ ' + imdbNow : (r.date && Date.parse(r.date + 'T12:00:00') > Date.now() ? dateChip(r.date, true) : (r.year || ''));
+      var twEl = h('span', { class: 'tw' + (imdbNow ? ' imdbtw' : ''), text: when });
       twEl.hidden = !when;
       var pimg = r.poster || spCache[r.id] || '';
       var tt = h('div', { class: 'tt' }, h('bdi', { text: nameOf(r) }));
