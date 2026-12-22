@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="318"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="319"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1030,6 +1030,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1116,7 +1117,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 318';
+  var APP_VERSION = '19.12.2026 גרסה 319';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1504,7 +1505,14 @@ body.detail #nav { display: none; }
     if (!ref || ref.k !== 'tv') { it.tmLast = 'לא נמצאה סדרה ב-TMDB (' + (ref ? ref.k : 'אין תוצאה') + ')'; return false; }
     var d = await tmGet('/tv/' + ref.id);
     var mx = 0, cnts = {}; (d.seasons || []).forEach(function (x) { if (x.season_number > mx) mx = x.season_number; if (x.season_number >= 1) cnts[x.season_number] = x.episode_count || 0; });
-    it.tmLast = 'TMDB ' + ref.id + ': ' + (d.seasons || []).length + ' רשומות עונה, מקסימום ' + mx;
+    // TMDB לפעמים לא מציין ברשימה עונות שכן יש להן פרקים: בודקים את העונות שאחרי המקסימום
+    var probed = 0;
+    for (var k = mx + 1; k <= mx + 4; k++) {
+      var sj = await tmGet('/tv/' + ref.id + '/season/' + k).catch(function () { return null; });
+      if (!sj || !sj.episodes || !sj.episodes.length) break;
+      cnts[k] = sj.episodes.length; mx = k; probed++;
+    }
+    it.tmLast = 'TMDB ' + ref.id + ': ' + (d.seasons || []).length + ' רשומות עונה, מקסימום ' + (mx - probed) + (probed ? ', ונמצאו ' + probed + ' עונות נוספות' : '');
     var chg = false;
     if (JSON.stringify(cnts) !== JSON.stringify(it.seasonCounts || {})) { it.seasonCounts = cnts; chg = true; }
     if (mx && mx !== it.totalSeasons) { it.totalSeasons = mx; chg = true; }
