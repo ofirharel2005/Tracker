@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="337"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="338"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1052,6 +1052,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1138,7 +1140,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 337';
+  var APP_VERSION = '19.12.2026 גרסה 338';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5386,7 +5388,7 @@ body.detail #nav { display: none; }
     var r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key },
-      body: JSON.stringify({ model: 'openai/gpt-oss-120b', max_tokens: 1200, temperature: 0.6, messages: messages })
+      body: JSON.stringify({ model: 'openai/gpt-oss-120b', max_tokens: 700, temperature: 0.6, messages: messages })
     });
     if (!r.ok) {
       var msg = (r.status === 400 || r.status === 401 || r.status === 403) ? 'המפתח לא תקין או לא מאושר' : (r.status === 429 ? 'הגעת למגבלה של הגרסה החינמית, נסה שוב בעוד קצת' : 'שגיאה ' + r.status);
@@ -5411,11 +5413,13 @@ body.detail #nav { display: none; }
   var STAT_HE = { want: 'ברשימה לראות', watching: 'צופה כרגע', watched: 'ראיתי', dropped: 'נטשתי' };
   function libContext() {
     var lines = [];
-    Object.keys(db.items || {}).map(function (k) { return db.items[k]; }).slice(0, 200).forEach(function (it) {
-      var bits = [(it.title || '') + (it.year ? ' (' + it.year + ')' : ''), it.type === 'series' ? 'סדרה' : 'סרט'];
+    var all = Object.keys(db.items || {}).map(function (k) { return db.items[k]; }).filter(function (it) { return it && it.status !== 'want'; });
+    all.sort(function (a, b) { return (b.rating || 0) - (a.rating || 0); });
+    all.slice(0, 80).forEach(function (it) {
+      var bits = [(it.title || ''), it.type === 'series' ? 'סדרה' : 'סרט'];
       if (it.status && STAT_HE[it.status]) bits.push(STAT_HE[it.status]);
-      if (it.rating > 0 && it.rating < 11) bits.push('דירוג שלי ' + it.rating);
-      if (it.type === 'series') { var sl = lastSeenLabel(it); if (sl) bits.push('ראיתי עד: ' + sl); }
+      if (it.rating > 0 && it.rating < 11) bits.push('דירוג ' + it.rating);
+      if (it.type === 'series') { var sl = lastSeenLabel(it); if (sl) bits.push('עד: ' + sl); }
       lines.push('- ' + bits.join(' | '));
     });
     return lines.length ? lines.join('\n') : '(הספרייה ריקה)';
@@ -5466,7 +5470,7 @@ body.detail #nav { display: none; }
       chatHist.push({ role: 'user', content: q });
       chatHist.push({ role: 'assistant', content: 'חושב...' });
       paint();
-      var msgs = [{ role: 'system', content: chatSystem() }].concat(chatHist.slice(0, -1).slice(-20).map(function (m) { return { role: m.role, content: m.content }; }));
+      var msgs = [{ role: 'system', content: chatSystem() }].concat(chatHist.slice(0, -1).slice(-6).map(function (m) { return { role: m.role, content: m.content }; }));
       groqRequest(msgs).then(function (txt) { chatHist[chatHist.length - 1].content = txt; })
         .catch(function (e) { chatHist[chatHist.length - 1].content = 'לא הצלחתי: ' + (e && e.message ? e.message : e); })
         .then(function () { busy = false; sendBtn.disabled = false; paint(); input.focus(); });
