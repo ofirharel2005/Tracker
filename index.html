@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="317"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="318"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1029,6 +1029,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1115,7 +1116,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 317';
+  var APP_VERSION = '19.12.2026 גרסה 318';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1500,9 +1501,10 @@ body.detail #nav { display: none; }
   async function tmSeasonCount(it) {
     if (!tmKey() || it.type !== 'series') return false;
     var ref = await tmFind(it);
-    if (!ref || ref.k !== 'tv') return false;
+    if (!ref || ref.k !== 'tv') { it.tmLast = 'לא נמצאה סדרה ב-TMDB (' + (ref ? ref.k : 'אין תוצאה') + ')'; return false; }
     var d = await tmGet('/tv/' + ref.id);
     var mx = 0, cnts = {}; (d.seasons || []).forEach(function (x) { if (x.season_number > mx) mx = x.season_number; if (x.season_number >= 1) cnts[x.season_number] = x.episode_count || 0; });
+    it.tmLast = 'TMDB ' + ref.id + ': ' + (d.seasons || []).length + ' רשומות עונה, מקסימום ' + mx;
     var chg = false;
     if (JSON.stringify(cnts) !== JSON.stringify(it.seasonCounts || {})) { it.seasonCounts = cnts; chg = true; }
     if (mx && mx !== it.totalSeasons) { it.totalSeasons = mx; chg = true; }
@@ -5007,6 +5009,7 @@ body.detail #nav { display: none; }
       var sel = selSeason[it.id] || defaultSeason();
       if (sel > total) sel = 1;
       var chips = h('div', { class: 'seasons' });
+      if (it.type === 'series' && total <= 1 && it.tmLast) eps.appendChild(h('div', { class: 'muted', dir: 'rtl', style: 'font-size:.8rem', text: 'בדיקת עונות: ' + it.tmLast }));
       for (var n = 1; n <= total; n++) (function (n) {
         var s = it.seasons[n];
         var done = s && s.length && s.every(function (e) { return (it.ep[n + 'x' + e.e] || {}).s; });
@@ -5249,7 +5252,7 @@ body.detail #nav { display: none; }
     if (it.type === 'series' && isAnimeItem(it)) loadFiller(it).then(function (fr) { if (fr && fr.f && t === token && document.body.contains(eps)) { fillData = fr; paintEps(); } }).catch(function () { /* בלי פילרים */ });
     if (it.type === 'series') {
       ensureEpImages(it.id, it.title).then(function (got) { if (got && document.body.contains(eps)) paintEps(); });
-      tmSeasonCount(it).then(function (ch) { if (ch && document.body.contains(eps)) paintEps(); }).catch(function () { /* נשארים עם OMDb */ });
+      tmSeasonCount(it).then(function (ch) { if (ch && document.body.contains(eps)) paintEps(); else if (!ch && document.body.contains(eps)) paintEps(); }).catch(function (e) { it.tmLast = 'שגיאה: ' + (e && e.message ? e.message : e); if (document.body.contains(eps)) paintEps(); });
     }
   }
 
