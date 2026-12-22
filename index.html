@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="309"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="310"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1021,6 +1021,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1107,7 +1108,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 309';
+  var APP_VERSION = '19.12.2026 גרסה 310';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3266,6 +3267,7 @@ body.detail #nav { display: none; }
   var spQueue = [], spRun = false;
   // הפוסטרים נטענים כמה במקביל (עד 6), כך שרשימה לא מחכה כרטיס אחרי כרטיס
   var spActive = 0;
+  var epsRepaint = {};
   var spHold = 0; // עד מתי לא מביאים פוסטרים (כשנפתח עמוד סרט/סדרה, שהפרקים יקבלו את החיבור קודם)
   function spFetch(r, apply) {
     spQueue.push([r, apply]);
@@ -4944,6 +4946,7 @@ body.detail #nav { display: none; }
 
     function fillCnt(sn, season) { var n = 0; if (!fillData) return 0; season.forEach(function (e) { var t = fillTag(sn, e.e); if (t && t.k === 'f') n++; }); return n; }
     function paintEps() {
+      epsRepaint[it.id] = paintEps; // תמיד מציירים את רשימת הפרקים הנוכחית (גם אם העמוד נבנה מחדש)
       var oldChips = eps.querySelector('.seasons'), keepX = oldChips ? oldChips.scrollLeft : 0, keepY = window.pageYOffset;
       clear(eps);
       if (it.type !== 'series') return;
@@ -4990,7 +4993,7 @@ body.detail #nav { display: none; }
             seasonErr[key] = errText(e);
           }).then(function () {
             seasonBusy[key] = false;
-            if (document.body.contains(eps)) paintEps();
+            var rp = epsRepaint[it.id]; if (rp) rp();
           });
         }
         return;
