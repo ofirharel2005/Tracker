@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="345"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="346"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1066,6 +1066,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1152,7 +1153,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 345';
+  var APP_VERSION = '19.12.2026 גרסה 346';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5428,7 +5429,9 @@ body.detail #nav { display: none; }
     'ענה בצורה ברורה וקצרה, בלי טבלאות ובלי כוכביות או סימוני markdown. ' +
     'אם השאלה לא ברורה, שאל שאלת הבהרה אחת. ' +
     'אם אינך בטוח בעובדה, כתוב שאינך בטוח ואל תמציא שמות, שנים או עלילה. ' +
-    'אם השאלה עלולה לחשוף ספוילרים, שאל קודם אם המשתמש כבר צפה.';
+    'אם השאלה עלולה לחשוף ספוילרים, שאל קודם אם המשתמש כבר צפה. ' +
+    'אם המשתמש כותב "עוד" או מבקש עוד המלצות, תן רק כותרות חדשות שלא הופיעו קודם בשיחה, ואל תחזור על אף כותרת שכבר הוזכרה. ' +
+    'אם אינך מכיר מספיק כותרות שמתאימות, אמור זאת במקום להמציא.';
   var CHAT_KEY = 'watchlist-chat';
   var chatHist = [];
   try { chatHist = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]'); if (!Array.isArray(chatHist)) chatHist = []; chatHist = chatHist.filter(function (m) { return m && m.content !== 'חושב...'; }); } catch (e) { chatHist = []; }
@@ -5493,7 +5496,7 @@ body.detail #nav { display: none; }
       chatHist.push({ role: 'user', content: q });
       chatHist.push({ role: 'assistant', content: 'חושב...' });
       paint();
-      var msgs = [{ role: 'system', content: chatSystem() }].concat(chatHist.slice(0, -1).slice(-6).map(function (m) { return { role: m.role, content: m.content }; }));
+      var msgs = [{ role: 'system', content: chatSystem() }].concat(chatHist.slice(0, -1).slice(-10).map(function (m) { return { role: m.role, content: m.content }; }));
       groqRequest(msgs).then(function (txt) { chatHist[chatHist.length - 1].content = txt; })
         .catch(function (e) { chatHist[chatHist.length - 1].content = 'לא הצלחתי: ' + (e && e.message ? e.message : e); })
         .then(function () { busy = false; sendBtn.disabled = false; paint(); input.focus(); });
