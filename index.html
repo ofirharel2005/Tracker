@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="312"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="313"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1024,6 +1024,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1110,7 +1111,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 312';
+  var APP_VERSION = '19.12.2026 גרסה 313';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5044,6 +5045,18 @@ body.detail #nav { display: none; }
     var facts = h('div', { class: 'facts' }, h('span', { text: it.type === 'series' ? 'סדרה' : 'סרט' }));
     if (it.year) facts.appendChild(h('span', { text: it.year }));
     if (it.runtime) facts.appendChild(h('span', { text: runtimeHe(it.runtime) }));
+    // מספר הפרקים של סדרה: נשלף מ-TMDB ונשמר בזיכרון לביקור הבא
+    if (it.type === 'series') {
+      var epCountEl = h('span', { text: '' });
+      facts.appendChild(epCountEl);
+      var setEpCount = function (n) { epCountEl.textContent = n === 1 ? 'פרק אחד' : n === 2 ? 'שני פרקים' : n + ' פרקים'; };
+      if (epCountCache[it.id]) setEpCount(epCountCache[it.id]);
+      else if (tmKey()) {
+        tmFind(it).then(function (ref) { return ref && ref.k === 'tv' ? tmGet('/tv/' + ref.id) : null; })
+          .then(function (show) { var n = show && parseInt(show.number_of_episodes, 10); if (n) { epCountCache[it.id] = n; setEpCount(n); } })
+          .catch(function () { /* בלי מספר פרקים */ });
+      }
+    }
     // דירוג IMDb מוצג על הפוסטר, לכן לא מופיע גם בשורת הפרטים
     var h1el = h('h1', null, h('bdi', { text: dispTitle(it) }));
     var engEl = h('div', { class: 'muted', style: 'margin:-4px 0 8px' });
@@ -5378,6 +5391,7 @@ body.detail #nav { display: none; }
   }
   // גיבור עמוד הדירוגים: תמונת רקע של הסדרה, דירוג, שנים, סטודיו וז'אנרים (נשלף פעם אחת לכל סדרה)
   var heroCache = {};
+  var epCountCache = {};
   async function heroData(it) {
     if (heroCache[it.id]) return heroCache[it.id];
     var out = { backdrop: '', rating: '', votes: '', years: '', studio: '', genres: [] };
