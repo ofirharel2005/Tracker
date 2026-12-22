@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="333"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="334"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -906,8 +906,10 @@ body.detail #nav { display: none; }
   <a href="#/library" data-tab="lib"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>הספרייה</span></a>
   <a href="#/search" data-tab="search"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>חיפוש</span></a>
   <a href="#/lists" data-tab="lists"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>רשימות</span></a>
+  <a href="#/chat" data-tab="chat"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4v-4H4z"/></svg><span>צ'אט</span></a>
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1131,7 +1133,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 333';
+  var APP_VERSION = '19.12.2026 גרסה 334';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1853,12 +1855,13 @@ body.detail #nav { display: none; }
     document.body.classList.toggle('detail', page === 'i');
     // יוצאים מהחיפוש (לדף אחר, שאינו פרט של סרט או סדרה): מאפסים אותו, כדי שהחיפוש הבא יתחיל נקי
     if (page !== 'search' && page !== 'i') resetSearch();
-    var tab = page === '' ? 'home' : page === 'library' ? 'lib' : (page === 'search' || page === 'settings' || page === 'seasonal') ? page : page === 'p' ? 'search' : page === 'lists' ? 'lists' : '';
+    var tab = page === '' ? 'home' : page === 'library' ? 'lib' : (page === 'search' || page === 'settings' || page === 'seasonal' || page === 'chat') ? page : page === 'p' ? 'search' : page === 'lists' ? 'lists' : '';
     [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('on', a.getAttribute('data-tab') === tab); });
     if (page === 'i' && parts[3] === 'ratings') viewRatings(decodeURIComponent(parts[2] || ''), token);
     else if (page === 'i') viewDetail(decodeURIComponent(parts[2] || ''), token);
     else if (page === 'search') viewSearch();
     else if (page === 'settings') viewSettings();
+    else if (page === 'chat') viewChat();
     else if (page === 'seasonal') viewSeasonal();
     else if (page === 'genre') viewGenre(parts[2] || '', parts[3] || 'all');
     else if (page === 'stats') viewStats();
@@ -5372,9 +5375,48 @@ body.detail #nav { display: none; }
     });
     return best ? 'עונה ' + best[0] + ', פרק ' + best[1] : '';
   }
-  async function askClaude(it, question) {
+  async function groqChat(sys, question) {
     var key = String(db.settings.groqKey || '').trim();
     if (!key) throw new Error('אין מפתח Groq בהגדרות');
+    var r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key },
+      body: JSON.stringify({ model: 'llama-3.3-70b-versatile', max_tokens: 700, messages: [{ role: 'system', content: sys }, { role: 'user', content: question }] })
+    });
+    if (!r.ok) { var msg = (r.status === 400 || r.status === 401 || r.status === 403) ? 'המפתח לא תקין או לא מאושר' : (r.status === 429 ? 'הגעת למגבלה של הגרסה החינמית, נסה שוב בעוד קצת' : 'שגיאה ' + r.status); throw new Error(msg); }
+    var j = await r.json();
+    var txt = (((j.choices || [])[0] || {}).message || {}).content || '';
+    return String(txt).trim() || 'לא התקבלה תשובה';
+  }
+  function viewChat() {
+    var root = h('div', { class: 'view' });
+    setView(root);
+    root.appendChild(h('h1', { text: "צ'אט על סדרות וסרטים" }));
+    root.appendChild(h('p', { class: 'muted', text: 'שאל כל שאלה על סדרות וסרטים: המלצות, הסברים, מי משחק במה, ומה ההבדל בין שתי סדרות.' }));
+    if (!String(db.settings.groqKey || '').trim()) {
+      root.appendChild(h('div', { class: 'card warn' }, h('b', { text: 'צריך מפתח Groq' }), h('p', { class: 'muted', text: 'מפתח Groq חינמי מוסיפים בהגדרות, בכרטיס של הצ\'אט.' }), h('a', { class: 'btn primary', href: '#/settings' }, 'להגדרות')));
+      return;
+    }
+    var sys = 'אתה עוזר שעונה בעברית רשמית וברורה על שאלות בנושא סדרות טלוויזיה, סרטים ואנימה. ' +
+      'אם השאלה דורשת מידע עדכני או שאינך בטוח בעובדה, כתוב שאינך בטוח ואל תמציא. ' +
+      'אם השאלה עלולה לחשוף ספוילרים, שאל קודם אם המשתמש כבר צפה.';
+    var out = h('div', { dir: 'rtl', style: 'white-space:pre-wrap;margin:12px 0;line-height:1.6' });
+    var input = h('input', { type: 'text', dir: 'rtl', placeholder: 'שאל על סדרה, סרט או אנימה...', autocomplete: 'off', style: 'width:100%' });
+    var busy = false;
+    function ask() {
+      var q = input.value.trim();
+      if (busy || !q) return;
+      busy = true; out.textContent = 'חושב...';
+      groqChat(sys, q).then(function (txt) { out.textContent = txt; })
+        .catch(function (e) { out.textContent = 'לא הצלחתי: ' + (e && e.message ? e.message : e); })
+        .then(function () { busy = false; });
+    }
+    input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ask(); } });
+    root.appendChild(h('div', { class: 'row', style: 'gap:8px;margin-top:12px' }, input, h('button', { class: 'btn primary', onclick: ask }, 'שלח')));
+    root.appendChild(out);
+  }
+  async function askClaude(it, question) {
+    if (!String(db.settings.groqKey || '').trim()) throw new Error('אין מפתח Groq בהגדרות');
     var seen = it.type === 'series' ? lastSeenLabel(it) : '';
     var sys = 'אתה עוזר שעונה בעברית רשמית וברורה על סדרה או סרט. ' +
       'השם: ' + (it.title || '') + '. שנה: ' + (it.year || 'לא ידוע') + '. ' +
@@ -5382,15 +5424,7 @@ body.detail #nav { display: none; }
       (it.plot ? 'תקציר ידוע: ' + it.plot + '. ' : '') +
       (seen ? 'המשתמש צפה עד: ' + seen + '. אל תגלה שום דבר מעבר לזה, כולל הסוף. ' : 'אם לא ידוע מה המשתמש צפה, אל תגלה ספוילרים על הסוף. ') +
       'אם אינך בטוח בעובדה, כתוב שאינך בטוח.';
-    var r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key },
-      body: JSON.stringify({ model: 'llama-3.3-70b-versatile', max_tokens: 700, messages: [{ role: 'system', content: sys }, { role: 'user', content: question }] })
-    });
-    if (!r.ok) { var msg = (r.status === 400 || r.status === 403) ? 'המפתח לא תקין או לא מאושר' : (r.status === 429 ? 'הגעת למגבלה של הגרסה החינמית, נסה שוב בעוד קצת' : 'שגיאה ' + r.status); throw new Error(msg); }
-    var j = await r.json();
-    var txt = (((j.choices || [])[0] || {}).message || {}).content || '';
-    return String(txt).trim() || 'לא התקבלה תשובה';
+    return groqChat(sys, question);
   }
   function aiChatBox(it) {
     var box = h('div', { class: 'card', style: 'margin-top:20px' });
