@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="314"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="315"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1026,6 +1026,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1112,7 +1113,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 314';
+  var APP_VERSION = '19.12.2026 גרסה 315';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1607,9 +1608,11 @@ body.detail #nav { display: none; }
   }
   // כמה פרקים יש בסך הכל: רק כשהמספר מלא ואמין (לא כשנטענו רק חלק מהעונות)
   function totalEps(it) {
-    var t = epInfo(it).total;
+    var partial = it.tmdbSeasons && it.totalSeasons && Object.keys(it.seasons || {}).length < it.totalSeasons;
+    var t = partial ? 0 : epInfo(it).total;
+    // כשלא כל העונות נטענו, לוקחים את הסך מ-TMDB
+    if (!t) t = epCountCache[it.id] || 0;
     if (!t) return 0;
-    if (it.tmdbSeasons && it.totalSeasons && Object.keys(it.seasons || {}).length < it.totalSeasons) return 0;
     if (countSeen(it) > t) return 0;
     return t;
   }
@@ -1655,6 +1658,23 @@ body.detail #nav { display: none; }
 
   // ---------- ניווט ----------
   var token = 0, curHash = '', scrolls = {};
+  // מספר הפרקים הכולל של סדרות, מ-TMDB, שמור בטלפון כדי שלא ינסה שוב בכל פתיחה
+  var epCountCache = (function () { try { return JSON.parse(localStorage.getItem('watchlist-epc') || '{}') || {}; } catch (e) { return {}; } })();
+  var epCountPending = {}, epCountTimer = null;
+  function loadEpCount(it, done) {
+    if (epCountCache[it.id] || epCountPending[it.id] || !tmKey()) return;
+    epCountPending[it.id] = 1;
+    tmFind(it).then(function (ref) { return ref && ref.k === 'tv' ? tmGet('/tv/' + ref.id) : null; })
+      .then(function (show) {
+        var n = show && parseInt(show.number_of_episodes, 10);
+        if (!n) return;
+        epCountCache[it.id] = n;
+        try { localStorage.setItem('watchlist-epc', JSON.stringify(epCountCache)); } catch (e) { /* בלי שמירה, לא נורא */ }
+        if (done) { clearTimeout(epCountTimer); epCountTimer = setTimeout(done, 300); }
+      })
+      .catch(function () { /* בלי מספר פרקים */ })
+      .then(function () { delete epCountPending[it.id]; });
+  }
   var lib = { status: 'all', type: 'all', sort: 'rating', q: '', view: 'grid', showF: false, genre: 'all', decade: 'all', myMin: 0, imdbMin: 0 };
   var selSeason = {};
 
@@ -2114,6 +2134,7 @@ body.detail #nav { display: none; }
     var airing = isSeries && /[–-]\s*$/.test(String(it.year || ''));
     var pct = 0, cnt;
     if (isSeries) {
+      if (!epCountCache[it.id]) loadEpCount(it, repaint);
       var tot = totalEps(it);
       if (tot) pct = Math.min(100, Math.round(seen / tot * 100));
       else if (it.status === 'watched') pct = 100;
@@ -5055,17 +5076,13 @@ body.detail #nav { display: none; }
     var facts = h('div', { class: 'facts' }, h('span', { text: it.type === 'series' ? 'סדרה' : 'סרט' }));
     if (it.year) facts.appendChild(h('span', { text: it.year }));
     if (it.runtime) facts.appendChild(h('span', { text: runtimeHe(it.runtime) }));
-    // מספר הפרקים של סדרה: נשלף מ-TMDB ונשמר בזיכרון לביקור הבא
+    // מספר הפרקים של סדרה: נשלף מ-TMDB ונשמר בטלפון
     if (it.type === 'series') {
       var epCountEl = h('span', { text: '' });
       facts.appendChild(epCountEl);
-      var setEpCount = function (n) { epCountEl.textContent = n === 1 ? 'פרק אחד' : n === 2 ? 'שני פרקים' : n + ' פרקים'; };
-      if (epCountCache[it.id]) setEpCount(epCountCache[it.id]);
-      else if (tmKey()) {
-        tmFind(it).then(function (ref) { return ref && ref.k === 'tv' ? tmGet('/tv/' + ref.id) : null; })
-          .then(function (show) { var n = show && parseInt(show.number_of_episodes, 10); if (n) { epCountCache[it.id] = n; setEpCount(n); } })
-          .catch(function () { /* בלי מספר פרקים */ });
-      }
+      var paintEpCount = function () { var n = epCountCache[it.id]; if (n) epCountEl.textContent = n === 1 ? 'פרק אחד' : n === 2 ? 'שני פרקים' : n + ' פרקים'; };
+      paintEpCount();
+      loadEpCount(it, paintEpCount);
     }
     // דירוג IMDb מוצג על הפוסטר, לכן לא מופיע גם בשורת הפרטים
     var h1el = h('h1', null, h('bdi', { text: dispTitle(it) }));
@@ -5401,7 +5418,6 @@ body.detail #nav { display: none; }
   }
   // גיבור עמוד הדירוגים: תמונת רקע של הסדרה, דירוג, שנים, סטודיו וז'אנרים (נשלף פעם אחת לכל סדרה)
   var heroCache = {};
-  var epCountCache = {};
   async function heroData(it) {
     if (heroCache[it.id]) return heroCache[it.id];
     var out = { backdrop: '', rating: '', votes: '', years: '', studio: '', genres: [] };
