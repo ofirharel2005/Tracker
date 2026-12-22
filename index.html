@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="326"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="327"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1038,6 +1038,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1124,7 +1125,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 326';
+  var APP_VERSION = '19.12.2026 גרסה 327';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1468,8 +1469,10 @@ body.detail #nav { display: none; }
         if (tmKey()) {
           try {
             var refT = await tmFind(it);
+            if (!refT || refT.k !== 'tv') it.nameLast = 'שמות: לא נמצאה הסדרה ב-TMDB';
             if (refT && refT.k === 'tv') {
               var sjT = await tmGet('/tv/' + refT.id + '/season/' + n);
+              it.nameLast = 'שמות מ-TMDB לעונה ' + n + ': ' + ((sjT.episodes || []).length) + ' פרקים';
               var byNum = {};
               (sjT.episodes || []).forEach(function (e) { byNum[e.episode_number] = e; });
               it.seasons[n] = baseI.map(function (o) {
@@ -1479,7 +1482,7 @@ body.detail #nav { display: none; }
                 return { e: o.e, t: nm, d: te.air_date || o.d || '', ir: o.ir || '', im: te.still_path ? 'https://image.tmdb.org/t/p/w300' + te.still_path : (o.im || '') };
               });
             }
-          } catch (e) { /* בלי שמות מ-TMDB, נשארים עם המספרים מ-IMDb */ }
+          } catch (e) { it.nameLast = 'שמות: שגיאה ' + (e && e.message ? e.message : e); }
         }
         seaStore(it, n, it.seasons[n], false);
         if (db.items[it.id]) save();
@@ -5083,6 +5086,7 @@ body.detail #nav { display: none; }
       if (sel > total) sel = 1;
       var chips = h('div', { class: 'seasons' });
       if (it.type === 'series' && total <= 1 && it.tmLast) eps.appendChild(h('div', { class: 'muted', dir: 'rtl', style: 'font-size:.8rem', text: 'בדיקת עונות: ' + it.tmLast }));
+      if (it.type === 'series' && it.nameLast && (it.seasons[sel] || []).some(function (x) { return /^פרק \d+$/.test(x.t || ''); })) eps.appendChild(h('div', { class: 'muted', dir: 'rtl', style: 'font-size:.8rem', text: 'בדיקת שמות: ' + it.nameLast }));
       for (var n = 1; n <= total; n++) (function (n) {
         var s = it.seasons[n];
         var done = s && s.length && s.every(function (e) { return (it.ep[n + 'x' + e.e] || {}).s; });
