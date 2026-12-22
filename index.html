@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="315"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="316"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1027,6 +1027,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1113,7 +1114,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 315';
+  var APP_VERSION = '19.12.2026 גרסה 316';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1591,9 +1592,24 @@ body.detail #nav { display: none; }
         h('button', { class: 'btn grow', onclick: function () { db.settings.backupSnooze = now() + 2 * 86400000; save(); box.remove(); } }, 'אחר כך')));
     return box;
   }
+  // רשימת הפרקים האמיתיים של הסדרה (עונות רגילות בלבד), רק כשכל העונות נטענו. אחרת null
+  function validEpSet(it) {
+    var m = epMeta[it.id], list = [];
+    if (m && m.e && m.e.length && !it.tmdbSeasons) list = m.e.map(function (e) { return [e[0], e[1]]; });
+    else if (it.seasons) Object.keys(it.seasons).forEach(function (sn) { (it.seasons[sn] || []).forEach(function (e) { list.push([parseInt(sn, 10), e.e]); }); });
+    if (!list.length) return null;
+    if (it.tmdbSeasons && it.totalSeasons && Object.keys(it.seasons || {}).length < it.totalSeasons) return null;
+    var set = {};
+    list.forEach(function (e) { if (e[0] > 0) set[e[0] + 'x' + e[1]] = 1; });
+    return set;
+  }
+  // סופרים רק פרקים שנשמרו ושבאמת קיימים בסדרה (מסננים סימונים ישנים או של עונות מיוחדות)
   function countSeen(it) {
-    var ep = it.ep || {};
-    return Object.keys(ep).filter(function (k) { return ep[k].s; }).length;
+    var ep = it.ep || {}, set = validEpSet(it);
+    var n = Object.keys(ep).filter(function (k) { return ep[k].s && (!set || set[k]); }).length;
+    var cap = epCountCache[it.id];
+    if (!set && cap && n > cap) n = cap;
+    return n;
   }
   function setEp(it, key, patch) {
     ensureItem(it);
