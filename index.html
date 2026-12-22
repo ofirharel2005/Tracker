@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="306"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="307"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1018,6 +1018,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1104,7 +1105,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 306';
+  var APP_VERSION = '19.12.2026 גרסה 307';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3430,7 +3431,11 @@ body.detail #nav { display: none; }
         es.forEach(function (en) {
           if (!en.isIntersecting) return;
           io.unobserve(en.target);
-          var r = en.target.__r; if (!r || r.poster || spCache[r.id] || spTried[r.id] || !/^tt\d+$/.test(r.id) || (!db.settings.apiKey && !tmKey())) return;
+          var r = en.target.__r; if (!r) return;
+          // פוסטר שכבר נשמר (למשל מטעינה קודמת של אותה קטגוריה) - מציירים אותו לכרטיס הזה
+          var cachedP = !r.poster && spCache[r.id];
+          if (cachedP) { var cb = en.target.querySelector('.tp'); if (cb && !cb.querySelector('.poster img')) { var cim = h('img', { src: cachedP, alt: '', referrerpolicy: 'no-referrer' }); cim.addEventListener('error', function () { cim.remove(); }); cb.querySelector('.poster').appendChild(cim); } return; }
+          if (r.poster || spTried[r.id] || !/^tt\d+$/.test(r.id) || (!db.settings.apiKey && !tmKey())) return;
           spFetch(r, function (p) { if (!p) return; var box = en.target.querySelector('.tp'); if (box && !box.querySelector('img')) { var im = h('img', { src: p, alt: '', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); box.querySelector('.poster').appendChild(im); } });
         });
       }, { rootMargin: '400px' }) : null;
