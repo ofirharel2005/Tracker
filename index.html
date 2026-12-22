@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="328"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="329"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1040,6 +1040,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1126,7 +1127,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 328';
+  var APP_VERSION = '19.12.2026 גרסה 329';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1473,13 +1474,22 @@ body.detail #nav { display: none; }
             if (!refT || refT.k !== 'tv') it.nameLast = 'שמות: לא נמצאה הסדרה ב-TMDB';
             if (refT && refT.k === 'tv') {
               var sjT = await tmGet('/tv/' + refT.id + '/season/' + n);
-              it.nameLast = 'שמות מ-TMDB לעונה ' + n + ': ' + ((sjT.episodes || []).length) + ' פרקים';
+              var isPh = function (x) { return !x || /^(episode|פרק)\s*\d+$/i.test(x); };
               var byNum = {};
               (sjT.episodes || []).forEach(function (e) { byNum[e.episode_number] = e; });
+              // שמות חסרים בעברית: לוקחים מ-TMDB באנגלית, כי שם באנגלית עדיף על "פרק N"
+              var missing = (sjT.episodes || []).some(function (e) { return isPh(e.name); });
+              var enByNum = {};
+              if (missing) {
+                var enSj = await tmGet('/tv/' + refT.id + '/season/' + n, 'language=en-US').catch(function () { return null; });
+                ((enSj && enSj.episodes) || []).forEach(function (e) { enByNum[e.episode_number] = e; });
+              }
+              it.nameLast = 'שמות מ-TMDB לעונה ' + n + ': ' + ((sjT.episodes || []).length) + ' פרקים, בלי שם בעברית: ' + (sjT.episodes || []).filter(function (e) { return isPh(e.name); }).length + (missing ? ', נלקחו שמות באנגלית' : '');
               it.seasons[n] = baseI.map(function (o) {
                 var te = byNum[o.e];
                 if (!te) return o;
-                var nm = te.name && !/^(episode|פרק)\s*\d+$/i.test(te.name) ? te.name : o.t;
+                var en = enByNum[o.e];
+                var nm = !isPh(te.name) ? te.name : (en && !isPh(en.name) ? en.name : o.t);
                 return { e: o.e, t: nm, d: te.air_date || o.d || '', ir: o.ir || '', im: te.still_path ? 'https://image.tmdb.org/t/p/w300' + te.still_path : (o.im || '') };
               });
             }
