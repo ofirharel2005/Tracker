@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="313"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="314"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1025,6 +1025,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1111,7 +1112,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 313';
+  var APP_VERSION = '19.12.2026 גרסה 314';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1709,12 +1710,21 @@ body.detail #nav { display: none; }
       restoreT = setTimeout(tick, 100);
     })();
   }
+  function resetSearch() {
+    if (!sr.q && !sr.results.length && !sr.people.length && !sr.type && !sr.gen && !sr.dec && !sr.min) return;
+    sr.seq++;
+    sr.q = ''; sr.type = ''; sr.gen = ''; sr.dec = ''; sr.min = 0;
+    sr.results = []; sr.people = []; sr.total = 0; sr.page = 1; sr.done = false; sr.loading = false; sr.err = '';
+    saveUINow();
+  }
   function go() {
     token++;
     var hash = location.hash.replace(/^#/, '') || '/';
     var parts = hash.split('/');
     var page = parts[1] || '';
     document.body.classList.toggle('detail', page === 'i');
+    // יוצאים מהחיפוש (לדף אחר, שאינו פרט של סרט או סדרה): מאפסים אותו, כדי שהחיפוש הבא יתחיל נקי
+    if (page !== 'search' && page !== 'i') resetSearch();
     var tab = page === '' ? 'home' : page === 'library' ? 'lib' : (page === 'search' || page === 'settings' || page === 'seasonal') ? page : page === 'p' ? 'search' : page === 'lists' ? 'lists' : '';
     [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('on', a.getAttribute('data-tab') === tab); });
     if (page === 'i' && parts[3] === 'ratings') viewRatings(decodeURIComponent(parts[2] || ''), token);
