@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="324"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="325"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1036,6 +1036,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1122,7 +1123,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 324';
+  var APP_VERSION = '19.12.2026 גרסה 325';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3823,7 +3824,9 @@ body.detail #nav { display: none; }
     for (var i = 0; i < Math.min(upcoming.length, 3); i++) {
       var p = upcoming[i], md = await tmGet('/movie/' + p.id).catch(function () { return {}; }), ms = md.status || '';
       // אם אין שם בעברית, לוקחים את השם באנגלית (לא את השם ביפנית המקורי)
-      var name = HE.test(md.title || '') ? md.title : ((await tmGet('/movie/' + p.id, 'language=en-US').catch(function () { return {}; })).title || md.title || p.title || '');
+      var name = HE.test(md.title || '') ? md.title : ((await tmGet('/movie/' + p.id, 'language=en-US').catch(function () { return {}; })).title || '');
+      // בלי שם בעברית ובלי שם באנגלית: לא מציגים שם ביפנית, רק "סרט המשך" עם מספר
+      if (!HE.test(name) && !/[A-Za-z]/.test(name)) name = 'סרט המשך ' + (i + 1);
       if (ms === 'Rumored') { lines.push('שמועה על סרט המשך: ' + name); rumors++; }
       else if (ms === 'Canceled') continue;
       else lines.push('הוכרז: ' + name + (p.release_date ? ' (' + fd(p.release_date) + ')' : ' (עוד לא נקבע תאריך)'));
