@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="329"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="330"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1041,6 +1041,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1127,7 +1128,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 329';
+  var APP_VERSION = '19.12.2026 גרסה 330';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1400,7 +1401,7 @@ body.detail #nav { display: none; }
   var SEAKEY2 = 'watchlist-seacache', seaCache = {}, seaPending = {}, seaT = 0;
   try { seaCache = JSON.parse(localStorage.getItem(SEAKEY2) || '{}') || {}; } catch (e) { seaCache = {}; }
   function seaStore(it, n, eps, tm) {
-    it.seasonsRev = 5;   // סימון: העונות נטענו בגרסה הנוכחית של מקורות העונות
+    it.seasonsRev = 6;   // סימון: העונות נטענו בגרסה הנוכחית של מקורות העונות
     var c = seaCache[it.id] || (seaCache[it.id] = { s: {}, tm: false, t: 0 });
     c.s[n] = { t: now(), e: eps }; c.tm = c.tm || !!tm; c.t = now();
     clearTimeout(seaT);
@@ -1416,7 +1417,7 @@ body.detail #nav { display: none; }
   }
   function seaApply(it, n) {
     var c = seaCache[it.id], x = c && c.s && c.s[n];
-    if (!x || now() - x.t > 12 * 3600 * 1000 || it.seasonsRev !== 5) return false;
+    if (!x || now() - x.t > 12 * 3600 * 1000 || it.seasonsRev !== 6) return false;
     it.seasons = it.seasons || {};
     it.seasons[n] = x.e.map(function (e) { return Object.assign({}, e); });
     if (c.tm) it.tmdbSeasons = true;
@@ -1436,11 +1437,14 @@ body.detail #nav { display: none; }
   // מבנה העונות לפי IMDb (קובץ data/ep-seasons.json, נבנה מקובץ הפרקים של IMDb)
   var imdbSeas = null, imdbSeasP = null;
   function loadImdbSeas() {
+    if (!USE_IMDB_SEAS) { imdbSeas = {}; return Promise.resolve(imdbSeas); }
     if (!imdbSeasP) imdbSeasP = fetch('data/ep-seasons.json').then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
       .then(function (j) { imdbSeas = j; return j; }).catch(function () { imdbSeas = {}; return imdbSeas; });
     return imdbSeasP;
   }
-  function imdbSeasonsOf(id) { return imdbSeas && imdbSeas[id] ? imdbSeas[id] : null; }
+  // מקור העונות והפרקים: TMDB (כמו קודם). IMDb כבוי; כדי להחזיר אותו, מחזירים את השורה הזאת למקור
+  var USE_IMDB_SEAS = false;
+  function imdbSeasonsOf(id) { return USE_IMDB_SEAS && imdbSeas && imdbSeas[id] ? imdbSeas[id] : null; }
   function imdbMaxSeason(id) { var im = imdbSeasonsOf(id), m = 0; if (im) Object.keys(im).forEach(function (k) { m = Math.max(m, +k); }); return m; }
   // מספר העונות לפי IMDb קודם לכל: נקבע לפני שמחליטים כמה עונות לטעון
   async function imdbFixCount(it) {
@@ -5118,7 +5122,7 @@ body.detail #nav { display: none; }
       var key = it.id + ':' + sel;
       var season = it.seasons[sel];
       // עונות ששמורות בגרסה ישנה (למשל עונה 1 עם 38 פרקים במקום 24) נטענות מחדש ממקורות מעודכנים
-      if (season && it.type === 'series' && it.seasonsRev !== 5) { it.seasons = {}; it.totalSeasons = 0; delete it.tmdbSeasons; season = null; }
+      if (season && it.type === 'series' && it.seasonsRev !== 6) { it.seasons = {}; it.totalSeasons = 0; delete it.tmdbSeasons; season = null; }
       if (!season) {
         if (!db.settings.apiKey) { list.appendChild(h('p', { class: 'muted', text: 'כדי לראות פרקים צריך מפתח בהגדרות.' })); return; }
         if (seasonErr[key]) {
