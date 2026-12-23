@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="355"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="356"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1083,6 +1083,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1169,7 +1171,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 355';
+  var APP_VERSION = '19.12.2026 גרסה 356';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5632,14 +5634,17 @@ body.detail #nav { display: none; }
     resolveRec(rec, kind).then(function (r) {
       if (!r) return;
       found = r;
-      title.textContent = r.title;
       meta.textContent = recMeta(rec, r, isMovie);
       if (/^tt\d+$/.test(r.id)) {
-        // אותו שם עברי כמו בדף של הסדרה (לפי IMDb)
+        // אותו שם עברי כמו בדף של הסדרה (לפי IMDb): בלי שם מ-TMDB, שלפעמים שונה
+        title.textContent = dispTitle({ title: rec.title, heTitle: heLabels[r.id] }) || rec.title;
+        if (!heLabels[r.id]) delete heTried[r.id];
         fetchHeLabels([{ id: r.id, title: rec.title }]).then(function () {
           var nm = dispTitle({ title: rec.title, heTitle: heLabels[r.id] });
           if (nm) title.textContent = nm;
-        }).catch(function () { /* נשאר השם מ-TMDB */ });
+        }).catch(function () { /* נשאר השם הזמני */ });
+      } else {
+        title.textContent = r.title;
       }
       if (r.poster) { var pe = poster({ title: r.title, poster: r.poster }); thumb.insertBefore(pe, pst); pst.remove(); }
       imdbOfItem(r).then(function (v) { if (v) { ratingTxt = v; chip.textContent = 'IMDb ★ ' + v; chip.hidden = false; } }).catch(function () { /* בלי ציון */ });
