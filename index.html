@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="348"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="349"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1072,6 +1072,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1158,7 +1160,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 348';
+  var APP_VERSION = '19.12.2026 גרסה 349';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5435,6 +5437,7 @@ body.detail #nav { display: none; }
     'אם השאלה לא ברורה, שאל שאלת הבהרה אחת. ' +
     'אם אינך בטוח בעובדה, כתוב שאינך בטוח ואל תמציא שמות, שנים או עלילה. ' +
     'אם השאלה עלולה לחשוף ספוילרים, שאל קודם אם המשתמש כבר צפה. ' +
+    'כשהמשתמש מבקש המלצות, רשימה, או כותב "עוד", החזר רק מערך JSON בלי שום טקסט נוסף, בפורמט [{"title":"שם מקורי באנגלית","year":2005,"type":"series" או "movie"}], עד 5 פריטים. בשאר השאלות ענה בטקסט רגיל. ' +
     'אם המשתמש כותב "עוד" או מבקש עוד המלצות, תן רק כותרות חדשות שלא הופיעו קודם בשיחה, ואל תחזור על אף כותרת שכבר הוזכרה. ' +
     'אם אינך מכיר מספיק כותרות שמתאימות, אמור זאת במקום להמציא.';
   var CHAT_KEY = 'watchlist-chat';
@@ -5480,8 +5483,11 @@ body.detail #nav { display: none; }
     var list = h('div', { style: 'display:flex;flex-direction:column;gap:10px;margin:14px 0 110px' });
     function bubble(role, text) {
       var mine = role === 'user';
-      return h('div', { style: 'align-self:' + (mine ? 'flex-start' : 'flex-end') + ';max-width:86%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;line-height:1.6;' +
-        (mine ? 'background:var(--accent);color:var(--accent-fg)' : 'background:var(--surface);border:1px solid var(--line)'), dir: 'rtl' }, text);
+      var recs = mine ? null : parseRecs(text);
+      var b = h('div', { style: 'align-self:' + (mine ? 'flex-start' : 'flex-end') + ';max-width:' + (recs ? '92%' : '86%') + ';padding:10px 14px;border-radius:16px;white-space:pre-wrap;line-height:1.6;' +
+        (mine ? 'background:var(--accent);color:var(--accent-fg)' : 'background:var(--surface);border:1px solid var(--line)'), dir: 'rtl' });
+      if (recs) b.appendChild(recsEl(recs)); else b.textContent = text;
+      return b;
     }
     function paint() {
       saveChat();
@@ -5521,9 +5527,59 @@ body.detail #nav { display: none; }
       (it.genre ? 'ז\'אנרים: ' + it.genre + '. ' : '') +
       (it.plot ? 'תקציר ידוע: ' + it.plot + '. ' : '') +
       (seen ? 'המשתמש צפה עד: ' + seen + '. אל תגלה שום דבר מעבר לזה, כולל הסוף. ' : 'אם לא ידוע מה המשתמש צפה, אל תגלה ספוילרים על הסוף. ') +
-      'אם אינך בטוח בעובדה, כתוב שאינך בטוח.';
+      'אם אינך בטוח בעובדה, כתוב שאינך בטוח. ' +
+      'כשהמשתמש מבקש המלצות, רשימה, או כותב "עוד", החזר רק מערך JSON בלי שום טקסט נוסף, בפורמט [{"title":"שם מקורי באנגלית","year":2005,"type":"series" או "movie"}], עד 5 פריטים. בשאר השאלות ענה בטקסט רגיל. ';
     return groqChat(sys, question);
   }
+  function parseRecs(txt) {
+    var t = String(txt || '').trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();
+    var a = t.indexOf('['), b = t.lastIndexOf(']');
+    if (a < 0 || b < a) return null;
+    var arr;
+    try { arr = JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+    if (!Array.isArray(arr)) return null;
+    var out = arr.filter(function (x) { return x && typeof x.title === 'string' && x.title.trim(); }).slice(0, 8);
+    return out.length ? out : null;
+  }
+  // מחפש את הפריט ב-TMDB (שם בעברית, פוסטר, קישור לדף)
+  function resolveRec(rec, kind) {
+    if (!tmKey()) return Promise.resolve(null);
+    var q = 'query=' + encodeURIComponent(rec.title) + (rec.year ? '&' + (kind === 'tv' ? 'first_air_date_year=' : 'year=') + encodeURIComponent(rec.year) : '');
+    return tmGetR('/search/' + kind, q).then(function (j) {
+      var hit = (j && j.results || [])[0];
+      if (!hit) return null;
+      return { id: 'tm:' + kind + ':' + hit.id, title: hit.name || hit.title || rec.title, poster: hit.poster_path ? 'https://image.tmdb.org/t/p/w342' + hit.poster_path : '', type: kind === 'movie' ? 'movie' : 'series' };
+    }).catch(function () { return null; });
+  }
+  // כרטיס המלצה: תמונה קטנה, שם גדול, ודירוג IMDb על התמונה
+  function recRow(rec) {
+    var isMovie = /movie|סרט/i.test(String(rec.type || ''));
+    var kind = isMovie ? 'movie' : 'tv';
+    var chip = h('span', { class: 'tw imdbtw', text: '' });
+    chip.hidden = true;
+    var pst = h('div', { class: 'poster' }, h('div', { class: 'ph' }, h('bdi', { text: rec.title })));
+    var thumb = h('div', { style: 'position:relative;flex:0 0 74px;width:74px' }, pst, chip);
+    var title = h('div', { style: 'font-size:1.15rem;font-weight:800;line-height:1.3', text: rec.title });
+    var meta = h('div', { class: 'muted', style: 'font-size:.85rem;margin-top:4px', text: (rec.year ? rec.year + ' · ' : '') + (isMovie ? 'סרט' : 'סדרה') });
+    var row = h('a', { class: 'recrow', href: 'javascript:void(0)', style: 'display:flex;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-decoration:none;color:inherit' },
+      thumb, h('div', { style: 'min-width:0' }, title, meta));
+    var found = null;
+    row.addEventListener('click', function (e) { e.preventDefault(); if (found) openTm(found); });
+    resolveRec(rec, kind).then(function (r) {
+      if (!r) return;
+      found = r;
+      title.textContent = r.title;
+      if (r.poster) { var pe = poster({ title: r.title, poster: r.poster }); thumb.insertBefore(pe, pst); pst.remove(); }
+      imdbOfItem(r).then(function (v) { if (v) { chip.textContent = 'IMDb ★ ' + v; chip.hidden = false; } }).catch(function () { /* בלי ציון */ });
+    });
+    return row;
+  }
+  function recsEl(recs) {
+    var wrap = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
+    recs.forEach(function (rec) { wrap.appendChild(recRow(rec)); });
+    return wrap;
+  }
+
   function aiChatBox(it) {
     var box = h('div', { class: 'card', style: 'margin-top:20px' });
     box.appendChild(h('b', { text: 'שאל על ' + (it.title || 'הסדרה') }));
@@ -5532,12 +5588,17 @@ body.detail #nav { display: none; }
       return box;
     }
     var out = h('div', { dir: 'rtl', style: 'white-space:pre-wrap;margin:10px 0;line-height:1.6' });
+    function showOut(txt) {
+      clear(out);
+      var recs = parseRecs(txt);
+      if (recs) out.appendChild(recsEl(recs)); else out.textContent = txt;
+    }
     var input = h('input', { type: 'text', dir: 'rtl', placeholder: 'שאלה על הסרט או הסדרה...', autocomplete: 'off', style: 'width:100%' });
     var busy = false;
     function ask(q) {
       if (busy || !q) return;
       busy = true; out.textContent = 'חושב...';
-      askClaude(it, q).then(function (txt) { out.textContent = txt; })
+      askClaude(it, q).then(function (txt) { showOut(txt); })
         .catch(function (e) { out.textContent = 'לא הצלחתי: ' + (e && e.message ? e.message : e); })
         .then(function () { busy = false; });
     }
@@ -5545,6 +5606,8 @@ body.detail #nav { display: none; }
     // שמות ההמלצות שכבר הופיעו נשמרים בנפרד ונשלחים בכל בקשה, כדי שלא יחזרו
     var recUsed = false, recNames = [];
     function namesFrom(txt) {
+      var js = parseRecs(txt);
+      if (js) return js.map(function (x) { return x.title; });
       var found = [];
       String(txt).split('\n').forEach(function (line) {
         if (!/^\s*\d+[.)]/.test(line)) return;
@@ -5558,7 +5621,7 @@ body.detail #nav { display: none; }
       busy = true; out.textContent = 'חושב...';
       var full = recNames.length ? q + '\n\nאל תציע שוב את הכותרות האלה (כבר הוצעו או שהן הסדרה עצמה): ' + recNames.join(', ') + '.' : q;
       askClaude(it, full).then(function (txt) {
-        out.textContent = txt;
+        showOut(txt);
         namesFrom(txt).forEach(function (nm) { if (recNames.indexOf(nm) < 0) recNames.push(nm); });
       })
         .catch(function (e) { out.textContent = 'לא הצלחתי: ' + (e && e.message ? e.message : e); })
