@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="346"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="347"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1067,6 +1067,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1153,7 +1155,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 346';
+  var APP_VERSION = '19.12.2026 גרסה 347';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5536,9 +5538,23 @@ body.detail #nav { display: none; }
         .catch(function (e) { out.textContent = 'לא הצלחתי: ' + (e && e.message ? e.message : e); })
         .then(function () { busy = false; });
     }
+    // "המלצות דומות" הופך ל"חפש עוד" אחרי הלחיצה הראשונה, וזוכר את ההמלצות הקודמות כדי לא לחזור עליהן
+    var recUsed = false, recPrev = '';
+    function askRec(q) {
+      if (busy || !q) return;
+      busy = true; out.textContent = 'חושב...';
+      var full = recPrev ? q + '\n\nההמלצות הקודמות (אל תחזור עליהן):\n' + recPrev.slice(-1500) : q;
+      askClaude(it, full).then(function (txt) { out.textContent = txt; recPrev = (recPrev ? recPrev + '\n' : '') + txt; })
+        .catch(function (e) { out.textContent = 'לא הצלחתי: ' + (e && e.message ? e.message : e); })
+        .then(function () { busy = false; });
+    }
+    var recBtn = h('button', { class: 'btn', onclick: function () {
+      if (!recUsed) { recUsed = true; recBtn.textContent = 'חפש עוד'; askRec('המלץ על 5 סדרות או סרטים דומים, עם משפט אחד על כל אחד.'); }
+      else { askRec('המלץ על 5 סדרות או סרטים נוספים, דומים, שלא מופיעים ברשימה הקודמת. עם משפט אחד על כל אחד.'); }
+    } }, 'המלצות דומות');
     var quick = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' },
       h('button', { class: 'btn', onclick: function () { ask('תן תקציר קצר של העלילה, בלי ספוילרים מעבר למה שצפיתי.'); } }, 'תקציר בלי ספוילרים'),
-      h('button', { class: 'btn', onclick: function () { ask('המלץ על 5 סדרות או סרטים דומים, עם משפט אחד על כל אחד.'); } }, 'המלצות דומות'));
+      recBtn);
     input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { var q = input.value.trim(); input.value = ''; ask(q); } });
     box.appendChild(quick);
     box.appendChild(h('div', { style: 'margin-top:10px' }, input));
