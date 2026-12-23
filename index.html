@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="365"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="366"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1128,6 +1128,7 @@ body.menu-open #nav { overflow: visible; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1214,7 +1215,7 @@ body.menu-open #nav { overflow: visible; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 365';
+  var APP_VERSION = '19.12.2026 גרסה 366';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5996,8 +5997,13 @@ body.menu-open #nav { overflow: visible; }
   }
   function ratingHero(it, root) {
     var bg = h('div', { class: 'rhero-bg' });
-    var meta = h('div', { class: 'rhero-meta' }, h('div', { class: 'rhero-title', text: dispTitle(it) }));
+    var titleEl = h('div', { class: 'rhero-title' });
+    var meta = h('div', { class: 'rhero-meta' }, titleEl);
     var box = h('div', { class: 'rhero' }, bg, h('div', { class: 'rhero-in' }, meta));
+    // אותו שם עברי כמו בדף של הסדרה (heFix, בלי התעתוק האוטומטי)
+    function showName() { titleEl.textContent = heFix(it.title, it.heTitle || heLabels[it.id]) || it.title; }
+    showName();
+    if (!it.heTitle && !heLabels[it.id]) fetchHeLabels([{ id: it.id, title: it.title }]).then(function () { if (heLabels[it.id]) showName(); }).catch(function () { /* נשאר השם באנגלית */ });
     heroData(it).then(function (d) {
       if (!document.body.contains(root)) return;
       // תמונת הסדרה ברקע של כל העמוד (מאחורי הפרטים והפרקים)
