@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="347"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="348"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1069,6 +1069,9 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1155,7 +1158,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 347';
+  var APP_VERSION = '19.12.2026 גרסה 348';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5539,12 +5542,25 @@ body.detail #nav { display: none; }
         .then(function () { busy = false; });
     }
     // "המלצות דומות" הופך ל"חפש עוד" אחרי הלחיצה הראשונה, וזוכר את ההמלצות הקודמות כדי לא לחזור עליהן
-    var recUsed = false, recPrev = '';
+    // שמות ההמלצות שכבר הופיעו נשמרים בנפרד ונשלחים בכל בקשה, כדי שלא יחזרו
+    var recUsed = false, recNames = [];
+    function namesFrom(txt) {
+      var found = [];
+      String(txt).split('\n').forEach(function (line) {
+        if (!/^\s*\d+[.)]/.test(line)) return;
+        var nm = line.replace(/^\s*\d+[.)]\s*/, '').split(/\s[–—-]\s|\s\(|\s-\s/)[0].replace(/\*/g, '').trim();
+        if (nm.length >= 2 && nm.length <= 60) found.push(nm);
+      });
+      return found;
+    }
     function askRec(q) {
       if (busy || !q) return;
       busy = true; out.textContent = 'חושב...';
-      var full = recPrev ? q + '\n\nההמלצות הקודמות (אל תחזור עליהן):\n' + recPrev.slice(-1500) : q;
-      askClaude(it, full).then(function (txt) { out.textContent = txt; recPrev = (recPrev ? recPrev + '\n' : '') + txt; })
+      var full = recNames.length ? q + '\n\nאל תציע שוב את הכותרות האלה (כבר הוצעו או שהן הסדרה עצמה): ' + recNames.join(', ') + '.' : q;
+      askClaude(it, full).then(function (txt) {
+        out.textContent = txt;
+        namesFrom(txt).forEach(function (nm) { if (recNames.indexOf(nm) < 0) recNames.push(nm); });
+      })
         .catch(function (e) { out.textContent = 'לא הצלחתי: ' + (e && e.message ? e.message : e); })
         .then(function () { busy = false; });
     }
