@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="349"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="350"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1074,6 +1074,8 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1160,7 +1162,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 349';
+  var APP_VERSION = '19.12.2026 גרסה 350';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5548,7 +5550,12 @@ body.detail #nav { display: none; }
     return tmGetR('/search/' + kind, q).then(function (j) {
       var hit = (j && j.results || [])[0];
       if (!hit) return null;
-      return { id: 'tm:' + kind + ':' + hit.id, title: hit.name || hit.title || rec.title, poster: hit.poster_path ? 'https://image.tmdb.org/t/p/w342' + hit.poster_path : '', type: kind === 'movie' ? 'movie' : 'series' };
+      var base = { id: 'tm:' + kind + ':' + hit.id, title: hit.name || hit.title || rec.title, poster: hit.poster_path ? 'https://image.tmdb.org/t/p/w342' + hit.poster_path : '', type: kind === 'movie' ? 'movie' : 'series' };
+      // מעבירים למזהה IMDb, כדי שהשם והדף יהיו זהים לשאר האפליקציה
+      return tmGetR('/' + kind + '/' + hit.id + '/external_ids').then(function (e) {
+        if (e && e.imdb_id) base.id = e.imdb_id;
+        return base;
+      }).catch(function () { return base; });
     }).catch(function () { return null; });
   }
   // כרטיס המלצה: תמונה קטנה, שם גדול, ודירוג IMDb על התמונה
@@ -5564,11 +5571,22 @@ body.detail #nav { display: none; }
     var row = h('a', { class: 'recrow', href: 'javascript:void(0)', style: 'display:flex;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-decoration:none;color:inherit' },
       thumb, h('div', { style: 'min-width:0' }, title, meta));
     var found = null;
-    row.addEventListener('click', function (e) { e.preventDefault(); if (found) openTm(found); });
+    row.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (!found) return;
+      if (/^tt\d+$/.test(found.id)) location.hash = '#/i/' + found.id; else openTm(found);
+    });
     resolveRec(rec, kind).then(function (r) {
       if (!r) return;
       found = r;
       title.textContent = r.title;
+      if (/^tt\d+$/.test(r.id)) {
+        // אותו שם עברי כמו בדף של הסדרה (לפי IMDb)
+        fetchHeLabels([{ id: r.id, title: rec.title }]).then(function () {
+          var nm = dispTitle({ title: rec.title, heTitle: heLabels[r.id] });
+          if (nm) title.textContent = nm;
+        }).catch(function () { /* נשאר השם מ-TMDB */ });
+      }
       if (r.poster) { var pe = poster({ title: r.title, poster: r.poster }); thumb.insertBefore(pe, pst); pst.remove(); }
       imdbOfItem(r).then(function (v) { if (v) { chip.textContent = 'IMDb ★ ' + v; chip.hidden = false; } }).catch(function () { /* בלי ציון */ });
     });
