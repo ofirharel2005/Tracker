@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="352"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="353"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1079,6 +1079,7 @@ body.detail #nav { display: none; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1165,7 +1166,7 @@ body.detail #nav { display: none; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 352';
+  var APP_VERSION = '19.12.2026 גרסה 353';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5425,7 +5426,7 @@ body.detail #nav { display: none; }
     var r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key },
-      body: JSON.stringify({ model: 'openai/gpt-oss-120b', max_tokens: 700, temperature: 0.6, messages: messages })
+      body: JSON.stringify({ model: 'openai/gpt-oss-120b', max_tokens: 2500, temperature: 0.6, messages: messages })
     });
     if (!r.ok) {
       var msg = (r.status === 400 || r.status === 401 || r.status === 403) ? 'המפתח לא תקין או לא מאושר' : (r.status === 429 ? 'הגעת למגבלה של הגרסה החינמית, נסה שוב בעוד קצת' : 'שגיאה ' + r.status);
@@ -5443,7 +5444,7 @@ body.detail #nav { display: none; }
     'אם השאלה לא ברורה, שאל שאלת הבהרה אחת. ' +
     'אם אינך בטוח בעובדה, כתוב שאינך בטוח ואל תמציא שמות, שנים או עלילה. ' +
     'אם השאלה עלולה לחשוף ספוילרים, שאל קודם אם המשתמש כבר צפה. ' +
-    'כשהמשתמש מבקש המלצות, רשימה, או כותב "עוד", החזר רק מערך JSON בלי שום טקסט נוסף, בפורמט [{"title":"שם מקורי באנגלית","year":2005,"type":"series" או "movie"}], עד 5 פריטים. בשאר השאלות ענה בטקסט רגיל. ' +
+    'כשהמשתמש מבקש המלצות, רשימה, או כותב "עוד", החזר רק מערך JSON בלי שום טקסט נוסף, בפורמט [{"title":"שם מקורי באנגלית","year":2005,"type":"series" או "movie"}], אם המשתמש ביקש מספר מסוים, החזר בדיוק את המספר הזה (עד 30), ואחרת עד 5 פריטים. בשאר השאלות ענה בטקסט רגיל. ' +
     'אם המשתמש כותב "עוד" או מבקש עוד המלצות, תן רק כותרות חדשות שלא הופיעו קודם בשיחה, ואל תחזור על אף כותרת שכבר הוזכרה. ' +
     'אם אינך מכיר מספיק כותרות שמתאימות, אמור זאת במקום להמציא.';
   var CHAT_KEY = 'watchlist-chat';
@@ -5534,7 +5535,7 @@ body.detail #nav { display: none; }
       (it.plot ? 'תקציר ידוע: ' + it.plot + '. ' : '') +
       (seen ? 'המשתמש צפה עד: ' + seen + '. אל תגלה שום דבר מעבר לזה, כולל הסוף. ' : 'אם לא ידוע מה המשתמש צפה, אל תגלה ספוילרים על הסוף. ') +
       'אם אינך בטוח בעובדה, כתוב שאינך בטוח. ' +
-      'כשהמשתמש מבקש המלצות, רשימה, או כותב "עוד", החזר רק מערך JSON בלי שום טקסט נוסף, בפורמט [{"title":"שם מקורי באנגלית","year":2005,"type":"series" או "movie"}], עד 5 פריטים. בשאר השאלות ענה בטקסט רגיל. ';
+      'כשהמשתמש מבקש המלצות, רשימה, או כותב "עוד", החזר רק מערך JSON בלי שום טקסט נוסף, בפורמט [{"title":"שם מקורי באנגלית","year":2005,"type":"series" או "movie"}], אם המשתמש ביקש מספר מסוים, החזר בדיוק את המספר הזה (עד 30), ואחרת עד 5 פריטים. בשאר השאלות ענה בטקסט רגיל. ';
     return groqChat(sys, question);
   }
   function parseRecs(txt) {
@@ -5544,7 +5545,7 @@ body.detail #nav { display: none; }
     var arr;
     try { arr = JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
     if (!Array.isArray(arr)) return null;
-    var out = arr.filter(function (x) { return x && typeof x.title === 'string' && x.title.trim(); }).slice(0, 8);
+    var out = arr.filter(function (x) { return x && typeof x.title === 'string' && x.title.trim(); }).slice(0, 30);
     return out.length ? out : null;
   }
   // מחפש את הפריט ב-TMDB (שם בעברית, פוסטר, קישור לדף)
