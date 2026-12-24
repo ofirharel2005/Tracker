@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="369"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="370"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1218,7 +1218,7 @@ body.menu-open #nav { overflow: visible; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 369';
+  var APP_VERSION = '24.12.2026 גרסה 370';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -6093,6 +6093,78 @@ body.menu-open #nav { overflow: visible; }
   }
 
   // ---------- סנכרון בין מכשירים (GitHub Gist פרטי) ----------
+  // ---------- צפיות שמגיעות מהנגן (קובץ נפרד באותו סנכרון; הנגן כותב, כאן רק קוראים) ----------
+  var playerBusy = false;
+  // שם כפי שהספק כותב אותו ("HE | Name (2008) 4K") לשם נקי לחיפוש
+  function playerName(s) {
+    var t = String(s || '').replace(/^\s*(\[[^\]]*\]|[A-Z]{2,4}\s*[|:\-])\s*/, '').replace(/[\[(][^\])]*[\])]/g, ' ')
+      .replace(/\b(4K|UHD|FHD|HD|SD|HEVC|H265|1080p|720p|MULTI|SUB|DUB)\b/gi, ' ').replace(/\s*[|\-]\s*(19|20)\d\d\s*$/, ' ');
+    return t.replace(/\s+/g, ' ').replace(/^[\s|\-:]+|[\s|\-:]+$/g, '');
+  }
+  async function playerFind(ev) {
+    var mv = ev.type === 'movie', kind = mv ? 'movie' : 'tv', id = ev.tmdb, info = null;
+    var name = playerName(ev.name), year = ev.year || (String(ev.name).match(/\b(19|20)\d\d\b/) || [''])[0];
+    if (id) { try { info = await tmGet('/' + kind + '/' + id, 'append_to_response=external_ids'); } catch (e) { if (String(e.message) !== 'HTTP 404') throw e; } }
+    // מזהה שגוי אצל הספק: משתמשים בו רק אם גם השנה מתאימה
+    if (info && year && Math.abs(+String(info.release_date || info.first_air_date || '').slice(0, 4) - +year) > 1) info = null;
+    if (!info) {
+      var q = 'query=' + encodeURIComponent(name), yq = year ? '&' + (mv ? 'year' : 'first_air_date_year') + '=' + year : '';
+      var res = (await tmGet('/search/' + kind, q + yq)).results || [];
+      if (!res.length && year) res = (await tmGet('/search/' + kind, q)).results || [];
+      // רק התאמה מדויקת בשם: עדיף לא לסמן מאשר לסמן דבר אחר
+      var same = function (x) { return String(x || '').toLowerCase().replace(/[^0-9a-z\u0590-\u05ff]/g, ''); };
+      var hit = res.filter(function (r) { return [r.title, r.name, r.original_title, r.original_name].some(function (n) { return n && same(n) === same(name); }); })[0];
+      if (!hit) {
+        var en = (await tmGetEn('/search/' + kind, q)).results || [];
+        hit = en.filter(function (r) { return same(r.title || r.name) === same(name); })[0];
+      }
+      if (!hit) return null;
+      info = await tmGet('/' + kind + '/' + hit.id, 'append_to_response=external_ids');
+    }
+    var imdb = info.external_ids && info.external_ids.imdb_id;
+    if (!imdb) return null;
+    var title = mv ? info.title : info.name, orig = mv ? info.original_title : info.original_name;
+    var enInfo = await tmGetEn('/' + kind + '/' + info.id);
+    var it = { id: imdb, title: (mv ? enInfo.title : enInfo.name) || orig || name, type: mv ? 'movie' : 'series',
+      year: String((mv ? info.release_date : info.first_air_date) || '').slice(0, 4), poster: info.poster_path ? 'https://image.tmdb.org/t/p/w342' + info.poster_path : '' };
+    if (/[\u0590-\u05ff]/.test(title || '')) it.heTitle = title;
+    return it;
+  }
+  async function playerApply(events) {
+    if (playerBusy || !tmKey()) return;
+    playerBusy = true;
+    var done = db.settings.playerDone || (db.settings.playerDone = {}), found = {}, count = 0;
+    var list = Object.keys(events).map(function (k) { return [k, events[k]]; }).sort(function (a, b) { return a[1].at - b[1].at; });
+    for (var i = 0; i < list.length; i++) {
+      var k = list[i][0], ev = list[i][1];
+      if (done[k] >= ev.at) continue;
+      try {
+        var key = ev.type + '|' + ev.name + '|' + (ev.year || '') + '|' + (ev.tmdb || '');
+        if (found[key] === undefined) found[key] = await playerFind(ev);
+        var f = found[key];
+        done[k] = ev.at;
+        if (!f) continue;
+        if ((db.removed && db.removed[f.id] || 0) >= ev.at) continue;   // הוסר אחרי הצפייה
+        var mark = ev.type === 'movie' ? 'movie' : ev.season + 'x' + ev.episode;
+        var was = db.items[f.id] && db.items[f.id].player && db.items[f.id].player[mark];
+        if (was && (was.d || !ev.done)) continue;   // כבר נקלט (אולי במכשיר אחר)
+        var it = ensureItem(Object.assign({}, f));
+        it.player = it.player || {};
+        it.player[mark] = { d: !!ev.done };
+        if (ev.type === 'series' && ev.done) {
+          var fresh = !(it.ep[mark] && it.ep[mark].s);
+          setEp(it, mark, { s: true });
+          if (fresh) it.ep[mark].at = ev.at;
+        } else if (ev.done) { it.status = 'watched'; it.watchedAt = ev.at; touch(it); }
+        else { if (it.status !== 'watched') it.status = 'watching'; touch(it); }
+        count++;
+      } catch (e) { /* נפילת רשת: ננסה שוב בסנכרון הבא */ }
+    }
+    playerBusy = false;
+    save();
+    if (count) { toast('עודכן מהנגן: ' + count); if (!/^#\/i\//.test(location.hash)) go(); }
+  }
+
   var SYNC_DESC = 'tracker-sync-data';
   var syncSt = { busy: false, last: 0, msg: '', timer: null };
   function syncOn() { return !!(db.settings.syncToken); }
@@ -6157,6 +6229,14 @@ body.menu-open #nav { overflow: visible; }
         var txt = file ? file.content : '';
         if (file && file.truncated && file.raw_url) txt = await (await fetch(file.raw_url)).text();
         if (txt) changed = syncMerge(JSON.parse(txt));
+        var pf = g.files && g.files['player-watched.json'];
+        if (pf) {
+          try {
+            var pt = pf.truncated && pf.raw_url ? await (await fetch(pf.raw_url)).text() : pf.content;
+            var events = JSON.parse(pt).events || {};
+            setTimeout(function () { playerApply(events); }, 0);
+          } catch (e3) { /* הקובץ של הנגן לא נקרא: הסנכרון הרגיל ממשיך */ }
+        }
       }
       var body = { description: SYNC_DESC, files: { 'watchlist.json': { content: syncSt.payload = syncPayload() } } };
       if (id) await ghFetch('/gists/' + id, { method: 'PATCH', body: body });
