@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="367"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="368"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1130,6 +1130,7 @@ body.menu-open #nav { overflow: visible; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1216,7 +1217,7 @@ body.menu-open #nav { overflow: visible; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 367';
+  var APP_VERSION = '19.12.2026 גרסה 368';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4874,6 +4875,10 @@ body.menu-open #nav { overflow: visible; }
     stubs[r.id] = { id: r.id, type: r.type === 'movie' ? 'movie' : 'series', title: r.title || r.id, year: r.year || '', poster: r.poster || '' };
   }
 
+  var srcNotes = {};
+  function srcLine(it) {
+    return 'מקורות: ' + (srcNotes[it.id] || 'לא נבדק') + ' · TMDB: ' + (tmKey() ? 'יש מפתח' : 'אין מפתח');
+  }
   async function localMeta(it) {
     var out = {};
     var tmP = tmKey() ? tmFind(it).then(function (ref) { return ref && ref.k === 'tv' ? tmGet('/tv/' + ref.id) : null; }).catch(function () { return null; }) : Promise.resolve(null);
@@ -4908,27 +4913,33 @@ body.menu-open #nav { overflow: visible; }
     else { root.appendChild(backLink()); root.appendChild(h('div', { class: 'spin', text: 'טוען…' })); setView(root); }
     if (it && !it.poster && tmKey()) spFetch({ id: id, title: it.title || '', year: it.year || '' }, function (p) { if (p && t === token && !it.poster) { it.poster = p; paintDetail(root, it, t); } });
     if (it && it.enriched) return;
-    if (!db.settings.apiKey) {
-      // בלי מפתח OMDb: העמוד מתמלא מ-TMDB ומהמאגר המקומי של IMDb, כמו בעמוד של פריט מהספרייה
-      if (it) {
-        try {
-          var lm = await localMeta(it);
-          if (t !== token) return;
-          if (Object.keys(lm).length) { applyMeta(it, lm); var y2 = window.pageYOffset; paintDetail(root, it, t); window.scrollTo(0, y2); }
-        } catch (e) { /* נשאר העמוד הבסיסי */ }
+    var omdbNote = '';
+    if (!db.settings.apiKey) omdbNote = 'אין מפתח OMDb';
+    else {
+      try {
+        var j = await omdb({ i: id, plot: 'short' });
+        if (t !== token) return;
+        var m = metaFrom(j);
+        metaCache[id] = Object.assign({ t: Date.now() }, m); metaSave();
+        srcNotes[id] = 'OMDb: נטען';
+        if (it) { applyMeta(it, m); if (db.items[id]) save(); var y = window.pageYOffset; paintDetail(root, it, t); window.scrollTo(0, y); }
+        else { it = m; it.enriched = true; it.status = null; it.rating = 0; it.ep = {}; it.seasons = {}; paintDetail(root, it, t); }
+        return;
+      } catch (e) {
+        if (t !== token) return;
+        omdbNote = errText(e);
+        if (!it) { srcNotes[id] = 'OMDb: ' + omdbNote; showErr(root, errText(e)); return; }
       }
-      return;
     }
-    try {
-      var j = await omdb({ i: id, plot: 'short' });
-      if (t !== token) return;
-      var m = metaFrom(j);
-      metaCache[id] = Object.assign({ t: Date.now() }, m); metaSave();
-      if (it) { applyMeta(it, m); if (db.items[id]) save(); var y = window.pageYOffset; paintDetail(root, it, t); window.scrollTo(0, y); }
-      else { it = m; it.enriched = true; it.status = null; it.rating = 0; it.ep = {}; it.seasons = {}; paintDetail(root, it, t); }
-    } catch (e) {
-      if (t !== token) return;
-      if (!it) showErr(root, errText(e));
+    srcNotes[id] = 'OMDb: ' + omdbNote;
+    // בלי OMDb (אין מפתח, או שהבקשה נכשלה): מילוי מ-TMDB ומהמאגר המקומי של IMDb
+    if (it) {
+      try {
+        var lm = await localMeta(it);
+        if (t !== token) return;
+        if (Object.keys(lm).length) applyMeta(it, lm);
+        paintDetail(root, it, t);
+      } catch (e) { if (t !== token) return; paintDetail(root, it, t); }
     }
   }
   // מביא מ-OMDb (IMDb) את דירוגי הפרקים של עונה, כשהמקור לא כולל אותם
@@ -5363,7 +5374,7 @@ body.menu-open #nav { overflow: visible; }
     // לחיצה על הפוסטר פותחת את דף הסרט/הסדרה ב-IMDb
     var posterLink = h('a', { class: 'posterlink', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' }, heroPoster);
     var hero = h('div', { class: 'hero' }, posterLink,
-      h('div', { class: 'grow' }, h1el, engEl, facts,
+      h('div', { class: 'grow' }, h1el, engEl, facts, h('p', { class: 'muted', style: 'font-size:.72rem;margin:4px 0 0', text: srcLine(it) }),
         it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, studioSlot, heroRate, contSlot), provSlot);
     // ריבוע IMDb בפינה: לחיצה פותחת את הדף של הסרט/הסדרה ב-IMDb
     var imdbTile = h('a', { class: 'imdbtile', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' },
