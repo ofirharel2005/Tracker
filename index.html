@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="366"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="367"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1129,6 +1129,7 @@ body.menu-open #nav { overflow: visible; }
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1215,7 +1216,7 @@ body.menu-open #nav { overflow: visible; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '19.12.2026 גרסה 366';
+  var APP_VERSION = '19.12.2026 גרסה 367';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -4873,6 +4874,21 @@ body.menu-open #nav { overflow: visible; }
     stubs[r.id] = { id: r.id, type: r.type === 'movie' ? 'movie' : 'series', title: r.title || r.id, year: r.year || '', poster: r.poster || '' };
   }
 
+  async function localMeta(it) {
+    var out = {};
+    var tmP = tmKey() ? tmFind(it).then(function (ref) { return ref && ref.k === 'tv' ? tmGet('/tv/' + ref.id) : null; }).catch(function () { return null; }) : Promise.resolve(null);
+    try {
+      var lr = (await loadImdbDb()).filter(function (x) { return 'tt' + x[0] === it.id; })[0];
+      if (lr) { out.imdb = (lr[1] / 10).toFixed(1); if (lr[2]) out.year = String(lr[2]); if (lr[4]) out.genre = String(lr[4]).split(',').filter(Boolean).join(', '); }
+    } catch (e) { /* בלי מאגר IMDb */ }
+    var d = await tmP;
+    if (d) {
+      if (d.overview) out.plot = d.overview;
+      if (!out.genre && d.genres && d.genres.length) out.genre = d.genres.map(function (g) { return g.name; }).join(', ');
+      if (!out.year && d.first_air_date) out.year = String(d.first_air_date).slice(0, 4);
+    }
+    return out;
+  }
   async function viewDetail(id, t) {
     var root = h('div');
     spHold = Date.now() + 4000;
@@ -4892,7 +4908,17 @@ body.menu-open #nav { overflow: visible; }
     else { root.appendChild(backLink()); root.appendChild(h('div', { class: 'spin', text: 'טוען…' })); setView(root); }
     if (it && !it.poster && tmKey()) spFetch({ id: id, title: it.title || '', year: it.year || '' }, function (p) { if (p && t === token && !it.poster) { it.poster = p; paintDetail(root, it, t); } });
     if (it && it.enriched) return;
-    if (!db.settings.apiKey) return;
+    if (!db.settings.apiKey) {
+      // בלי מפתח OMDb: העמוד מתמלא מ-TMDB ומהמאגר המקומי של IMDb, כמו בעמוד של פריט מהספרייה
+      if (it) {
+        try {
+          var lm = await localMeta(it);
+          if (t !== token) return;
+          if (Object.keys(lm).length) { applyMeta(it, lm); var y2 = window.pageYOffset; paintDetail(root, it, t); window.scrollTo(0, y2); }
+        } catch (e) { /* נשאר העמוד הבסיסי */ }
+      }
+      return;
+    }
     try {
       var j = await omdb({ i: id, plot: 'short' });
       if (t !== token) return;
