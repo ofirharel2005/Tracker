@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="373"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="374"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -946,6 +946,9 @@ body.menu-open #nav { overflow: visible; }
 .hubgo:hover { background: #6d28d9; }
 .hubgo:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 2px; }
 
+/* v374: מפתחות מוסתרים בנקודות, ונחשפים רק כשלוחצים על השדה */
+input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; }
+
 </style>
 </head>
 <body>
@@ -961,6 +964,7 @@ body.menu-open #nav { overflow: visible; }
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
   </div>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1239,7 +1243,7 @@ body.menu-open #nav { overflow: visible; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '25.12.2026 גרסה 373';
+  var APP_VERSION = '25.12.2026 גרסה 374';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -6325,10 +6329,31 @@ body.menu-open #nav { overflow: visible; }
       headers: { Authorization: 'Bearer ' + db.settings.syncToken, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
       body: opt.body ? JSON.stringify(opt.body) : undefined
     });
-    if (r.status === 401 || r.status === 403) throw new Error('SYNC_AUTH');
-    if (!r.ok) throw new Error('SYNC_HTTP');
+    if (!r.ok) {
+      // GitHub מחזיר 403 גם כשהמפתח תקין אבל היו יותר מדי בקשות: מבדילים בין המקרים לפי מה שהוא כתב
+      var why = ''; try { why = String((await r.json()).message || ''); } catch (e) { /* בלי הסבר */ }
+      var after = +r.headers.get('retry-after') || 0, reset = +r.headers.get('x-ratelimit-reset') || 0, none = r.headers.get('x-ratelimit-remaining') === '0';
+      var code = r.status === 401 ? 'SYNC_AUTH' : r.status === 429 || (r.status === 403 && (/rate limit|abuse|too many/i.test(why) || none || after)) ? 'SYNC_LIMIT' : r.status === 403 ? 'SYNC_DENIED' : r.status === 404 ? 'SYNC_GONE' : 'SYNC_HTTP';
+      var err = new Error(code);
+      err.info = r.status + (why ? ': ' + why.slice(0, 120) : '');
+      err.until = now() + Math.max(120000, after * 1000, none && reset ? reset * 1000 - now() : 0);
+      throw err;
+    }
     return r.json();
   }
+  // מה שחשוב להשוות בין המכשירים. שמות, תמונות ודירוגים שכל מכשיר משלים לבד לא נחשבים שינוי
+  function syncSig(p) {
+    function sorted(v) {
+      if (!v || typeof v !== 'object') return v;
+      if (Array.isArray(v)) return v.map(sorted);
+      var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = sorted(v[k]); }); return o;
+    }
+    var items = {};
+    Object.keys(p.items || {}).forEach(function (k) { var i = p.items[k]; items[k] = [i.updated || 0, i.status || '', i.rating || 0, i.best ? 1 : 0, i.ep || {}, i.player || {}]; });
+    return JSON.stringify(sorted({ i: items, r: p.removed || {}, l: p.lists || {}, d: p.listsDel || {} }));
+  }
+  function syncPause() { return +localStorage.getItem('watchlist-syncpause') || 0; }
+  function setSyncPause(t) { try { if (t) localStorage.setItem('watchlist-syncpause', String(t)); else localStorage.removeItem('watchlist-syncpause'); } catch (e) { /* בלי שמירה */ } }
   function syncPayload() {
     var items = {};
     Object.keys(db.items).forEach(function (k) {
@@ -6364,7 +6389,8 @@ body.menu-open #nav { overflow: visible; }
   }
   async function syncNow(manual) {
     if (!syncOn() || syncSt.busy || navigator.onLine === false) return;
-    syncSt.busy = true;
+    if (!manual && syncPause() > now()) { syncLater(syncPause() - now() + 2000); return; }
+    syncSt.busy = true; syncSt.tried = now();
     try {
       var id = db.settings.syncGist;
       if (!id) {
@@ -6372,13 +6398,13 @@ body.menu-open #nav { overflow: visible; }
         var f = (list || []).filter(function (g) { return g.description === SYNC_DESC; })[0];
         if (f) id = db.settings.syncGist = f.id;
       }
-      var changed = false;
+      var changed = false, had = '';
       if (id) {
         var g = await ghFetch('/gists/' + id);
         var file = g.files && g.files['watchlist.json'];
         var txt = file ? file.content : '';
         if (file && file.truncated && file.raw_url) txt = await (await fetch(file.raw_url)).text();
-        if (txt) changed = syncMerge(JSON.parse(txt));
+        if (txt) { var remote = JSON.parse(txt); had = syncSig(remote); changed = syncMerge(remote); }
         var pf = g.files && g.files['player-watched.json'];
         if (pf) {
           try {
@@ -6388,16 +6414,23 @@ body.menu-open #nav { overflow: visible; }
           } catch (e3) { /* הקובץ של הנגן לא נקרא: הסנכרון הרגיל ממשיך */ }
         }
       }
-      var body = { description: SYNC_DESC, files: { 'watchlist.json': { content: syncSt.payload = syncPayload() } } };
-      if (id) await ghFetch('/gists/' + id, { method: 'PATCH', body: body });
+      var body = { description: SYNC_DESC, files: { 'watchlist.json': { content: syncPayload() } } };
+      if (id && had && had === syncSig(JSON.parse(syncPayload()))) { /* אין שום דבר חדש: לא כותבים ל-GitHub סתם */ }
+      else if (id) await ghFetch('/gists/' + id, { method: 'PATCH', body: body });
       else { body.public = false; var c = await ghFetch('/gists', { method: 'POST', body: body }); db.settings.syncGist = c.id; }
-      syncSt.last = now(); db.settings.syncLast = syncSt.last; syncSt.msg = 'מסונכרן ✓';
+      syncSt.last = now(); db.settings.syncLast = syncSt.last; syncSt.msg = 'מסונכרן ✓'; setSyncPause(0);
       syncSt.skip = true;
       if (changed) { await saveNow(); if (!/^#\/i\//.test(location.hash)) go(); }
       else save();
       if (manual) toast(changed ? 'הנתונים מהמכשיר השני נטענו' : 'מסונכרן');
     } catch (e) {
-      syncSt.msg = String(e && e.message) === 'SYNC_AUTH' ? 'המפתח לא תקין או שחסרה לו הרשאה' : 'הסנכרון נכשל. ננסה שוב בהמשך.';
+      var ec = String(e && e.message);
+      if (ec === 'SYNC_LIMIT') { setSyncPause(e.until); syncLater(e.until - now() + 2000); }
+      if (ec === 'SYNC_GONE') db.settings.syncGist = '';   // הקובץ לא נמצא עם המפתח הזה: בפעם הבאה מחפשים אותו מחדש
+      syncSt.msg = ec === 'SYNC_AUTH' ? 'המפתח לא תקין או שפג תוקפו. צריך להדביק מפתח חדש'
+        : ec === 'SYNC_LIMIT' ? 'המפתח תקין. GitHub ביקש לחכות קצת, והסנכרון ימשיך לבד ב־' + new Date(e.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
+        : ec === 'SYNC_DENIED' ? 'GitHub לא אישר את הפעולה (' + e.info + '). בדוק שהתיבה gist מסומנת במפתח'
+        : ec === 'SYNC_GONE' ? 'קובץ הסנכרון לא נמצא. לחץ שוב על "חבר וסנכרן"' : 'הסנכרון נכשל' + (e && e.info ? ' (' + e.info + ')' : '') + '. ננסה שוב בהמשך.';
       if (manual) toast(syncSt.msg);
     }
     syncSt.busy = false;
@@ -6411,8 +6444,10 @@ body.menu-open #nav { overflow: visible; }
     if (!syncOn()) return;
     if (syncSt.skip) { syncSt.skip = false; return; }
     clearTimeout(syncSt.timer);
-    syncSt.timer = setTimeout(function () { syncNow(false); }, 6000);
+    // לא יותר מסנכרון אחד בדקה: GitHub מגביל את מספר השמירות בשעה
+    syncLater(Math.max(6000, 60000 - (now() - (syncSt.tried || 0))));
   }
+  function syncLater(ms) { clearTimeout(syncSt.timer); syncSt.timer = setTimeout(function () { syncNow(false); }, Math.min(ms, 3600000)); }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && syncOn() && now() - syncSt.last > 60000) syncNow(false); });
 
   // ---------- המלצות לפי מה שדירגת גבוה ----------
@@ -7038,7 +7073,7 @@ body.menu-open #nav { overflow: visible; }
     paintPals();
     root.appendChild(h('div', { class: 'card' }, h('b', { text: 'צבעי האפליקציה' }), h('p', { class: 'muted', text: 'בחר ערכת צבעים. היא נשמרת בטלפון הזה.' }), palBox));
 
-    var keyIn = h('input', { type: 'text', dir: 'ltr', value: db.settings.apiKey || '', placeholder: 'המפתח שקיבלת במייל',
+    var keyIn = h('input', { type: 'text', class: 'secret', dir: 'ltr', value: db.settings.apiKey || '', placeholder: 'המפתח שקיבלת במייל',
       autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
     function saveKey() { db.settings.apiKey = keyIn.value.trim(); save(); toast('המפתח נשמר'); }
     root.appendChild(h('div', { class: 'card' },
@@ -7055,7 +7090,7 @@ body.menu-open #nav { overflow: visible; }
           }
         }, 'בדוק שהוא עובד'))));
 
-    var anIn = h('input', { type: 'text', dir: 'ltr', value: db.settings.groqKey || '', placeholder: 'מפתח Groq',
+    var anIn = h('input', { type: 'text', class: 'secret', dir: 'ltr', value: db.settings.groqKey || '', placeholder: 'מפתח Groq',
       autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
     function saveAn() { db.settings.groqKey = anIn.value.trim(); save(); toast(db.settings.groqKey ? 'המפתח נשמר' : 'המפתח נמחק'); }
     root.appendChild(h('div', { class: 'card' },
@@ -7064,7 +7099,7 @@ body.menu-open #nav { overflow: visible; }
       h('p', null, h('a', { href: 'https://console.groq.com/keys', target: '_blank', rel: 'noopener', text: 'לקבלת מפתח Groq בחינם' })),
       anIn,
       h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn primary grow', onclick: saveAn }, 'שמור מפתח'))));
-    var tmIn = h('input', { type: 'text', dir: 'ltr', value: db.settings.tmdbKey || '', placeholder: 'מפתח TMDB',
+    var tmIn = h('input', { type: 'text', class: 'secret', dir: 'ltr', value: db.settings.tmdbKey || '', placeholder: 'מפתח TMDB',
       autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
     function saveTm() { db.settings.tmdbKey = tmIn.value.trim(); save(); homeData.tmdb = null; homeFailed.tmdb = false; homePreloaded = false; toast('המפתח נשמר'); }
     root.appendChild(h('div', { class: 'card' },
@@ -7100,7 +7135,7 @@ body.menu-open #nav { overflow: visible; }
       h('p', { class: 'muted', text: 'אם תתחבר, האפליקציה תוכל לגשת לרשימה שלך ב־AniList. אתה מאשר באתר של AniList, ואין צורך להעתיק מפתחות.' }),
       alBox));
 
-    var stTok = h('input', { type: 'text', dir: 'ltr', value: db.settings.syncToken || '', placeholder: 'ghp_… או github_pat_…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    var stTok = h('input', { type: 'text', class: 'secret', dir: 'ltr', value: db.settings.syncToken || '', placeholder: 'ghp_… או github_pat_…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
     root.appendChild(h('div', { class: 'card' },
       h('b', { text: 'סנכרון בין מכשירים' }),
       h('p', { class: 'muted', text: 'שומר עותק פרטי של הספרייה שלך בחשבון GitHub שלך, ומעדכן כל מכשיר שמחובר לאותו מפתח. הסדרות והסרטים, הסטטוסים והציונים מסתנכרנים.' }),
@@ -7109,7 +7144,7 @@ body.menu-open #nav { overflow: visible; }
       stTok,
       h('p', { class: 'muted', id: 'sync-info', text: syncInfo() }),
       h('div', { class: 'row', style: 'margin-top:8px' },
-        h('button', { class: 'btn primary grow', onclick: function () { db.settings.syncToken = stTok.value.trim(); if (!db.settings.syncToken) { db.settings.syncGist = ''; } save(); syncSt.last = 0; syncNow(true); } }, 'חבר וסנכרן'),
+        h('button', { class: 'btn primary grow', onclick: function () { var stNew = stTok.value.trim(); if (!stNew || stNew !== db.settings.syncToken) { db.settings.syncGist = ''; setSyncPause(0); } db.settings.syncToken = stNew; save(); syncSt.last = 0; syncNow(true); } }, 'חבר וסנכרן'),
         h('button', { class: 'btn grow', onclick: function () { db.settings.syncToken = ''; db.settings.syncGist = ''; db.settings.syncLast = 0; stTok.value = ''; save(); syncSt.msg = ''; document.getElementById('sync-info').textContent = syncInfo(); toast('הסנכרון כובה'); } }, 'נתק'))));
 
     var trashBox = h('div', { class: 'card' });
