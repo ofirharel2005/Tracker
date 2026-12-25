@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="375"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="376"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -949,6 +949,9 @@ body.menu-open #nav { overflow: visible; }
 /* v374: מפתחות מוסתרים בנקודות, ונחשפים רק כשלוחצים על השדה */
 input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; }
 
+/* v376: קוד הסנכרון */
+.fbcode { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--surface2); text-align: center; font-size: 1.25rem; font-weight: 800; letter-spacing: .04em; user-select: all; }
+
 </style>
 </head>
 <body>
@@ -964,6 +967,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
   </div>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1244,7 +1248,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '25.12.2026 גרסה 375';
+  var APP_VERSION = '25.12.2026 גרסה 376';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -6286,8 +6290,8 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     return it;
   }
   async function playerApply(events) {
-    if (playerBusy || !tmKey()) return;
-    playerBusy = true;
+    if (playerBusy || !tmKey()) return false;
+    playerBusy = true; var allOk = true;
     var done = db.settings.playerDone || (db.settings.playerDone = {}), found = {}, count = 0;
     var list = Object.keys(events).map(function (k) { return [k, events[k]]; }).sort(function (a, b) { return a[1].at - b[1].at; });
     for (var i = 0; i < list.length; i++) {
@@ -6313,16 +6317,17 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
         } else if (ev.done) { it.status = 'watched'; it.watchedAt = ev.at; touch(it); }
         else { if (it.status !== 'watched') it.status = 'watching'; touch(it); }
         count++;
-      } catch (e) { /* נפילת רשת: ננסה שוב בסנכרון הבא */ }
+      } catch (e) { allOk = false; /* נפילת רשת: ננסה שוב בסנכרון הבא */ }
     }
     playerBusy = false;
-    save();
+    if (list.length) save();
     if (count) { toast('עודכן מהנגן: ' + count); if (!/^#\/i\//.test(location.hash)) go(); }
+    return allOk;
   }
 
   var SYNC_DESC = 'tracker-sync-data';
   var syncSt = { busy: false, last: 0, msg: '', timer: null };
-  function syncOn() { return !!(db.settings.syncToken); }
+  function syncOn() { return !!(db.settings.fbCode || db.settings.syncToken); }
   async function ghFetch(path, opt) {
     opt = opt || {};
     var r = await fetch('https://api.github.com' + path, {
@@ -6388,7 +6393,104 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     normalizeItems(db.items);
     return changed;
   }
+  // ---------- סנכרון דרך Firebase ----------
+  // כל המכשירים של שתי האפליקציות חולקים קוד אחד, והנתונים נמצאים תחת /s/<קוד>:
+  // w הספרייה של Watchlist, p ההתקדמות והמועדפים של SeriesHub, e מה שנצפה שם, t חותמת לכל אחד מהם.
+  // קוראים קודם רק את החותמות (כמה בתים), ומורידים רק את מה שהשתנה. הקוד הוא הסוד: הכללים ב-Firebase פותחים רק אותו.
+  var FB = 'https://serieshubandwatchlist-default-rtdb.europe-west1.firebasedatabase.app/s/';
+  var FB_CONSOLE = 'https://console.firebase.google.com/project/serieshubandwatchlist/database/serieshubandwatchlist-default-rtdb/rules';
+  var FB_ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
+  function fbNewCode() {
+    var out = '', a = new Uint8Array(1);
+    while (out.length < 16) { crypto.getRandomValues(a); if (a[0] < 248) out += FB_ABC[a[0] % 31]; }
+    return out;
+  }
+  function fbClean(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function fbShow(c) { return String(c || '').replace(/(.{4})(?=.)/g, '$1-'); }
+  function fbRules(c) { return JSON.stringify({ rules: { s: (function () { var o = {}; o[c] = { '.read': true, '.write': true, e: { '.indexOn': ['u'] } }; return o; })() } }, null, 2); }
+  function fbSeen(v) {
+    if (v) { try { localStorage.setItem('watchlist-fbseen', JSON.stringify(v)); } catch (e) { /* בלי שמירה */ } return v; }
+    try { return JSON.parse(localStorage.getItem('watchlist-fbseen') || '{}') || {}; } catch (e) { return {}; }
+  }
+  async function fbReq(path, body, query) {
+    var r = await fetch(FB + db.settings.fbCode + path + '.json' + (query || (body ? '?print=silent' : '')), { method: body ? 'PATCH' : 'GET', cache: 'no-store', body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) {
+      var why = ''; try { why = String((await r.json()).error || ''); } catch (e) { /* בלי הסבר */ }
+      var err = new Error(r.status === 401 || r.status === 403 ? 'FB_DENIED' : 'FB_HTTP'); err.info = r.status + (why ? ': ' + why.slice(0, 120) : '');
+      throw err;
+    }
+    return body ? null : r.json();
+  }
+  // הנתונים נשמרים דחוסים, כדי שההורדות יהיו קטנות
+  async function fbPack(text) {
+    if (typeof CompressionStream !== 'function') return 't:' + text;
+    var buf = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), bin = '';
+    for (var i = 0; i < buf.length; i += 32768) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+    return 'z:' + btoa(bin);
+  }
+  async function fbUnpack(v) {
+    v = String(v || '');
+    if (v.slice(0, 2) !== 'z:') return v.slice(2);
+    var u = Uint8Array.from(atob(v.slice(2)), function (c) { return c.charCodeAt(0); });
+    return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  function fbHash(t) { var a = 5381, b = 52711; for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + t.length.toString(36); }
+  async function fbSync(manual) {
+    if (syncSt.busy || navigator.onLine === false) return;
+    syncSt.busy = true; syncSt.tried = now();
+    var code = db.settings.fbCode, events = null, stampE = '';
+    try {
+      var seen = fbSeen(); if (seen.code !== code) seen = { code: code };
+      var t = (await fbReq('/t')) || {}, changed = false;
+      if (t.w && t.w !== seen.w) {
+        var remote = JSON.parse(await fbUnpack(await fbReq('/w')));
+        seen.sig = fbHash(syncSig(remote)); changed = syncMerge(remote); seen.w = t.w;
+      }
+      var mine = syncPayload(), sig = fbHash(syncSig(JSON.parse(mine)));
+      if (!t.w || sig !== seen.sig) {
+        var stamp = now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await fbReq('', { w: await fbPack(mine), 't/w': stamp });
+        seen.w = stamp; seen.sig = sig;
+      }
+      if (db.settings.fbCode !== code) throw new Error('FB_SWITCHED');
+      if (t.e && t.e !== seen.e && tmKey()) { events = await fbReq('/e', null, '?orderBy=%22u%22&startAt=' + ((seen.u || 0) + 1)) || {}; stampE = t.e; }
+      fbSeen(seen);
+      syncSt.last = now(); db.settings.syncLast = syncSt.last; syncSt.msg = 'מסונכרן ✓';
+      if (changed) { syncSt.skip = true; await saveNow(); if (!/^#\/i\//.test(location.hash)) go(); }
+      if (manual) toast(changed ? 'הנתונים מהמכשיר השני נטענו' : 'מסונכרן');
+    } catch (e) {
+      var ec = String(e && e.message);
+      syncSt.msg = ec === 'FB_DENIED' ? 'הקוד לא מאושר. בדוק שהוא נכון, ושהכללים הודבקו ב-Firebase ונלחץ שם Publish'
+        : ec === 'FB_HTTP' ? 'הסנכרון נכשל (' + e.info + '). ננסה שוב בעוד דקה.' : ec === 'FB_SWITCHED' ? '' : 'אין חיבור כרגע. ננסה שוב בעוד דקה.';
+      if (ec !== 'FB_DENIED') syncLater(60000);
+      if (manual && syncSt.msg) toast(syncSt.msg);
+    }
+    syncSt.busy = false;
+    var el = document.getElementById('sync-info'); if (el) el.textContent = syncInfo();
+    fbListen();
+    if (events) {
+      var top = 0; Object.keys(events).forEach(function (k) { top = Math.max(top, +events[k].u || 0); });
+      // מתקדמים רק אם הכול נקלט, כדי שמה שנפל בגלל הרשת ייקרא שוב
+      if (await playerApply(events)) { var s2 = fbSeen(); if (s2.code === code) { s2.e = stampE; s2.u = Math.max(s2.u || 0, top); fbSeen(s2); } }
+    }
+  }
+  // חיבור פתוח שמודיע מיד כשמכשיר אחר שמר משהו. פתוח רק כשהאפליקציה על המסך
+  var fbEs = null, fbEsCode = '';
+  function fbListen() {
+    var want = db.settings.fbCode && document.visibilityState === 'visible' ? db.settings.fbCode : '';
+    if (fbEs && (fbEsCode !== want || fbEs.readyState === 2)) { fbEs.close(); fbEs = null; }
+    if (!want || fbEs || typeof EventSource !== 'function') return;
+    fbEsCode = want; fbEs = new EventSource(FB + want + '/t.json');
+    var on = function (ev) {
+      var d = null; try { d = JSON.parse(ev.data).data; } catch (e) { return; }
+      if (!d || typeof d !== 'object') return;
+      setTimeout(function () { var s = fbSeen(); if ((d.w && d.w !== s.w) || (d.e && d.e !== s.e)) { if (syncSt.busy) syncLater(1500); else fbSync(false); } }, 700);
+    };
+    fbEs.addEventListener('put', on); fbEs.addEventListener('patch', on);
+  }
+  document.addEventListener('visibilitychange', fbListen);
   async function syncNow(manual) {
+    if (db.settings.fbCode) return fbSync(manual);
     if (!syncOn() || syncSt.busy || navigator.onLine === false) return;
     if (!manual && syncPause() > now()) { syncLater(syncPause() - now() + 2000); return; }
     syncSt.busy = true; syncSt.tried = now();
@@ -6447,6 +6549,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     if (syncSt.skip) { syncSt.skip = false; return; }
     clearTimeout(syncSt.timer);
     // לא יותר מסנכרון אחד בדקה: GitHub מגביל את מספר השמירות בשעה
+    if (db.settings.fbCode) { syncLater(4000); return; }
     syncLater(Math.max(6000, 60000 - (now() - (syncSt.tried || 0))));
   }
   function syncLater(ms) { clearTimeout(syncSt.timer); syncSt.timer = setTimeout(function () { syncNow(false); }, Math.min(ms, 3600000)); }
@@ -7138,16 +7241,63 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       alBox));
 
     var stTok = h('input', { type: 'text', class: 'secret', dir: 'ltr', value: db.settings.syncToken || '', placeholder: 'ghp_… או github_pat_…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
-    root.appendChild(h('div', { class: 'card' },
-      h('b', { text: 'סנכרון בין מכשירים' }),
+    // סנכרון חדש: קוד אחד לכל המכשירים ולשתי האפליקציות
+    var fbBox = h('div', { class: 'card' });
+    var copy = function (txt, ok) {
+      var fail = function () { toast('ההעתקה לא הצליחה במכשיר הזה'); };
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast(ok); }, fail); else fail();
+    };
+    function fbConnect(code) {
+      code = fbClean(code);
+      if (code.length !== 16) { toast('בקוד צריכים להיות 16 אותיות ומספרים'); return; }
+      db.settings.fbCode = code; delete db.settings.fbDraft; syncSt.msg = ''; syncSt.last = 0; db.settings.syncLast = 0;
+      clearTimeout(syncSt.timer); save(); paintFb(); fbSync(true);
+    }
+    function paintFb() {
+      clear(fbBox); ghCard.hidden = !!db.settings.fbCode;
+      var code = db.settings.fbCode, draft = db.settings.fbDraft;
+      fbBox.appendChild(h('b', { text: 'סנכרון בין מכשירים' }));
+      var codeEl = function (c) { return h('div', { class: 'fbcode', dir: 'ltr', text: fbShow(c) }); };
+      var rulesBtn = function (c) { return h('button', { class: 'btn grow', onclick: function () { copy(fbRules(c), 'הכללים הועתקו. עכשיו מדביקים אותם ב-Firebase'); } }, 'העתק כללים'); };
+      if (code) {
+        var shown = false, ce = h('div', { class: 'fbcode', dir: 'ltr', text: '••••-••••-••••-••••' });
+        fbBox.appendChild(h('p', { class: 'muted', id: 'sync-info', text: syncInfo() }));
+        fbBox.appendChild(h('p', { class: 'muted', text: 'את הקוד הזה מכניסים בכל מכשיר, ב-Watchlist וגם ב-SeriesHub. מי שיש לו את הקוד רואה את הנתונים שלך, אז אל תשלח אותו לאף אחד.' }));
+        fbBox.appendChild(ce);
+        fbBox.appendChild(h('div', { class: 'row', style: 'margin-top:8px' },
+          h('button', { class: 'btn grow', onclick: function (e) { shown = !shown; ce.textContent = shown ? fbShow(code) : '••••-••••-••••-••••'; e.target.textContent = shown ? 'הסתר קוד' : 'הצג קוד'; } }, 'הצג קוד'),
+          h('button', { class: 'btn primary grow', onclick: function () { copy(fbShow(code), 'הקוד הועתק'); } }, 'העתק קוד')));
+        fbBox.appendChild(h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn grow', onclick: function () { fbSync(true); } }, 'סנכרן עכשיו'), rulesBtn(code),
+          h('button', { class: 'btn grow', onclick: function () { db.settings.fbCode = ''; db.settings.syncLast = 0; syncSt.msg = ''; clearTimeout(syncSt.timer); fbListen(); save(); paintFb(); toast('הסנכרון כובה במכשיר הזה'); } }, 'נתק')));
+        return;
+      }
+      if (draft) {
+        fbBox.appendChild(h('p', { text: 'זה הקוד שלך:' })); fbBox.appendChild(codeEl(draft));
+        fbBox.appendChild(h('p', { text: '1. לחץ "העתק כללים".' }));
+        fbBox.appendChild(h('p', null, '2. ', h('a', { href: FB_CONSOLE, target: '_blank', rel: 'noopener', text: 'פתח את Firebase' }), ', מחק את כל מה שכתוב שם, הדבק ולחץ Publish.'));
+        fbBox.appendChild(h('p', { text: '3. חזור לכאן ולחץ "חבר".' }));
+        fbBox.appendChild(h('div', { class: 'row', style: 'margin-top:8px' }, rulesBtn(draft), h('button', { class: 'btn primary grow', onclick: function () { fbConnect(draft); } }, 'חבר')));
+        fbBox.appendChild(h('button', { class: 'btn block', style: 'margin-top:8px', onclick: function () { delete db.settings.fbDraft; save(); paintFb(); } }, 'ביטול'));
+        return;
+      }
+      var inp = h('input', { type: 'text', dir: 'ltr', placeholder: 'xxxx-xxxx-xxxx-xxxx', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'קוד סנכרון' });
+      fbBox.appendChild(h('p', { class: 'muted', text: 'כבר יש לך קוד ממכשיר אחר? הכנס אותו כאן:' })); fbBox.appendChild(inp);
+      fbBox.appendChild(h('button', { class: 'btn primary block', style: 'margin-top:8px', onclick: function () { fbConnect(inp.value); } }, 'חבר'));
+      fbBox.appendChild(h('p', { class: 'muted', style: 'margin-top:14px', text: 'פעם ראשונה? צור קוד במכשיר אחד בלבד:' }));
+      fbBox.appendChild(h('button', { class: 'btn block', onclick: function () { db.settings.fbDraft = fbNewCode(); save(); paintFb(); } }, 'צור קוד חדש'));
+    }
+    var ghCard = h('div', { class: 'card' },
+      h('b', { text: 'הסנכרון הישן (GitHub)' }),
       h('p', { class: 'muted', text: 'שומר עותק פרטי של הספרייה שלך בחשבון GitHub שלך, ומעדכן כל מכשיר שמחובר לאותו מפתח. הסדרות והסרטים, הסטטוסים והציונים מסתנכרנים.' }),
       h('p', { class: 'muted', text: 'איך מחברים: נכנסים לקישור, בוחרים Generate new token (classic), כותבים שם, מסמנים רק את התיבה gist, ומעתיקים לכאן את המפתח. את אותו מפתח מדביקים בכל מכשיר.' }),
       h('p', null, h('a', { href: 'https://github.com/settings/tokens/new?scopes=gist&description=tracker-sync', target: '_blank', rel: 'noopener', text: 'ליצירת מפתח סנכרון' })),
       stTok,
-      h('p', { class: 'muted', id: 'sync-info', text: syncInfo() }),
+      h('p', { class: 'muted', id: db.settings.fbCode ? null : 'sync-info', text: syncInfo() }),
       h('div', { class: 'row', style: 'margin-top:8px' },
         h('button', { class: 'btn primary grow', onclick: function () { var stNew = stTok.value.trim(); if (!stNew || stNew !== db.settings.syncToken) { db.settings.syncGist = ''; setSyncPause(0); } db.settings.syncToken = stNew; save(); syncSt.last = 0; syncNow(true); } }, 'חבר וסנכרן'),
-        h('button', { class: 'btn grow', onclick: function () { db.settings.syncToken = ''; db.settings.syncGist = ''; db.settings.syncLast = 0; stTok.value = ''; save(); syncSt.msg = ''; document.getElementById('sync-info').textContent = syncInfo(); toast('הסנכרון כובה'); } }, 'נתק'))));
+        h('button', { class: 'btn grow', onclick: function () { db.settings.syncToken = ''; db.settings.syncGist = ''; db.settings.syncLast = 0; stTok.value = ''; save(); syncSt.msg = ''; document.getElementById('sync-info').textContent = syncInfo(); toast('הסנכרון כובה'); } }, 'נתק')));
+    paintFb();
+    root.appendChild(fbBox); root.appendChild(ghCard);
 
     var trashBox = h('div', { class: 'card' });
     function paintTrash() {
