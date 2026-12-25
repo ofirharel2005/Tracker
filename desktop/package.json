@@ -1,0 +1,3 @@
+{"name":"watchlist-desktop","productName":"Watchlist","version":"1.0.0","description":"Watchlist","author":"Ofir Harel","main":"main.js",
+"build":{"appId":"io.github.ofirharel2005.watchlist","files":["main.js","offline.html"],"electronLanguages":["he","en-US"],"compression":"maximum","win":{"icon":"icon.png","target":"dir"}},
+"devDependencies":{"electron":"45.8.2","electron-builder":"^26.18.0"}}
