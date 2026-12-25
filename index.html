@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="376"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="377"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1162,6 +1162,8 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1248,7 +1250,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '25.12.2026 גרסה 376';
+  var APP_VERSION = '25.12.2026 גרסה 377';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -6298,6 +6300,13 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       var k = list[i][0], ev = list[i][1];
       if (done[k] >= ev.at) continue;
       try {
+        // הוסר מ"המשך צפייה" ב-SeriesHub: יורד מ"בצפייה" גם כאן. הפריט, הציון והפרקים שסומנו נשארים
+        if (ev.hide) {
+          var hid = ev.imdb && db.items[ev.imdb] ? ev.imdb : ((await playerFind(ev)) || {}).id, hit2 = hid && db.items[hid];
+          done[k] = ev.at;
+          if (hit2 && hit2.status === 'watching' && !(hit2.hideAt >= ev.at)) { hit2.status = ''; hit2.hideAt = ev.at; touch(hit2); count++; }
+          continue;
+        }
         var key = ev.type + '|' + ev.name + '|' + (ev.year || '') + '|' + (ev.tmdb || '');
         if (found[key] === undefined) found[key] = await playerFind(ev);
         var f = found[key];
@@ -6306,7 +6315,8 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
         if ((db.removed && db.removed[f.id] || 0) >= ev.at) continue;   // הוסר אחרי הצפייה
         var mark = ev.type === 'movie' ? 'movie' : ev.season + 'x' + ev.episode;
         var was = db.items[f.id] && db.items[f.id].player && db.items[f.id].player[mark];
-        if (was && (was.d || !ev.done)) continue;   // כבר נקלט (אולי במכשיר אחר)
+        var back = db.items[f.id] && db.items[f.id].hideAt && !db.items[f.id].status && ev.at > db.items[f.id].hideAt;   // נצפה שוב אחרי שהוסר
+        if (was && (was.d || !ev.done) && !back) continue;   // כבר נקלט (אולי במכשיר אחר)
         var it = ensureItem(Object.assign({}, f));
         it.player = it.player || {};
         it.player[mark] = { d: !!ev.done };
@@ -6438,7 +6448,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   async function fbSync(manual) {
     if (syncSt.busy || navigator.onLine === false) return;
     syncSt.busy = true; syncSt.tried = now();
-    var code = db.settings.fbCode, events = null, stampE = '';
+    var code = db.settings.fbCode, events = null, stampE = '', hidesIn = null, stampH = '';
     try {
       var seen = fbSeen(); if (seen.code !== code) seen = { code: code };
       var t = (await fbReq('/t')) || {}, changed = false;
@@ -6454,6 +6464,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       }
       if (db.settings.fbCode !== code) throw new Error('FB_SWITCHED');
       if (t.e && t.e !== seen.e && tmKey()) { events = await fbReq('/e', null, '?orderBy=%22u%22&startAt=' + ((seen.u || 0) + 1)) || {}; stampE = t.e; }
+      if (t.h && t.h !== seen.h && tmKey()) { hidesIn = await fbReq('/h') || {}; stampH = t.h; }
       fbSeen(seen);
       syncSt.last = now(); db.settings.syncLast = syncSt.last; syncSt.msg = 'מסונכרן ✓';
       if (changed) { syncSt.skip = true; await saveNow(); if (!/^#\/i\//.test(location.hash)) go(); }
@@ -6468,10 +6479,13 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     syncSt.busy = false;
     var el = document.getElementById('sync-info'); if (el) el.textContent = syncInfo();
     fbListen();
-    if (events) {
-      var top = 0; Object.keys(events).forEach(function (k) { top = Math.max(top, +events[k].u || 0); });
+    if (events || hidesIn) {
+      // הכול ביחד ולפי הסדר שבו זה קרה: צפייה חדשה אחרי הסרה מחזירה את הפריט ל"בצפייה"
+      var top = 0, evAll = {};
+      Object.keys(events || {}).forEach(function (k) { top = Math.max(top, +events[k].u || 0); evAll[k] = events[k]; });
+      Object.keys(hidesIn || {}).forEach(function (k) { evAll['hide:' + k] = hidesIn[k]; });
       // מתקדמים רק אם הכול נקלט, כדי שמה שנפל בגלל הרשת ייקרא שוב
-      if (await playerApply(events)) { var s2 = fbSeen(); if (s2.code === code) { s2.e = stampE; s2.u = Math.max(s2.u || 0, top); fbSeen(s2); } }
+      if (await playerApply(evAll)) { var s2 = fbSeen(); if (s2.code === code) { if (events) { s2.e = stampE; s2.u = Math.max(s2.u || 0, top); } if (hidesIn) s2.h = stampH; fbSeen(s2); } }
     }
   }
   // חיבור פתוח שמודיע מיד כשמכשיר אחר שמר משהו. פתוח רק כשהאפליקציה על המסך
@@ -6484,7 +6498,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     var on = function (ev) {
       var d = null; try { d = JSON.parse(ev.data).data; } catch (e) { return; }
       if (!d || typeof d !== 'object') return;
-      setTimeout(function () { var s = fbSeen(); if ((d.w && d.w !== s.w) || (d.e && d.e !== s.e)) { if (syncSt.busy) syncLater(1500); else fbSync(false); } }, 700);
+      setTimeout(function () { var s = fbSeen(); if ((d.w && d.w !== s.w) || (d.e && d.e !== s.e) || (d.h && d.h !== s.h)) { if (syncSt.busy) syncLater(1500); else fbSync(false); } }, 700);
     };
     fbEs.addEventListener('put', on); fbEs.addEventListener('patch', on);
   }
