@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="378"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="379"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1250,7 +1250,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '25.12.2026 גרסה 378';
+  var APP_VERSION = '25.12.2026 גרסה 379';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -6301,6 +6301,19 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       if (done[k] >= ev.at) continue;
       try {
         // הוסר מ"המשך צפייה" ב-SeriesHub: יורד מ"בצפייה" גם כאן. הפריט, הציון והפרקים שסומנו נשארים
+        // הוסר מ"אראה" ב-SeriesHub: יורד מ"אראה" גם כאן, כמו לחיצה שנייה על הכפתור. ציון ופרקים שסומנו נשארים
+        if (ev.unwant) {
+          var uid = ev.imdb && db.items[ev.imdb] ? ev.imdb : Object.keys(db.items).filter(function (x) { return ev.key && db.items[x].sh === ev.key; })[0] || ((await playerFind(ev)) || {}).id;
+          var ui2 = uid && db.items[uid];
+          done[k] = ev.at;
+          if (!ui2 || ui2.status !== 'want') continue;
+          // סומן כאן שוב אחרי ההסרה: נשאר. (הזמן שבו הפריט נקלט מ-SeriesHub לא נחשב סימון חדש)
+          if ((ui2.updated || 0) > ev.at && !(ui2.shWant && ui2.shWant.u === ui2.updated && ui2.shWant.at < ev.at)) continue;
+          ui2.status = ''; count++;
+          if (!ui2.rating && !ui2.best && !Object.keys(ui2.ep || {}).some(function (q) { return ui2.ep[q] && (ui2.ep[q].s || ui2.ep[q].r); })) trashItem(ui2);
+          else touch(ui2);
+          continue;
+        }
         if (ev.hide) {
           var hid = ev.imdb && db.items[ev.imdb] ? ev.imdb : ((await playerFind(ev)) || {}).id, hit2 = hid && db.items[hid];
           done[k] = ev.at;
@@ -6318,8 +6331,9 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
           done[k] = ev.at;
           if (!wf || (db.removed && db.removed[wf.id] || 0) >= ev.at) continue;
           var wi = db.items[wf.id];
+          if (wi && ev.key) wi.sh = ev.key;
           if (wi && ((wi.status && wi.status !== 'dropped') || (wi.updated || 0) > ev.at)) continue;
-          wi = ensureItem(wf); wi.status = 'want'; touch(wi); count++;
+          wi = ensureItem(wf); wi.status = 'want'; if (ev.key) wi.sh = ev.key; touch(wi); wi.shWant = { at: ev.at, u: wi.updated }; count++;
           continue;
         }
         var key = ev.type + '|' + ev.name + '|' + (ev.year || '') + '|' + (ev.tmdb || '');
