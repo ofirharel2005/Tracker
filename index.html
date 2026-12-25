@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="370"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="372"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -927,6 +927,19 @@ body.menu-open #nav a .ico { display: block; width: 22px; height: 22px; flex: 0 
 body.menu-open #nav a.on, body.menu-open #nav a[aria-current="page"] { background: var(--accent, #6d8bff); color: #fff; }
 body.menu-open #nav { overflow: visible; }
 
+
+/* v372: סימון מה שיש ב-SeriesHub */
+.hubtag { position: absolute; bottom: 6px; left: 6px; z-index: 3; padding: 2px 7px; border-radius: 999px; background: #7c3aed; color: #fff; font-size: .62rem; line-height: 1.5; font-weight: 800; white-space: nowrap; direction: ltr; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.hubtag.maybe { background: #4b5563; }
+.tp:has(.tw:not(.imdbtw):not([hidden])) .hubtag { bottom: 30px; }
+.res .hubtag, .rc .hubtag { left: 4px; bottom: 4px; padding: 1px 5px; font-size: .55rem; }
+.recrow .hubtag { left: 3px; bottom: 3px; padding: 1px 5px; font-size: .55rem; }
+.hero .hubtag, .upc .hubtag, .tscell .hubtag { display: none; }
+.hubline { flex: 0 0 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 12px; font-weight: 800; font-size: .95rem; background: var(--surface2); color: var(--muted); }
+.hubline.yes { background: #7c3aed; color: #fff; }
+.hubline[hidden], .hubtag[hidden] { display: none; }
+.hubrow { margin: 0 0 10px; }
+
 </style>
 </head>
 <body>
@@ -942,6 +955,7 @@ body.menu-open #nav { overflow: visible; }
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
   </div>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1218,7 +1232,7 @@ body.menu-open #nav { overflow: visible; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '24.12.2026 גרסה 371';
+  var APP_VERSION = '25.12.2026 גרסה 372';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1838,8 +1852,77 @@ body.menu-open #nav { overflow: visible; }
   }
   function isFuture(s) { var d = new Date(s); return !isNaN(d.getTime()) && d.getTime() > now(); }
 
+  // ---------- מה יש ב-SeriesHub (הנגן): data/serieshub.json, נבנה מהרשימה שיוצאת מהנגן ----------
+  // ids: מזהי IMDb (הפרשים מהמזהה הקודם). names: פריטים בלי מזהה [שם מנורמל, שנה או 0, 's'/'m']
+  var hubIds = null, hubNames = {}, hubOnly = false, hubT = 0;
+  function hubNorm(t) { return String(t || '').toLowerCase().replace(/[\u0591-\u05c7]/g, '').replace(/[^0-9a-z\u05d0-\u05ea]/g, ''); }
+  function hubRead(j) {
+    var ids = {}, n = 0, names = {};
+    j.ids.forEach(function (d) { n += d; ids[n] = 1; });
+    j.names.forEach(function (x) { (names[x[0]] = names[x[0]] || []).push(x); });
+    hubNames = names; hubIds = ids; hubRefresh();
+  }
+  var hubP = null;
+  function hubLoad() {
+    if (hubP) return hubP;
+    var url = 'data/serieshub.json';
+    hubP = fetch(url, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('NOHUB');
+      if (window.caches) { var c = r.clone(); caches.open('tracker-hub').then(function (ch) { return ch.put(url, c); }).catch(function () { /* בלי עותק שמור */ }); }
+      return r.json();
+    }).catch(function () {   // אין אינטרנט: העותק השמור בטלפון
+      if (!window.caches) throw new Error('NOHUB');
+      return caches.match(url).then(function (r) { if (!r) throw new Error('NOHUB'); return r.json(); });
+    }).then(hubRead).catch(function () { hubP = null; });
+    return hubP;
+  }
+  hubLoad();
+  window.addEventListener('online', function () { if (!hubIds) hubLoad(); });
+  // 'yes' יש, 'maybe' שם זהה אבל בלי שנה לאימות, 'no' אין, '' עוד לא ידוע
+  function hubState(r) {
+    if (!hubIds || !r) return '';
+    var id = String(r.id || ''), tt = /^tt\d+$/.test(id) ? id : tmExt[id];
+    if (tt && hubIds[+tt.slice(2)]) return 'yes';
+    var kind = r.type === 'movie' ? 'm' : 's', y = parseInt(r.year || r.date, 10) || 0, st = '', seen = {};
+    [r.title, r.heTitle, r.he, heLabels[id], tt && heLabels[tt], heFix(r.title, r.heTitle || heLabels[id] || r.he)].forEach(function (nm) {
+      var k = hubNorm(nm);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      if (Object.prototype.hasOwnProperty.call(hubNames, k)) hubNames[k].forEach(function (x) {
+        if (x[2] !== kind || st === 'yes') return;
+        if (x[1] && y) { if (Math.abs(x[1] - y) <= 1) st = 'yes'; } else st = 'maybe';
+      });
+    });
+    return st || (tt ? 'no' : '');
+  }
+  function hubHas(r) { var s = hubState(r); return s === 'yes' || s === 'maybe'; }
+  function hubPaint(el) {
+    var s = hubState(el.__hub), on = s === 'yes' || s === 'maybe';
+    el.hidden = !on;
+    if (on) { el.textContent = s === 'yes' ? 'SeriesHub' : 'SeriesHub?'; el.title = s === 'yes' ? 'יש ב-SeriesHub' : 'אולי יש ב-SeriesHub'; el.classList.toggle('maybe', s === 'maybe'); }
+  }
+  function hubTag(r) { var el = h('span', { class: 'hubtag' }); el.__hub = r; hubPaint(el); return el; }
+  // שורה בעמוד של סדרה או סרט
+  function hubLinePaint(el) {
+    var s = hubState(el.__hub);
+    el.hidden = !s; el.className = 'hubline ' + s;
+    el.textContent = s === 'yes' ? '✓ יש ב-SeriesHub' : s === 'maybe' ? '? לא בטוח אם יש ב-SeriesHub' : s === 'no' ? '✕ אין ב-SeriesHub' : '';
+  }
+  function hubLine(r) { var el = h('div', { class: 'hubline' }); el.__hub = r; hubLinePaint(el); return el; }
+  // אחרי שהרשימה נטענה, או שהגיעו מזהים ושמות בעברית: מעדכנים את הסימונים שכבר על המסך
+  function hubRefresh() {
+    clearTimeout(hubT);
+    hubT = setTimeout(function () {
+      [].forEach.call(document.querySelectorAll('.hubtag'), hubPaint);
+      [].forEach.call(document.querySelectorAll('.hubline'), hubLinePaint);
+    }, 150);
+  }
+  function hubBtn(on, click) {
+    return h('button', { type: 'button', class: 'ctype hubbtn' + (on ? ' on' : ''), 'aria-pressed': String(!!on), text: 'רק מה שיש ב-SeriesHub', onclick: click });
+  }
+
   function poster(it) {
-    var p = h('div', { class: 'poster' }, h('div', { class: 'ph' }, h('bdi', { text: it.title })));
+    var p = h('div', { class: 'poster' }, h('div', { class: 'ph' }, h('bdi', { text: it.title })), it.hub || it.id ? hubTag(it.hub || it) : null);
     var u = safeUrl(it.poster);
     if (u) {
       var img = h('img', { src: u, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
@@ -2054,7 +2137,7 @@ body.menu-open #nav { overflow: visible; }
         }, p[1], h('small', { text: String(counts[p[0]]) })));
       });
     }
-    function filtersActive() { return !!(lib.q.trim() || lib.type !== 'all' || lib.genre !== 'all' || lib.decade !== 'all' || lib.myMin || lib.imdbMin); }
+    function filtersActive() { return !!(lib.q.trim() || lib.type !== 'all' || lib.genre !== 'all' || lib.decade !== 'all' || lib.myMin || lib.imdbMin || lib.hub); }
     function libTile(it) {
       var info = it.type === 'series' ? epInfo(it) : null;
       var p = poster(it);
@@ -2116,6 +2199,7 @@ body.menu-open #nav { overflow: visible; }
         if (lib.decade !== 'all') { var yy = parseInt(i.year, 10) || 0; if (!yy || yy < +lib.decade || yy > +lib.decade + 9) return false; }
         if (lib.myMin && (i.rating || 0) < lib.myMin) return false;
         if (lib.imdbMin && (parseFloat(i.imdb) || 0) < lib.imdbMin) return false;
+        if (lib.hub && !hubHas(i)) return false;
         return true;
       });
       var prof = tasteProfile();
@@ -2207,13 +2291,18 @@ body.menu-open #nav { overflow: visible; }
     root.appendChild(segWrap);
     root.appendChild(h('div', { class: 'libsearch' }, qIn));
     var fWrap = h('div', { class: 'ffold' }, h('div', { class: 'filters' }, typeSel, sortSel), h('div', { class: 'filters2' }, genreSel, decSel, myMinSel, imdbMinSel));
+    var libHub = hubBtn(lib.hub, function () {
+      lib.hub = !lib.hub; libHub.classList.toggle('on', lib.hub); libHub.setAttribute('aria-pressed', String(lib.hub));
+      fBtn.textContent = filtersActive() ? 'נקה סינון' : 'סינון'; paintList();
+    });
     fWrap.hidden = !lib.showF;
     // כשיש סינון פעיל הכפתור מנקה אותו; אחרת הוא פותח ומסתיר את פאנל הסינון
     var fBtn = h('button', { class: 'statlink fbtn', onclick: function () {
-      if (filtersActive()) { lib.q = ''; lib.type = 'all'; lib.genre = 'all'; lib.decade = 'all'; lib.myMin = 0; lib.imdbMin = 0; lib.showF = false; saveUI(); go(); return; }
+      if (filtersActive()) { lib.q = ''; lib.type = 'all'; lib.genre = 'all'; lib.decade = 'all'; lib.myMin = 0; lib.imdbMin = 0; lib.hub = false; lib.showF = false; saveUI(); go(); return; }
       lib.showF = fWrap.hidden; fWrap.hidden = !fWrap.hidden; saveUI();
     } }, filtersActive() ? 'נקה סינון' : 'סינון');
     var hr = root.querySelector('.headrow'); hr.insertBefore(fBtn, viewBtn);
+    root.appendChild(h('div', { class: 'ctypes hubrow' }, libHub));
     root.appendChild(fWrap);
     root.appendChild(countEl);
     root.appendChild(listWrap);
@@ -2221,6 +2310,7 @@ body.menu-open #nav { overflow: visible; }
     setView(root);
     paintSeg();
     paintList();
+    if (lib.hub && !hubIds) hubLoad().then(function () { if (document.body.contains(listWrap)) paintList(); });
     // דירוגי IMDb חסרים לפריטים בספרייה: משלימים ברקע
     (async function () {
       var todo = Object.keys(db.items).map(function (k) { return db.items[k]; }).filter(function (it) { return !it.imdb && !it.imdbTried; }).slice(0, 60);
@@ -2914,6 +3004,8 @@ body.menu-open #nav { overflow: visible; }
     if (tmKey()) fNote.hidden = true;
     root.appendChild(fNote);
     fRow.hidden = sr.type === 'person'; if (sr.type === 'person') fNote.hidden = true;
+    var srHub = hubBtn(sr.hub, function () { sr.hub = !sr.hub; srHub.classList.toggle('on', sr.hub); srHub.setAttribute('aria-pressed', String(sr.hub)); paintResults(); });
+    root.appendChild(h('div', { class: 'ctypes hubrow' }, srHub));
     resWrap = h('div');
     root.appendChild(resWrap);
     setView(root);
@@ -3314,7 +3406,9 @@ body.menu-open #nav { overflow: visible; }
       resWrap.appendChild(h('div', { class: 'empty' }, h('b', { text: 'כדי לראות כאן תוצאות בלי לכתוב, צריך מפתח TMDB' }), h('p', { text: 'מפתח TMDB חינמי מוסיפים בהגדרות, בחלק של TMDB.' }), h('a', { class: 'btn primary', href: '#/settings' }, 'להגדרות')));
       return;
     }
-    sr.results.filter(function (r) { return !isHidden(r); }).forEach(function (r) {
+    var shownRes = sr.results.filter(function (r) { return !isHidden(r) && (!sr.hub || !hubIds || hubHas(r)); });
+    if (sr.hub && sr.results.length && !shownRes.length && !sr.loading) resWrap.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין תוצאות שיש ב-SeriesHub' }), h('p', { text: 'כבה את הסינון כדי לראות את כל התוצאות.' })));
+    shownRes.forEach(function (r) {
       var he = heFix(r.title, heLabels[r.id] || r.he);
       var hasHe = he && he !== r.title;
       var heFirst = HE.test(sr.q);   // חיפוש בעברית: שם עברי ראשי. חיפוש באנגלית: שם אנגלי ראשי, והעברי מתחתיו
@@ -3712,7 +3806,7 @@ body.menu-open #nav { overflow: visible; }
         var tt = h('div', { class: 'tt' }, h('bdi', { text: nameOf(r) }));
         titleEls[r.id] = tt;
         var tile = h('a', { class: 'tile', href: /^tt\d+$/.test(r.id) ? '#/i/' + r.id : '#/seasonal' },
-          h('div', { class: 'tp' }, poster({ title: nameOf(r), poster: pimg }),
+          h('div', { class: 'tp' }, poster({ title: nameOf(r), poster: pimg, hub: r }),
             when ? h('span', { class: 'tw', text: when }) : null,
             mine && mine.status ? h('span', { class: 'tm s-' + mine.status, text: STATUS[mine.status] }) : null),
           tt, sub ? h('div', { class: 'ts', text: sub }) : null);
@@ -4117,7 +4211,7 @@ body.menu-open #nav { overflow: visible; }
         extRun++;
         var m = String(job[0].id).split(':');
         tmGet('/' + m[1] + '/' + m[2] + '/external_ids').then(function (j) {
-          if (j && j.imdb_id) { tmExt[job[0].id] = j.imdb_id; try { localStorage.setItem('watchlist-ext', JSON.stringify(tmExt)); } catch (e) { /* בלי שמירה */ } if (job[1]) job[1].setAttribute('href', '#/i/' + j.imdb_id); stub({ id: j.imdb_id, type: job[0].type, title: job[0].title, year: job[0].year, poster: job[0].poster }); }
+          if (j && j.imdb_id) { tmExt[job[0].id] = j.imdb_id; try { localStorage.setItem('watchlist-ext', JSON.stringify(tmExt)); } catch (e) { /* בלי שמירה */ } if (job[1]) job[1].setAttribute('href', '#/i/' + j.imdb_id); hubRefresh(); stub({ id: j.imdb_id, type: job[0].type, title: job[0].title, year: job[0].year, poster: job[0].poster }); }
         }).catch(function () { /* ננסה בלחיצה */ }).then(function () { extRun--; extPump(); });
       })(extQueue.shift());
     }
@@ -4297,7 +4391,7 @@ body.menu-open #nav { overflow: visible; }
       var mine = db.items[r.id], real = /^tt\d+$/.test(r.id);
       stub(r);
       var a = h('a', { class: 'tile', href: real ? '#/i/' + r.id : 'javascript:void(0)' },
-        h('div', { class: 'tp' }, poster({ title: nameOf(r), poster: pimg }),
+        h('div', { class: 'tp' }, poster({ title: nameOf(r), poster: pimg, hub: r }),
           twEl,
           mine && mine.status ? h('span', { class: 'tm s-' + mine.status, text: STATUS[mine.status] }) : null), tt);
       if (!real) { a.addEventListener('click', function (e) { e.preventDefault(); if (String(r.id).indexOf('tm:') === 0) openTm(r); else openByTitle(r); }); extPrefetch(r, a); }
@@ -4319,6 +4413,7 @@ body.menu-open #nav { overflow: visible; }
         while (next < chunks.length && alive()) {
           var chunk = chunks[next++];
           try { await fetchHeLabels(chunk.map(function (r) { return { id: r.id, title: r.title }; })); } catch (e) { /* ממשיכים */ }
+          hubRefresh();
           chunk.forEach(function (r) {
             delete heInflight[r.id];
             var nm = nameOf(r);
@@ -4513,6 +4608,7 @@ body.menu-open #nav { overflow: visible; }
   setTimeout(function () { loadImdbDb().catch(function () { /* ייטען שוב בפתיחת קטגוריה */ }); }, 1200);
   async function imdbCatList(cats, type, ro) {
     var db2 = await loadImdbDb();
+    if (hubOnly) { await hubLoad(); if (!hubIds) throw new Error('NOHUB'); }
     var anime = type === 'anime' || cats.some(function (c) { return c[0] === 'anime'; });
     var others = cats.filter(function (c) { return c[0] !== 'anime' && c[0] !== 'all'; });
     var want = {};
@@ -4526,6 +4622,7 @@ body.menu-open #nav { overflow: visible; }
       if (!all && (low ? rating >= lt : rating < gte)) continue;
       if (anime && gs.indexOf('Animation') < 0) continue;
       if (others.length && !gs.some(function (g) { return want[g]; })) continue;
+      if (hubOnly && !hubHas({ id: 'tt' + x[0], title: x[5], type: x[3] === 'm' ? 'movie' : 'series', year: x[2] })) continue;
       out.push({ id: 'tt' + x[0], title: x[5], type: x[3] === 'm' ? 'movie' : 'series', year: x[2] ? String(x[2]) : '', date: '', imdbScore: (rating / 10).toFixed(1), src: 'imdb' });
     }
     // מערבבים בין הציונים: סבב על כל מדרגה (6, 7, 8, 9...), כך שלא צריך לגלול דרך כל הציונים של דירוג אחד
@@ -4563,6 +4660,7 @@ body.menu-open #nav { overflow: visible; }
     root.appendChild(h('h1', { text: cat ? cat[1] : 'קטגוריה' }));
     if (cat) root.appendChild(typeChips(key, type));
     if (cat) root.appendChild(ratingChips(key, type));
+    if (cat) root.appendChild(h('div', { class: 'ctypes' }, hubBtn(hubOnly, function () { hubOnly = !hubOnly; viewGenre(key, type); })));
     root.appendChild(body);
     setView(root);
     if (!cat) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'הקטגוריה לא נמצאה' }))); return; }
@@ -4571,7 +4669,7 @@ body.menu-open #nav { overflow: visible; }
     var byImdb = true, rate = ''; // כל הקטגוריות מהרשימה של IMDb
     var mq = type !== 'series' ? genreQuery(cat, 'movie', type) : null, tq = type !== 'movie' ? genreQuery(cat, 'tv', type) : null;
     if (mq) mq += rate; if (tq) tq += rate;
-    var gkey = key + '|' + type + '|' + genreRate, gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
+    var gkey = key + '|' + type + '|' + genreRate + (hubOnly ? '|hub' : ''), gc = genreCache[gkey], fresh = !!gc && Date.now() - gc.t < 600000;
     function showList(list) {
       clear(body); kit.reset();
       if (!list.length) { body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'אין כלום להציג כרגע' }))); return; }
@@ -5377,7 +5475,7 @@ body.menu-open #nav { overflow: visible; }
     var posterLink = h('a', { class: 'posterlink', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' }, heroPoster);
     var hero = h('div', { class: 'hero' }, posterLink,
       h('div', { class: 'grow' }, h1el, engEl, facts, 
-        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, studioSlot, heroRate, contSlot), provSlot);
+        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, studioSlot, heroRate, contSlot), hubLine(it), provSlot);
     // ריבוע IMDb בפינה: לחיצה פותחת את הדף של הסרט/הסדרה ב-IMDb
     var imdbTile = h('a', { class: 'imdbtile', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' },
       h('span', { class: 'imdbtile-l', text: 'IMDb' }), h('b', { text: it.imdb ? '★ ' + it.imdb : '—' }));
@@ -5390,7 +5488,7 @@ body.menu-open #nav { overflow: visible; }
     if (!it.heTitle && !heLabels[it.id]) fetchHeLabels([{ id: it.id, title: it.title }]).then(function (got) {
       if (!got || t !== token) return;
       if (db.items[it.id]) { db.items[it.id].heTitle = heLabels[it.id]; save(); }
-      showTitles();
+      showTitles(); hubRefresh();
     });
     var plotEl = h('p', { class: 'plot', dir: 'rtl' }), srcEl = h('p', { class: 'muted psrc' });
     // תיאור ארוך: מקוצר לכמה שורות, עם 'הצג עוד'
@@ -5752,7 +5850,7 @@ body.menu-open #nav { overflow: visible; }
       } else {
         title.textContent = r.title;
       }
-      if (r.poster) { var pe = poster({ title: r.title, poster: r.poster }); thumb.insertBefore(pe, pst); pst.remove(); }
+      if (r.poster) { var pe = poster({ title: r.title, poster: r.poster, hub: { id: r.id, type: r.type, title: rec.title, he: r.title, year: (r.info && (r.info.start || r.info.year)) || rec.year } }); thumb.insertBefore(pe, pst); pst.remove(); }
       imdbOfItem(r).then(function (v) { if (v) { ratingTxt = v; chip.textContent = 'IMDb ★ ' + v; chip.hidden = false; } }).catch(function () { /* בלי ציון */ });
     });
     return wrap;
