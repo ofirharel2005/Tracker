@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="374"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="375"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1157,6 +1157,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script>
@@ -1243,7 +1244,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '25.12.2026 גרסה 374';
+  var APP_VERSION = '25.12.2026 גרסה 375';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -6325,7 +6326,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   async function ghFetch(path, opt) {
     opt = opt || {};
     var r = await fetch('https://api.github.com' + path, {
-      method: opt.method || 'GET',
+      method: opt.method || 'GET', cache: opt.method ? 'no-store' : 'no-cache',
       headers: { Authorization: 'Bearer ' + db.settings.syncToken, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
       body: opt.body ? JSON.stringify(opt.body) : undefined
     });
@@ -6426,6 +6427,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     } catch (e) {
       var ec = String(e && e.message);
       if (ec === 'SYNC_LIMIT') { setSyncPause(e.until); syncLater(e.until - now() + 2000); }
+      if (ec === 'SYNC_HTTP') syncLater(60000);   // שגיאה רגעית (למשל שני מכשירים ששמרו יחד): מנסים שוב לבד
       if (ec === 'SYNC_GONE') db.settings.syncGist = '';   // הקובץ לא נמצא עם המפתח הזה: בפעם הבאה מחפשים אותו מחדש
       syncSt.msg = ec === 'SYNC_AUTH' ? 'המפתח לא תקין או שפג תוקפו. צריך להדביק מפתח חדש'
         : ec === 'SYNC_LIMIT' ? 'המפתח תקין. GitHub ביקש לחכות קצת, והסנכרון ימשיך לבד ב־' + new Date(e.until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
