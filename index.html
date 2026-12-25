@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="372"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="373"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -940,6 +940,12 @@ body.menu-open #nav { overflow: visible; }
 .hubline[hidden], .hubtag[hidden] { display: none; }
 .hubrow { margin: 0 0 10px; }
 
+/* v373: כפתור שפותח את הדף ב-SeriesHub */
+.hubline.yes { padding: 0; background: none; }
+.hubgo { display: block; padding: 13px 14px; border-radius: 12px; background: #7c3aed; color: #fff; text-align: center; text-decoration: none; font-size: 1.02rem; font-weight: 800; }
+.hubgo:hover { background: #6d28d9; }
+.hubgo:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 2px; }
+
 </style>
 </head>
 <body>
@@ -955,6 +961,7 @@ body.menu-open #nav { overflow: visible; }
   <a href="#/settings" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>הגדרות</span></a>
   </div>
 </nav>
+<div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
 <div id="catmenu" class="catmenu" hidden></div>
@@ -1232,7 +1239,7 @@ body.menu-open #nav { overflow: visible; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '25.12.2026 גרסה 372';
+  var APP_VERSION = '25.12.2026 גרסה 373';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1903,10 +1910,54 @@ body.menu-open #nav { overflow: visible; }
   }
   function hubTag(r) { var el = h('span', { class: 'hubtag' }); el.__hub = r; hubPaint(el); return el; }
   // שורה בעמוד של סדרה או סרט
+  var hubLinkP = null, hubLinkNames = null;
+  // שמות הפריטים כמו שהם כתובים ב-SeriesHub, לפי מזהה: נטען רק בעמוד של פריט
+  function hubLinkLoad() {
+    if (hubLinkP) return hubLinkP;
+    var url = 'data/serieshub-names.json';
+    hubLinkP = fetch(url, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('NOHUB');
+      if (window.caches) { var c = r.clone(); caches.open('tracker-hub').then(function (ch) { return ch.put(url, c); }).catch(function () { /* בלי עותק שמור */ }); }
+      return r.json();
+    }).catch(function () { return window.caches ? caches.match(url).then(function (r) { return r ? r.json() : {}; }) : {}; })
+      .then(function (j) { hubLinkNames = j; hubRefresh(); }).catch(function () { hubLinkP = null; });
+    return hubLinkP;
+  }
+  // הקישור שפותח את הדף ב-SeriesHub: serieshub://open?t=...&tt=...&n=שם:שנה~שם:שנה&title=...
+  function hubHref(r) {
+    var tt = String(r.id || '').replace(/^tt0*/, ''), y = parseInt(r.year, 10) || '', names = [];
+    var known = hubLinkNames && hubLinkNames[tt];
+    if (known) names.push(known);
+    else [r.heTitle, heLabels[r.id], heFix(r.title, r.heTitle || heLabels[r.id]), r.title].forEach(function (nm) {
+      var k = hubNorm(nm), e = k + (y ? ':' + y : '');
+      if (k && names.indexOf(e) < 0) names.push(e);
+    });
+    var q = 't=' + (r.type === 'movie' ? 'movie' : 'series') + '&tt=' + encodeURIComponent(tt) + '&n=' + encodeURIComponent(names.join('~')) +
+      '&title=' + encodeURIComponent(String(dispTitle(r)).replace(/['()]/g, ''));
+    // באנדרואיד: פתיחה ישירה של האפליקציה. אם היא לא מותקנת נשארים בעמוד הזה
+    if (/Android/i.test(navigator.userAgent)) return 'intent://open?' + q + '#Intent;scheme=serieshub;package=com.hanagan.sheli;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
+    return 'serieshub://open?' + q;
+  }
+  function hubGo() {
+    var left = false, mark = function () { left = true; };
+    window.addEventListener('blur', mark); document.addEventListener('visibilitychange', mark);
+    setTimeout(function () {
+      window.removeEventListener('blur', mark); document.removeEventListener('visibilitychange', mark);
+      if (!left) toast('SeriesHub לא נפתחה. ודא שהיא מותקנת ומעודכנת במכשיר הזה.');
+    }, 2500);
+  }
   function hubLinePaint(el) {
     var s = hubState(el.__hub);
+    if (s === 'yes') {
+      hubLinkLoad();
+      var a = el.querySelector('a');
+      if (!a) { clear(el); a = h('a', { class: 'hubgo', text: '▶ לצפייה ב-SeriesHub', onclick: hubGo }); el.appendChild(a); }
+      a.setAttribute('href', hubHref(el.__hub));
+      el.hidden = false; el.className = 'hubline yes';
+      return;
+    }
     el.hidden = !s; el.className = 'hubline ' + s;
-    el.textContent = s === 'yes' ? '✓ יש ב-SeriesHub' : s === 'maybe' ? '? לא בטוח אם יש ב-SeriesHub' : s === 'no' ? '✕ אין ב-SeriesHub' : '';
+    el.textContent = s === 'maybe' ? '? לא בטוח אם יש ב-SeriesHub' : s === 'no' ? '✕ אין ב-SeriesHub' : '';
   }
   function hubLine(r) { var el = h('div', { class: 'hubline' }); el.__hub = r; hubLinePaint(el); return el; }
   // אחרי שהרשימה נטענה, או שהגיעו מזהים ושמות בעברית: מעדכנים את הסימונים שכבר על המסך
