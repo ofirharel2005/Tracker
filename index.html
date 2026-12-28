@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="380"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="381"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1247,7 +1247,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '25.12.2026 גרסה 380';
+  var APP_VERSION = '28.12.2026 גרסה 381';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -6288,6 +6288,29 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     if (/[\u0590-\u05ff]/.test(title || '')) it.heTitle = title;
     return it;
   }
+  async function playerSeenAll(found2, ev) {
+    var it = ensureItem(Object.assign({ ep: {}, seasons: {} }, found2));
+    if (ev.key) it.sh = ev.key;
+    if (it.type !== 'series') { it.status = 'watched'; if (!it.watchedAt) it.watchedAt = ev.at; touch(it); return; }
+    if (!it.totalSeasons) {
+      try { var j = await omdb({ i: it.id, plot: 'short' }); it.totalSeasons = parseInt(j.totalSeasons, 10) || 0; } catch (e) { /* ננסה ב-TMDB */ }
+      if (!it.totalSeasons) { var ref = await tmFind(it); var td = ref && await tmGet('/tv/' + ref.id); it.totalSeasons = (td && td.number_of_seasons) || 0; }
+    }
+    var total = Math.min(Math.max(it.totalSeasons || 0, 1), 60);
+    for (var n = 1; n <= total; n++) if (!it.seasons[n]) await loadSeason(it, n, true);
+    var future = false, cnt = 0;
+    Object.keys(it.seasons).forEach(function (sn) {
+      (it.seasons[sn] || []).forEach(function (e) {
+        if (e.d && isFuture(e.d)) { future = true; return; }
+        var q = sn + 'x' + e.e, o = it.ep[q] || (it.ep[q] = {}); if (!o.s) o.at = ev.at; o.s = true; cnt++;
+      });
+    });
+    if (!cnt) throw new Error('no episodes');   // לא נטענו פרקים: ננסה שוב בסנכרון הבא
+    it.status = future ? 'watching' : 'watched';
+    if (!future && !it.watchedAt) it.watchedAt = ev.at;
+    touch(it);
+  }
+
   async function playerApply(events) {
     if (playerBusy || !tmKey()) return false;
     playerBusy = true; var allOk = true;
@@ -6299,6 +6322,19 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       try {
         // הוסר מ"המשך צפייה" ב-SeriesHub: יורד מ"בצפייה" גם כאן. הפריט, הציון והפרקים שסומנו נשארים
         // הוסר מ"אראה" ב-SeriesHub: יורד מ"אראה" גם כאן, כמו לחיצה שנייה על הכפתור. ציון ופרקים שסומנו נשארים
+        // "סמן כנצפה" ב-SeriesHub: כל הסרט או כל הסדרה (הפרקים ששודרו) מסומנים כנצפו גם כאן
+        if (ev.seenAll) {
+          var sf = ev.imdb && db.items[ev.imdb] ? { id: ev.imdb } : null;
+          if (!sf && /^tt\d+$/.test(ev.imdb || '')) {
+            var sr2 = await tmGet('/find/' + ev.imdb, 'external_source=imdb_id'), sh2 = (ev.type === 'movie' ? sr2.movie_results : sr2.tv_results) || [];
+            if (sh2[0]) sf = await playerFind({ type: ev.type, name: ev.name, tmdb: sh2[0].id });
+          }
+          if (!sf) sf = await playerFind(ev);
+          if (!sf || (db.removed && db.removed[sf.id] || 0) >= ev.at) { done[k] = ev.at; continue; }
+          await playerSeenAll(sf, ev);
+          done[k] = ev.at; count++;
+          continue;
+        }
         if (ev.unwant) {
           var uid = ev.imdb && db.items[ev.imdb] ? ev.imdb : Object.keys(db.items).filter(function (x) { return ev.key && db.items[x].sh === ev.key; })[0] || ((await playerFind(ev)) || {}).id;
           var ui2 = uid && db.items[uid];
