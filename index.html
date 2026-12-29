@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="381"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="382"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -162,6 +162,9 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .sheet h3 { margin: 0 0 14px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; }
 .nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
 .nums button { min-height: 54px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface2); font-weight: 800; font-size: 1.15rem; }
+.nums.tens:empty { display: none; }
+.nums.tens { padding-top: 12px; border-top: 1px solid var(--line); }
+.nums.tens button { min-height: 46px; font-size: 1.05rem; }
 .nums button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .sheet .row .btn { flex: 1; }
 
@@ -1247,7 +1250,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '28.12.2026 גרסה 381';
+  var APP_VERSION = '29.12.2026 גרסה 382';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1309,19 +1312,29 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     return close;
   }
 
-  // בורר ציון 1-10. מחזיר: מספר, 0 (נקה), או undefined (ביטול)
+  // בורר ציון 1-10, עם עשיריות: בוחרים מספר, ואז 6, 6.1 ... 6.9. מחזיר: מספר, 0 (נקה), או undefined (ביטול)
   function pickRating(title, current) {
     return new Promise(function (resolve) {
       var result;
       openSheet(function (close) {
         var nums = h('div', { class: 'nums' });
+        var tens = h('div', { class: 'nums tens' }), hint = h('p', { class: 'muted', text: 'בחר מספר, ואחריו את הציון המדויק' }), whole = Math.floor(current || 0), btns = [];
+        function pick(n) {
+          btns.forEach(function (b, i) { b.className = i + 1 === n ? 'on' : ''; });
+          clear(tens);
+          for (var d = 0; d <= 9; d++) (function (v) {
+            tens.appendChild(h('button', { class: current === v ? 'on' : '', onclick: function () { result = v; close(); } }, String(v)));
+          })(Math.round(n * 10 + d) / 10);
+        }
         for (var n = 1; n <= 10; n++) (function (n) {
-          nums.appendChild(h('button', { class: current === n ? 'on' : '', onclick: function () { result = n; close(); } }, String(n)));
+          var b = h('button', { class: whole === n ? 'on' : '', onclick: function () { if (n === 10) { result = 10; close(); } else pick(n); } }, String(n));
+          btns.push(b); nums.appendChild(b);
         })(n);
+        if (whole > 0 && whole < 10) pick(whole);
         return h('div', null,
           h('h3', { text: 'הציון שלי' }),
           h('p', { class: 'muted', dir: 'auto', text: title }),
-          nums,
+          hint, nums, tens,
           h('div', { class: 'row' },
             current ? h('button', { class: 'btn danger', onclick: function () { result = 0; close(); } }, 'נקה ציון') : null,
             h('button', { class: 'btn', onclick: close }, 'ביטול')));
