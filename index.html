@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="382"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="383"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1250,7 +1250,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '29.12.2026 גרסה 382';
+  var APP_VERSION = '29.12.2026 גרסה 383';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -6324,6 +6324,34 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     touch(it);
   }
 
+  // סדרה שנגמרה: הפרק האחרון ששודר נצפה ואין עוד פרק בדרך. עוברת מ"בצפייה" ל"ראיתי"
+  async function playerFinished(it) {
+    if (!it || it.type !== 'series' || it.status !== 'watching') return false;
+    var ref = await tmFind(it), td = ref && ref.k === 'tv' && await tmGet('/tv/' + ref.id);
+    if (!td || td.next_episode_to_air) return false;
+    var total = Math.min(Math.max(it.totalSeasons || td.number_of_seasons || 1, 1), 60);
+    it.seasons = it.seasons || {};
+    for (var n = 1; n <= total; n++) if (!it.seasons[n] || n === total) await loadSeason(it, n, true);
+    for (var sn = total; sn >= 1; sn--) {
+      var eps = it.seasons[sn];
+      if (!eps) return false;   // העונה לא נטענה: לא מנחשים
+      if (eps.some(function (e) { return e.d && isFuture(e.d); })) return false;
+      if (!eps.length) continue;
+      var last = sn + 'x' + Math.max.apply(null, eps.map(function (e) { return +e.e; }));
+      if (!(it.ep && it.ep[last] && it.ep[last].s)) return false;
+      it.status = 'watched'; if (!it.watchedAt) it.watchedAt = now();
+      touch(it);
+      return true;
+    }
+    return false;
+  }
+  // התחלה של עונה חדשה בסדרה שכבר ב"ראיתי" מחזירה אותה ל"בצפייה"
+  function playerNewSeason(it, season) {
+    var top = 0;
+    Object.keys(it.ep || {}).forEach(function (q) { if (it.ep[q] && it.ep[q].s) top = Math.max(top, parseInt(q, 10) || 0); });
+    if (it.status === 'watched' && top && season > top) it.status = 'watching';
+  }
+
   async function playerApply(events) {
     if (playerBusy || !tmKey()) return false;
     playerBusy = true; var allOk = true;
@@ -6395,7 +6423,9 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
         var it = ensureItem(Object.assign({}, f));
         it.player = it.player || {};
         it.player[mark] = { d: !!ev.done };
+        if (ev.type === 'series') playerNewSeason(it, +ev.season);
         if (ev.type === 'series' && ev.done) {
+          (db.settings.finishCheck || (db.settings.finishCheck = {}))[it.id] = 1;
           var fresh = !(it.ep[mark] && it.ep[mark].s);
           setEp(it, mark, { s: true });
           if (fresh) it.ep[mark].at = ev.at;
@@ -6404,8 +6434,22 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
         count++;
       } catch (e) { allOk = false; /* נפילת רשת: ננסה שוב בסנכרון הבא */ }
     }
+    // גם מה שנגמר לפני שהבדיקה הזאת הייתה קיימת נבדק, פעם אחת
+    var check = db.settings.finishCheck || (db.settings.finishCheck = {});
+    if (!db.settings.finishScan) {
+      Object.keys(db.items).forEach(function (id) {
+        var x = db.items[id], pl = x.player || {};
+        if (x.type === 'series' && x.status === 'watching' && Object.keys(pl).some(function (q) { return pl[q].d; })) check[id] = 1;
+      });
+      db.settings.finishScan = 1;
+    }
+    var pend = Object.keys(check);
+    for (var j = 0; j < pend.length; j++) {
+      try { if (await playerFinished(db.items[pend[j]])) count++; delete check[pend[j]]; }
+      catch (e) { /* נפילת רשת: ייבדק בסנכרון הבא */ }
+    }
     playerBusy = false;
-    if (list.length) save();
+    if (list.length || pend.length) save();
     if (count) { toast('עודכן מהנגן: ' + count); if (!/^#\/i\//.test(location.hash)) go(); }
     return allOk;
   }
@@ -6555,7 +6599,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     syncSt.busy = false;
     var el = document.getElementById('sync-info'); if (el) el.textContent = syncInfo();
     fbListen();
-    if (events || hidesIn || wantsIn) {
+    if (events || hidesIn || wantsIn || tmKey() && (!db.settings.finishScan || Object.keys(db.settings.finishCheck || {}).length)) {
       // הכול ביחד ולפי הסדר שבו זה קרה: צפייה חדשה אחרי הסרה מחזירה את הפריט ל"בצפייה"
       var top = 0, evAll = {};
       Object.keys(events || {}).forEach(function (k) { top = Math.max(top, +events[k].u || 0); evAll[k] = events[k]; });
