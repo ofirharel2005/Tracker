@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="388"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="389"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1282,7 +1282,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '30.12.2026 גרסה 388';
+  var APP_VERSION = '30.12.2026 גרסה 389';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2030,7 +2030,8 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   function seenTag(r) {
     var id = String(r.id || ''), m = db.items[id] || (tmExt[id] && db.items[tmExt[id]]);
     var k = !m ? 'no' : m.status === 'watched' ? 'yes' : m.status === 'dropped' ? 'drop' : m.status === 'watching' || (m.type === 'series' && countSeen(m)) ? 'mid' : 'no';
-    return h('span', { class: 'seentag ' + k, text: { yes: '✓ צפיתי', mid: 'בצפייה', drop: 'נטשתי', no: 'לא צפיתי' }[k] });
+    if (k === 'no') return document.createTextNode('');   // מה שלא צפיתי בו: בלי תגית
+    return h('span', { class: 'seentag ' + k, text: { yes: '✓ צפיתי', mid: 'בצפייה', drop: 'נטשתי' }[k] });
   }
   function poster(it) {
     var p = h('div', { class: 'poster' }, h('div', { class: 'ph' }, h('bdi', { text: it.title })), it.hub || it.id ? hubTag(it.hub || it) : null);
