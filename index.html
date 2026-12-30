@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="383"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="384"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -952,6 +952,19 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
 /* v376: קוד הסנכרון */
 .fbcode { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--surface2); text-align: center; font-size: 1.25rem; font-weight: 800; letter-spacing: .04em; user-select: all; }
 
+/* מי עדיף? */
+.duel-open { text-decoration: none; margin: 8px 0; }
+.duel .btn.block { margin: 10px 0; }
+.duel-q { text-align: center; }
+.duel-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; max-width: 520px; margin: 0 auto; }
+.duel-side { display: flex; flex-direction: column; gap: 6px; }
+.duel-card { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1.5px solid var(--line); border-radius: 16px; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: center; }
+.duel-card .poster { width: 100%; aspect-ratio: 2 / 3; position: relative; overflow: hidden; border-radius: 10px; }
+.duel-card .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.duel-skip { min-height: 40px; border: 0; background: transparent; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
+.duel-list li { padding: 6px 0; }
+.duel-list a { color: inherit; }
+.duel-list b { margin-inline-start: 8px; color: #f5c518; }
 </style>
 </head>
 <body>
@@ -1250,7 +1263,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '29.12.2026 גרסה 383';
+  var APP_VERSION = '30.12.2026 גרסה 384';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2119,6 +2132,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     else if (page === 'lists') viewLists(parts[2] || '');
     else if (page === 'p') viewPerson(parts[2] || '', token);
     else if (page === 'library') viewLibrary();
+    else if (page === 'duel') viewDuel();
     else if (page === 'list') viewList(parts[2] || 'all', parseInt(parts[3], 10) || 0);
     else viewHome();
     restoreScroll(page === 'i' || page === 'settings' ? 0 : (scrolls[hash] || 0));
@@ -2145,6 +2159,129 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   window.addEventListener('scroll', function () { if (!restoring) { scrolls[curHash] = window.scrollY; saveUI(); } }, { passive: true });
 
   // ---------- מסך: הספרייה ----------
+  // ---------- "מי עדיף?": דירוג בהשוואה של שניים ----------
+  // order = קבוצות מהאהוב ביותר ומטה (באותה קבוצה = אהבתי אותו דבר). הציונים של מי שכבר הושווה מחולקים מחדש לפי הסדר.
+  var DUELKEY = 'watchlist-duel', DUELBAK = 'watchlist-duel-backup';
+  function duelLoad(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') || {}; } catch (e) { return {}; } }
+  function duelStore(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('לא הצלחתי לשמור את ההתקדמות'); } }
+  var duelType = 'movie';
+  function viewDuel() {
+    var root = h('div', { class: 'duel' }), body = h('div'), seg = h('div', { class: 'seg' });
+    var state, cur, lo, hi, step, history = [];
+    function item(id) { return db.items[id]; }
+    function name(it) { return heFix(it.title, it.heTitle) || it.title; }
+    function rated() { return Object.keys(db.items).filter(function (id) { var i = db.items[id]; return i.type === duelType && i.rating > 0; }); }
+    function load() {
+      var all = duelLoad(DUELKEY), ids = rated(), seen = {}, last = Infinity;
+      state = all[duelType] || { order: [], skip: [] };
+      // מי שנמחק, או שציונו שונה ידנית ולא מתאים יותר לסדר, יוצא מהסדר ויישאל שוב
+      state.order = state.order.map(function (g) {
+        g = g.filter(function (id) { if (seen[id] || ids.indexOf(id) < 0 || item(id).rating > last) return false; seen[id] = 1; return true; });
+        if (g.length) last = Math.min.apply(null, g.map(function (id) { return item(id).rating; }));
+        return g;
+      }).filter(function (g) { return g.length; });
+    }
+    function persist() { var all = duelLoad(DUELKEY); all[duelType] = state; duelStore(DUELKEY, all); }
+    function placed() { return [].concat.apply([], state.order); }
+    function waiting() {
+      var done = {}; placed().concat(state.skip).forEach(function (id) { done[id] = 1; });
+      return rated().filter(function (id) { return !done[id]; }).sort(function (a, b) { return item(b).rating - item(a).rating || (a < b ? -1 : 1); });
+    }
+    function setRating(id, n) {
+      var it = item(id); if (!it || it.rating === n) return;
+      var bak = duelLoad(DUELBAK); if (bak[id] === undefined) { bak[id] = it.rating; duelStore(DUELBAK, bak); }
+      it.rating = n; touch(it);
+    }
+    function redistribute() {
+      var scores = placed().map(function (id) { return item(id).rating; }).sort(function (a, b) { return b - a; }), i = 0;
+      state.order.forEach(function (g) { var n = scores[i]; g.forEach(function (id) { setRating(id, n); i++; }); });
+    }
+    function snapshot() {
+      var r = {}; rated().forEach(function (id) { r[id] = item(id).rating; });
+      history.push({ state: JSON.stringify(state), cur: cur, lo: lo, hi: hi, step: step, r: r });
+    }
+    function undo() {
+      var p = history.pop(); if (!p) return;
+      state = JSON.parse(p.state); cur = p.cur; lo = p.lo; hi = p.hi; step = p.step;
+      Object.keys(p.r).forEach(function (id) { var it = item(id); if (it && it.rating !== p.r[id]) { it.rating = p.r[id]; touch(it); } });
+      persist(); paint();
+    }
+    function next() {
+      for (;;) {
+        cur = waiting()[0]; if (!cur) return;
+        if (state.order.length) break;
+        state.order.push([cur]); persist();
+      }
+      lo = 0; hi = state.order.length; step = 1; // מקום ההכנסה נמצא בטווח [lo, hi]
+    }
+    // מתחילים מהתחתית ועולים בקפיצות: ברוב המקרים מספיקה השוואה אחת
+    function probe() { return step ? Math.max(lo, hi - step) : Math.floor((lo + hi) / 2); }
+    function place(group) {
+      if (group === null) state.order.splice(lo, 0, [cur]); else state.order[group].push(cur);
+      redistribute(); persist(); next();
+    }
+    function answer(res) { // 1 = החדש עדיף, -1 = הישן עדיף, 0 = אותו דבר
+      snapshot();
+      var m = probe();
+      if (res === 0) place(m);
+      else {
+        if (res > 0) { hi = m; if (step) step *= 2; } else { lo = m + 1; step = 0; }
+        if (lo >= hi) place(null);
+      }
+      paint();
+    }
+    function skip(id) {
+      snapshot();
+      if (id === cur) { state.skip.push(id); next(); }
+      else { state.order = state.order.map(function (g) { return g.filter(function (x) { return x !== id; }); }).filter(function (g) { return g.length; }); state.skip.push(id); next(); }
+      persist(); paint();
+    }
+    function card(id, res) {
+      var it = item(id);
+      return h('div', { class: 'duel-side' },
+        h('button', { class: 'duel-card', onclick: function () { answer(res); } }, poster(it),
+          h('b', null, h('bdi', { text: name(it) })), h('span', { class: 'muted', text: (it.year || '') + ' · הציון שלי ' + it.rating })),
+        h('button', { class: 'duel-skip', onclick: function () { skip(id); } }, 'לא זוכר'));
+    }
+    function restart() {
+      var all = duelLoad(DUELKEY); delete all[duelType]; duelStore(DUELKEY, all); history = []; load(); next(); paint();
+    }
+    function restore() {
+      if (!confirm('להחזיר את כל הציונים למה שהיו לפני "מי עדיף?"')) return;
+      var bak = duelLoad(DUELBAK);
+      Object.keys(bak).forEach(function (id) { var it = item(id); if (it && it.rating) { it.rating = bak[id]; touch(it); } });
+      try { localStorage.removeItem(DUELBAK); localStorage.removeItem(DUELKEY); } catch (e) { /* בלי */ }
+      history = []; load(); next(); paint(); toast('הציונים הקודמים הוחזרו');
+    }
+    function paint() {
+      clear(seg);
+      [['movie', 'סרטים'], ['series', 'סדרות']].forEach(function (p) {
+        seg.appendChild(h('button', { class: duelType === p[0] ? 'on' : '', onclick: function () { duelType = p[0]; history = []; load(); next(); paint(); } }, p[1]));
+      });
+      clear(body);
+      var total = rated().length, left = waiting().length;
+      if (total < 2) body.appendChild(h('p', { class: 'muted', text: 'צריך לפחות שניים עם ציון כדי להשוות.' }));
+      else if (cur && left) {
+        var group = state.order[probe()];
+        body.appendChild(h('h2', { class: 'duel-q', text: 'מי אהבת יותר?' }));
+        body.appendChild(h('div', { class: 'duel-pair' }, card(cur, 1), card(group[0], -1)));
+        body.appendChild(h('button', { class: 'btn block', onclick: function () { answer(0); } }, 'אהבתי אותם אותו דבר'));
+        body.appendChild(h('p', { class: 'muted', text: 'סודרו ' + (total - left - state.skip.length) + ' מתוך ' + total + '. אפשר לעצור בכל רגע, הכל נשמר.' }));
+      } else body.appendChild(h('h2', { class: 'duel-q', text: 'סיימת! הדירוג מסודר' }));
+      if (history.length) body.appendChild(h('button', { class: 'btn block', onclick: undo }, 'בטל את הבחירה האחרונה'));
+      if (state.order.length > 1) {
+        var list = h('ol', { class: 'duel-list' });
+        placed().forEach(function (id) { list.appendChild(h('li', null, h('a', { href: '#/i/' + id }, h('bdi', { text: name(item(id)) })), h('b', { text: String(item(id).rating) }))); });
+        body.appendChild(h('details', null, h('summary', { text: 'הדירוג שלי עד עכשיו' }), list));
+        body.appendChild(h('button', { class: 'btn block', onclick: restart }, 'התחל את ההשוואות מחדש'));
+      }
+      if (Object.keys(duelLoad(DUELBAK)).length) body.appendChild(h('button', { class: 'btn block danger', onclick: restore }, 'החזר את הציונים הקודמים'));
+    }
+    root.appendChild(h('div', { class: 'headrow' }, h('h1', { text: 'מי עדיף?' }), h('a', { class: 'statlink', href: '#/library' }, 'לספרייה')));
+    root.appendChild(seg); root.appendChild(body);
+    load(); next(); setView(root); paint();
+  }
+
   function viewLibrary() {
     var all = Object.keys(db.items).map(function (k) { return db.items[k]; });
     var root = h('div');
@@ -2159,6 +2296,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     }
     paintViewBtn();
     root.appendChild(h('div', { class: 'headrow' }, h('h1', { text: 'הספרייה שלי' }), h('a', { class: 'statlink', href: '#/stats' }, 'סטטיסטיקות'), viewBtn));
+    root.appendChild(h('a', { class: 'btn block duel-open', href: '#/duel' }, 'מי עדיף? סדר את הדירוגים שלי'));
 
     var bb = backupBanner(); if (bb) root.appendChild(bb);
     // עונה חדשה בסדרות שסיימתי: מוצג כאן בספרייה (לא במסך הבית)
