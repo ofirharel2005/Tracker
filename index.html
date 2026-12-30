@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="387"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="388"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -938,6 +938,23 @@ body.menu-open #nav { overflow: visible; }
 .hubline { flex: 0 0 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 12px; font-weight: 800; font-size: .95rem; background: var(--surface2); color: var(--muted); }
 .hubline.yes { background: #7c3aed; color: #fff; }
 .hubline[hidden], .hubtag[hidden] { display: none; }
+/* ליד כל תמונה: צפיתי או לא */
+.seentag { position: absolute; right: 6px; bottom: 6px; z-index: 3; padding: 2px 7px; border-radius: 999px; font-size: .62rem; line-height: 1.5; font-weight: 800; white-space: nowrap; background: rgba(0,0,0,.8); color: #fff; pointer-events: none; }
+.seentag.yes { background: #15803d; }
+.seentag.mid { background: #0369a1; }
+.seentag.drop { background: #6b21a8; }
+.poster:has(.hubtag:not([hidden])) .seentag { bottom: 28px; }
+.tp:has(.tw:not(.imdbtw):not([hidden])) .seentag { bottom: 30px; }
+.tp:has(.tw:not(.imdbtw):not([hidden])) .poster:has(.hubtag:not([hidden])) .seentag { bottom: 52px; }
+.item .poster:has(.stat) .seentag { bottom: 18px; }
+.item .poster:has(.stat):has(.hubtag:not([hidden])) .seentag { bottom: 28px; }
+@media (min-width: 900px) { .item .poster .seentag { bottom: 48px; } }
+.res .seentag, .rc .seentag, .recrow .seentag { right: 3px; bottom: 3px; padding: 1px 4px; font-size: .52rem; }
+.res .poster:has(.hubtag:not([hidden])) .seentag, .rc .poster:has(.hubtag:not([hidden])) .seentag, .recrow .poster:has(.hubtag:not([hidden])) .seentag { bottom: 22px; }
+.upc .seentag, .lposter .seentag { right: 2px; bottom: 2px; padding: 0 3px; font-size: .46rem; }
+.upc .poster:has(.hubtag) .seentag, .hero .poster:has(.hubtag) .seentag { bottom: 6px; }
+.upc .poster:has(.hubtag) .seentag { bottom: 2px; }
+.tm.s-watched, .tm.s-watching, .tm.s-dropped { display: none; }
 .hubrow { margin: 0 0 10px; }
 
 /* v373: כפתור שפותח את הדף ב-SeriesHub */
@@ -1265,7 +1282,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '30.12.2026 גרסה 387';
+  var APP_VERSION = '30.12.2026 גרסה 388';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2009,6 +2026,12 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     return h('button', { type: 'button', class: 'ctype hubbtn' + (on ? ' on' : ''), 'aria-pressed': String(!!on), text: 'רק מה שיש ב-SeriesHub', onclick: click });
   }
 
+  // ליד כל תמונה: צפיתי או לא
+  function seenTag(r) {
+    var id = String(r.id || ''), m = db.items[id] || (tmExt[id] && db.items[tmExt[id]]);
+    var k = !m ? 'no' : m.status === 'watched' ? 'yes' : m.status === 'dropped' ? 'drop' : m.status === 'watching' || (m.type === 'series' && countSeen(m)) ? 'mid' : 'no';
+    return h('span', { class: 'seentag ' + k, text: { yes: '✓ צפיתי', mid: 'בצפייה', drop: 'נטשתי', no: 'לא צפיתי' }[k] });
+  }
   function poster(it) {
     var p = h('div', { class: 'poster' }, h('div', { class: 'ph' }, h('bdi', { text: it.title })), it.hub || it.id ? hubTag(it.hub || it) : null);
     var u = safeUrl(it.poster);
@@ -2018,6 +2041,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       p.appendChild(img);
     }
     // הכוכב 'הכי טוב' על הפוסטר הוסר
+    p.appendChild(seenTag(it.hub || it));
     return p;
   }
   var BEST_MAX = 3;
@@ -6067,6 +6091,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     resolveRec(rec, kind).then(function (r) {
       if (!r) return;
       found = r;
+      pst.appendChild(seenTag(r));
       meta.textContent = recMeta(rec, r, isMovie);
       if (/^tt\d+$/.test(r.id)) {
         // אותו שם עברי כמו בדף של הסדרה (לפי IMDb): בלי שם מ-TMDB, שלפעמים שונה
@@ -7152,6 +7177,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     L.items.forEach(function (x, i) {
       var pimg = safeUrl(x.p);
       var pos = h('div', { class: 'lposter' }, pimg ? h('img', { src: pimg, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { text: (x.t || '').charAt(0) }));
+      pos.style.position = 'relative'; pos.appendChild(seenTag(x));
       root.appendChild(h('div', { class: 'lrow' },
         h('span', { class: 'lnum', text: String(i + 1) }),
         h('a', { class: 'lmain', href: '#/i/' + x.id }, pos, h('div', null, h('b', null, h('bdi', { text: x.t })), h('span', { class: 'muted', text: x.y || '' }))),
