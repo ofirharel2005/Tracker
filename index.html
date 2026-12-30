@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="385"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="386"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1265,7 +1265,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '30.12.2026 גרסה 385';
+  var APP_VERSION = '30.12.2026 גרסה 386';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1378,6 +1378,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       if (v.trash && typeof v.trash === 'object') d.trash = v.trash;
       if (v.lists && typeof v.lists === 'object') d.lists = v.lists;
       if (v.listsDel && typeof v.listsDel === 'object') d.listsDel = v.listsDel;
+      if (v.duel && typeof v.duel === 'object') d.duel = v.duel;
     }
     if (d.trash) Object.keys(d.trash).forEach(function (k) { if (!d.trash[k] || !d.trash[k].it || Date.now() - (d.trash[k].t || 0) > 30 * 86400000) delete d.trash[k]; });
     normalizeItems(d.items);
@@ -2167,10 +2168,22 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   function duelLoad(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') || {}; } catch (e) { return {}; } }
   function duelStore(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('לא הצלחתי לשמור את ההתקדמות'); } }
   var duelType = 'movie';
+  // בחירות שנעשו לפני שהיה סנכרון נשמרו רק במכשיר: מעבירים אותן פעם אחת לנתונים המסתנכרנים
+  function duelMigrate() {
+    var old = duelLoad(DUELKEY), moved = false;
+    Object.keys(old).forEach(function (k) {
+      var st = old[k];
+      if (!st || !st.order || (db.duel && db.duel[k] && db.duel[k].t)) return;
+      st.t = [].concat.apply([], st.order).length > 1 || (st.skip || []).length ? now() : 0;
+      (db.duel = db.duel || {})[k] = st; moved = true;
+    });
+    try { localStorage.removeItem(DUELKEY); } catch (e) { /* בלי */ }
+    if (moved) save();
+  }
   // המקום של כל פריט לפי ההשוואות (בנפרד לסרטים ולסדרות). תיקו ("אותו דבר") חולק מקום
   var duelShown = {};
   function duelRanks() {
-    var all = duelLoad(DUELKEY), out = {};
+    var all = db.duel || {}, out = {};
     ['movie', 'series'].forEach(function (t) {
       var g = (all[t] && all[t].order) || [], n = 0;
       g.forEach(function (ids) { ids.forEach(function (id) { out[id] = { place: n + 1, key: n }; }); n += ids.length; });
@@ -2185,7 +2198,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     function name(it) { return heFix(it.title, it.heTitle) || it.title; }
     function rated() { return Object.keys(db.items).filter(function (id) { var i = db.items[id]; return i.type === duelType && i.rating > 0; }); }
     function load() {
-      var all = duelLoad(DUELKEY), ids = rated(), seen = {}, last = Infinity;
+      var all = db.duel || {}, ids = rated(), seen = {}, last = Infinity;
       state = all[duelType] || { order: [], skip: [] };
       // מי שנמחק, או שציונו שונה ידנית ולא מתאים יותר לסדר, יוצא מהסדר ויישאל שוב
       state.order = state.order.map(function (g) {
@@ -2194,7 +2207,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
         return g;
       }).filter(function (g) { return g.length; });
     }
-    function persist() { var all = duelLoad(DUELKEY); all[duelType] = state; duelStore(DUELKEY, all); }
+    function persist(mine) { if (mine) state.t = now(); (db.duel = db.duel || {})[duelType] = state; save(); }
     function placed() { return [].concat.apply([], state.order); }
     function waiting() {
       var done = {}; placed().concat(state.skip).forEach(function (id) { done[id] = 1; });
@@ -2217,7 +2230,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       var p = history.pop(); if (!p) return;
       state = JSON.parse(p.state); cur = p.cur; lo = p.lo; hi = p.hi; step = p.step;
       Object.keys(p.r).forEach(function (id) { var it = item(id); if (it && it.rating !== p.r[id]) { it.rating = p.r[id]; touch(it); } });
-      persist(); paint();
+      persist(true); paint();
     }
     function next() {
       for (;;) {
@@ -2231,7 +2244,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     function probe() { return step ? Math.max(lo, hi - step) : Math.floor((lo + hi) / 2); }
     function place(group) {
       if (group === null) state.order.splice(lo, 0, [cur]); else state.order[group].push(cur);
-      redistribute(); persist(); next();
+      redistribute(); persist(true); next();
     }
     function answer(res) { // 1 = החדש עדיף, -1 = הישן עדיף, 0 = אותו דבר
       snapshot();
@@ -2239,7 +2252,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       if (res === 0) place(m);
       else {
         if (res > 0) { hi = m; if (step) step *= 2; } else { lo = m + 1; step = 0; }
-        if (lo >= hi) place(null);
+        if (lo >= hi) place(null); else persist(true);
       }
       paint();
     }
@@ -2247,7 +2260,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       snapshot();
       if (id === cur) { state.skip.push(id); next(); }
       else { state.order = state.order.map(function (g) { return g.filter(function (x) { return x !== id; }); }).filter(function (g) { return g.length; }); state.skip.push(id); next(); }
-      persist(); paint();
+      persist(true); paint();
     }
     function card(id, res) {
       var it = item(id);
@@ -2257,13 +2270,14 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
         h('button', { class: 'duel-skip', onclick: function () { skip(id); } }, 'לא זוכר'));
     }
     function restart() {
-      var all = duelLoad(DUELKEY); delete all[duelType]; duelStore(DUELKEY, all); history = []; load(); next(); paint();
+      state = { order: [], skip: [] }; persist(true); history = []; load(); next(); paint();
     }
     function restore() {
       if (!confirm('להחזיר את כל הציונים למה שהיו לפני "מי עדיף?"')) return;
       var bak = duelLoad(DUELBAK);
       Object.keys(bak).forEach(function (id) { var it = item(id); if (it && it.rating) { it.rating = bak[id]; touch(it); } });
-      try { localStorage.removeItem(DUELBAK); localStorage.removeItem(DUELKEY); } catch (e) { /* בלי */ }
+      try { localStorage.removeItem(DUELBAK); } catch (e) { /* בלי */ }
+      db.duel = { movie: { order: [], skip: [], t: now() }, series: { order: [], skip: [], t: now() } }; save();
       history = []; load(); next(); paint(); toast('הציונים הקודמים הוחזרו');
     }
     function paint() {
@@ -6640,7 +6654,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     }
     var items = {};
     Object.keys(p.items || {}).forEach(function (k) { var i = p.items[k]; items[k] = [i.updated || 0, i.status || '', i.rating || 0, i.best ? 1 : 0, i.ep || {}, i.player || {}]; });
-    return JSON.stringify(sorted({ i: items, r: p.removed || {}, l: p.lists || {}, d: p.listsDel || {} }));
+    return JSON.stringify(sorted({ i: items, r: p.removed || {}, l: p.lists || {}, d: p.listsDel || {}, m: p.duel || {} }));
   }
   function syncPause() { return +localStorage.getItem('watchlist-syncpause') || 0; }
   function setSyncPause(t) { try { if (t) localStorage.setItem('watchlist-syncpause', String(t)); else localStorage.removeItem('watchlist-syncpause'); } catch (e) { /* בלי שמירה */ } }
@@ -6649,7 +6663,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     Object.keys(db.items).forEach(function (k) {
       var c = Object.assign({}, db.items[k]); delete c.seasons; items[k] = c;
     });
-    return JSON.stringify({ v: 1, t: now(), items: items, removed: db.removed || {}, lists: db.lists || {}, listsDel: db.listsDel || {} });
+    return JSON.stringify({ v: 1, t: now(), items: items, removed: db.removed || {}, lists: db.lists || {}, listsDel: db.listsDel || {}, duel: db.duel || {} });
   }
   function syncMerge(remote) {
     var changed = false;
@@ -6674,6 +6688,11 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       if (!l || (r.updated || 0) > (l.updated || 0)) { db.lists[k] = r; changed = true; }
     });
     Object.keys(db.lists).forEach(function (k) { if ((db.listsDel[k] || 0) > (db.lists[k].updated || 0)) { delete db.lists[k]; changed = true; } });
+    // "מי עדיף?": לכל סוג (סרטים / סדרות) נשארות הבחירות שנעשו אחרונות
+    Object.keys(remote.duel || {}).forEach(function (k) {
+      var r = remote.duel[k], l = db.duel && db.duel[k];
+      if (r && (r.t || 0) > ((l && l.t) || 0)) { (db.duel = db.duel || {})[k] = r; changed = true; }
+    });
     normalizeItems(db.items);
     return changed;
   }
@@ -7688,6 +7707,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { saveNow(); saveUINow(); seaFlush(); } });
     window.addEventListener('pagehide', function () { saveNow(); saveUINow(); seaFlush(); });
     restoreUI();
+    duelMigrate();
     try { var sp = localStorage.getItem('watchlist-pal'); if (sp) applyPalette(sp); } catch (e) { /* ממשיכים */ }
     // פס "אין אינטרנט": האפליקציה ממשיכה לעבוד עם מה ששמור בטלפון
     var offBar = h('div', { class: 'offbar', text: 'אין אינטרנט. מציג את מה ששמור בטלפון.' });
