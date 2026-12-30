@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="384"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="385"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -953,6 +953,8 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
 .fbcode { margin: 8px 0; padding: 12px; border-radius: 12px; background: var(--surface2); text-align: center; font-size: 1.25rem; font-weight: 800; letter-spacing: .04em; user-select: all; }
 
 /* מי עדיף? */
+.duel-place { font-weight: 700; color: #c4b5fd; }
+.duel a.btn { text-decoration: none; }
 .duel-open { text-decoration: none; margin: 8px 0; }
 .duel .btn.block { margin: 10px 0; }
 .duel-q { text-align: center; }
@@ -1263,7 +1265,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '30.12.2026 גרסה 384';
+  var APP_VERSION = '30.12.2026 גרסה 385';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2165,6 +2167,17 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   function duelLoad(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') || {}; } catch (e) { return {}; } }
   function duelStore(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('לא הצלחתי לשמור את ההתקדמות'); } }
   var duelType = 'movie';
+  // המקום של כל פריט לפי ההשוואות (בנפרד לסרטים ולסדרות). תיקו ("אותו דבר") חולק מקום
+  var duelShown = {};
+  function duelRanks() {
+    var all = duelLoad(DUELKEY), out = {};
+    ['movie', 'series'].forEach(function (t) {
+      var g = (all[t] && all[t].order) || [], n = 0;
+      g.forEach(function (ids) { ids.forEach(function (id) { out[id] = { place: n + 1, key: n }; }); n += ids.length; });
+      g.forEach(function (ids) { ids.forEach(function (id) { out[id].key /= n; }); });
+    });
+    return out;
+  }
   function viewDuel() {
     var root = h('div', { class: 'duel' }), body = h('div'), seg = h('div', { class: 'seg' });
     var state, cur, lo, hi, step, history = [];
@@ -2267,7 +2280,8 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
         body.appendChild(h('div', { class: 'duel-pair' }, card(cur, 1), card(group[0], -1)));
         body.appendChild(h('button', { class: 'btn block', onclick: function () { answer(0); } }, 'אהבתי אותם אותו דבר'));
         body.appendChild(h('p', { class: 'muted', text: 'סודרו ' + (total - left - state.skip.length) + ' מתוך ' + total + '. אפשר לעצור בכל רגע, הכל נשמר.' }));
-      } else body.appendChild(h('h2', { class: 'duel-q', text: 'סיימת! הדירוג מסודר' }));
+      } else body.appendChild(h('div', null, h('h2', { class: 'duel-q', text: 'סיימת! הדירוג מסודר' }),
+        h('a', { class: 'btn primary block', href: '#/library', onclick: function () { lib.sort = 'rating'; lib.type = duelType; lib.status = 'all'; lib.q = ''; lib.genre = 'all'; lib.decade = 'all'; lib.myMin = 0; lib.imdbMin = 0; lib.hub = false; saveUI(); } }, 'הצג בספרייה לפי הסדר שלי')));
       if (history.length) body.appendChild(h('button', { class: 'btn block', onclick: undo }, 'בטל את הבחירה האחרונה'));
       if (state.order.length > 1) {
         var list = h('ol', { class: 'duel-list' });
@@ -2391,6 +2405,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     }
 
     function paintList() {
+      var ranks = duelShown = duelRanks();
       saveUI();
       clear(listWrap);
       if (lib.status === 'all' && !filtersActive() && all.length) {
@@ -2416,7 +2431,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       list.sort(function (a, b) {
         if (lib.sort === 'mine') { var wl = wantSorted(list); return wl.indexOf(a) - wl.indexOf(b); }
         if (lib.sort === 'smart') { return smartScore(b, prof) - smartScore(a, prof); }
-        if (lib.sort === 'rating') return (b.rating || 0) - (a.rating || 0) || a.title.localeCompare(b.title);
+        if (lib.sort === 'rating') { var ra = ranks[a.id], rb = ranks[b.id]; return (b.rating || 0) - (a.rating || 0) || (ra ? ra.key : 1) - (rb ? rb.key : 1) || a.title.localeCompare(b.title); }
         if (lib.sort === 'title') return a.title.localeCompare(b.title);
         if (lib.sort === 'year') return (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0);
         return (b.updated || 0) - (a.updated || 0);
@@ -2675,13 +2690,14 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); epsSheet(it, repaint); } }) : null;
     // דירוג IMDb מוצג ליד שם הסדרה; הדירוג האישי מוצג רק בכפתור "דרג"
     var score = it.imdb ? h('span', { class: 'imdbsc', text: 'IMDb ★ ' + it.imdb }) : null;
+    var place = duelShown[it.id] ? h('span', { class: 'duel-place', text: 'מקום ' + duelShown[it.id].place + ' אצלי' }) : null;
     return h('div', { class: 'rc', onclick: function () { location.hash = '#/i/' + it.id; } },
       poster(it),
       h('div', { class: 'rc-body' },
         h('div', { class: 'rc-top' },
           h('div', { class: 'rc-main' },
             h('a', { class: 'rc-title', href: '#/i/' + it.id }, h('bdi', { text: dispTitle(it) })),
-            h('div', { class: 'rc-sub' }, h('span', { text: metaTxt }), airing ? h('span', { class: 'airing', text: 'משודרת' }) : null, score)),
+            h('div', { class: 'rc-sub' }, h('span', { text: metaTxt }), airing ? h('span', { class: 'airing', text: 'משודרת' }) : null, place, score)),
           edit),
         h('div', { class: 'rbar s-' + (it.status || 'none') }, h('i', { style: 'width:' + pct + '%' })),
         h('div', { class: 'rc-bottom' },
@@ -2699,6 +2715,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     var seen = countSeen(it);
     var sub = it.type === 'series' ? (it.status === 'watching' && seen ? seen + ' פרקים נצפו' : 'סדרה') : 'סרט';
     if (it.year && !(it.status === 'watching' && seen)) sub += ', ' + it.year;
+    if (duelShown[it.id]) sub = 'מקום ' + duelShown[it.id].place + ' · ' + sub;
     return h('a', { class: 'item', href: '#/i/' + it.id }, p, h('div', { class: 't' }, h('bdi', { text: dispTitle(it) })), h('div', { class: 's', text: sub }));
   }
 
