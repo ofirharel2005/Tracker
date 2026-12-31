@@ -2,7 +2,7 @@
 let pw;for(const p of["playwright","/opt/npm-tools/node_modules/playwright"])try{pw??=require(p)}catch{}
 const{chromium}=pw,http=require("http"),fs=require("fs"),path=require("path");
 const nap=t=>new Promise(r=>setTimeout(r,t));
-const[,,root=".",modes="ok,down,hang,junk,cut",out="/tmp/wlaudit"]=process.argv;fs.mkdirSync(out,{recursive:true});
+const[,,root=path.resolve("."),modes="ok,down,hang,junk,cut",out="/tmp/wlaudit"]=process.argv.map((x,n)=>n==2?path.resolve(x):x);fs.mkdirSync(out,{recursive:true});
 const DB=JSON.parse(fs.readFileSync(root+"/data/imdb.json")).slice(0,60),tt=n=>"tt"+String(n).padStart(7,"0"),by=Object.fromEntries(DB.map(x=>[x[0],x]));
 const items={};DB.forEach((x,k)=>{const id=tt(x[0]),s=x[3]=="s",st=["want","watching","watched"][k%3];items[id]={id,title:x[5],type:s?"series":"movie",year:String(x[2]),status:st,imdb:String(x[1]/10),genre:x[4].replace(/,/g,", "),rating:k%5?0:8,added:Date.now()-k*864e5,updated:Date.now()-k*864e5,ep:{},seasons:{}}});
 const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64");
