@@ -8,7 +8,25 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="392"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="393"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
+   It stands by itself, so it works even when the rest of the code does not */
+(function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
+function kept(mode,fn){return new Promise(function(ok,no){var r=indexedDB.open("repair",1);r.onupgradeneeded=function(){r.result.createObjectStore("s")};r.onerror=function(){no(r.error)};r.onsuccess=function(){var t=r.result.transaction("s",mode),q=fn(t.objectStore("s"));t.oncomplete=function(){r.result.close();ok(q.result)};t.onerror=function(){no(t.error)}}})}
+/* brings the version before this one and starts with it */
+window.goOld=function(get){return Promise.resolve().then(get).then(function(t){var m=String(t).match(/name="app-version" content="(\d+)"/);if(!m||m[1]==mine||!/<\/html>\s*$/.test(t))throw new Error("old");
+ return kept("readwrite",function(s){return s.put(t,"old")}).then(function(){localStorage.setItem(KEY,JSON.stringify({v:mine,to:m[1]}));return m[1]})})};
+var h=null;try{h=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
+if(h&&h.v==mine&&mine){/* the rest of this page is turned into plain text, so none of its code runs */
+ document.write('<plaintext style="display:none">');var read=new Promise(function(r){document.addEventListener("DOMContentLoaded",r)});
+ Promise.all([kept("readonly",function(s){return s.get("old")}),read]).then(function(a){var t=a[0];if(!t)throw 0;
+  t=t.replace(/<head[^>]*>/i,function(x){return x+'<script>window.isOld="'+mine+'";try{sessionStorage.setItem("watchlist-reload",window.isOld)}catch(e){};document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-up]"))localStorage.removeItem("'+KEY+'")},true)<\/script>'});
+  document.open();document.write(t);document.close()}).catch(function(){localStorage.removeItem(KEY);location.reload()});return}
+/* nothing at all came up: a plain button, without needing anything of the app */
+setTimeout(function(){if(window.appUp||document.getElementById("rescue"))return;var d=document.createElement("div");d.id="rescue";d.dir="rtl";d.style.cssText="position:fixed;inset:0;z-index:99999;background:#0b0d15;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:18px system-ui;text-align:center;padding:20px";
+ d.innerHTML='<b>האפליקציה לא נפתחה כמו שצריך</b><button style="font:inherit;padding:14px 30px;border:0;border-radius:30px;background:#f2b544;color:#1c1503">תקן בעיה</button><span>ההיסטוריה והרשימות שלך נשמרות</span>';
+ var b=d.querySelector("button");b.onclick=function(){b.textContent="מתקן…";window.goOld(window.oldPage).then(function(){location.reload()},function(){b.textContent="אין חיבור. נסה שוב"})};document.body.appendChild(d);b.focus()},15000)})();</script>
+<script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -1287,7 +1305,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '31.12.2026 גרסה 392';
+  var APP_VERSION = '31.12.2026 גרסה 393';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2161,6 +2179,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     restoreScroll(page === 'i' || page === 'settings' ? 0 : (scrolls[hash] || 0));
     curHash = hash;
     saveUI();
+    window.appUp = true;
   }
   window.addEventListener('hashchange', function () { scrolls[curHash] = window.scrollY; go(); });
   // לחיצה על "חיפוש" בתחתית: פותחים מיד שדה קלט נסתר (בתוך לחיצת המשתמש), כדי שהמקלדת תעלה בלי השהייה
@@ -7450,13 +7469,64 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     return { added: added, merged: merged };
   }
 
+  // ---------- "תקן בעיה": בודק מה התקלקל ומתקן. הרשימות, הציונים והמפתחות לא נמחקים אף פעם ----------
+  // רק עותקים של מידע מבחוץ, שמובאים שוב לבד
+  var COPIES = ['watchlist-home2', 'watchlist-epimg', 'watchlist-week', 'watchlist-season5', 'watchlist-seacache', 'watchlist-sposter', 'watchlist-recs', 'watchlist-nexts', 'top7-v2'];
+  var MORE_COPIES = ['watchlist-tid', 'watchlist-ext', 'watchlist-extras', 'watchlist-epc', 'watchlist-meta', 'watchlist-tr', 'watchlist-plotbest', 'watchlist-filler', 'watchlist-imdbr', 'watchlist-kid'];
+  function repairCard() {
+    var out = h('div', { class: 'repair' }), acts = h('div'), busy = false;
+    var b = h('button', { class: 'btn block', onclick: function () { if (busy) return; busy = true; b.textContent = 'בודק…'; run().catch(function () { toast('הבדיקה נעצרה. נסה שוב'); }).then(function () { busy = false; b.textContent = 'בדוק שוב'; }); } }, 'תקן בעיה');
+    function row(name) { var v = h('b', { text: 'בודק…' }), d = h('div', { style: 'display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)' }, h('span', { text: name }), v); out.appendChild(d); return function (t, bad) { v.textContent = (bad ? '✕ ' : '✓ ') + t; v.style.color = bad ? '#ff8a7a' : ''; }; }
+    function within(p, t) { return Promise.race([p, new Promise(function (ok, no) { setTimeout(function () { no(new Error('late')); }, t); })]); }
+    async function run() {
+      clear(out); clear(acts);
+      var wrong = [], online = false, here = location.pathname.replace(/[^\/]*$/, ''), mine = (document.querySelector('meta[name="app-version"]') || {}).content, top = mine;
+      var last = 0; try { last = +localStorage.getItem('watchlist-repaired') || 0; } catch (e) { /* ממשיכים */ }
+      var deep = Date.now() - last < 86400000;
+      var net = row('אינטרנט'), sav = row('הרשימות שלך'), inf = row('תמונות ומידע'), om = row('דירוגי IMDb'), syn = db.settings.fbCode ? row('סנכרון') : null, ver = row('גרסה');
+      await Promise.all([
+        (async function () { try { var r = await within(fetch(here + 'version.txt?c=' + Date.now(), { cache: 'no-store' }), 13000); if (!r.ok) throw 0; top = (await r.text()).trim() || mine; online = true; net('מחובר'); } catch (e) { net('אין חיבור', true); wrong.push('אין חיבור לאינטרנט, או שהאתר של האפליקציה לא עונה כרגע.'); } })(),
+        (async function () {
+          var n = 0; Object.keys(db.items).forEach(function (k) { if (!db.items[k] || typeof db.items[k] !== 'object') { delete db.items[k]; n++; } });
+          try { normalizeItems(db.items); await within(saveNow(), 9000); var d = await getIDB(); await within(new Promise(function (ok, no) { var q = d.transaction('kv').objectStore('kv').get('db'); q.onsuccess = function () { q.result && Object.keys(q.result.items || {}).length === Object.keys(db.items).length ? ok() : no(); }; q.onerror = no; }), 9000); sav(Object.keys(db.items).length + ' פריטים, שמורים היטב'); }
+          catch (e) { sav('השמירה במכשיר לא עובדת', true); wrong.push('המכשיר לא מצליח לשמור. בדוק שיש מקום פנוי, ועשה גיבוי עכשיו.'); }
+        })(),
+        (async function () { if (!tmKey()) { inf('אין מפתח TMDB', true); wrong.push('חסר מפתח TMDB. מזינים אותו כאן בהגדרות.'); return; }
+          try { var k = tmKey(), be = k.length > 60, r = await within(fetch('https://api.themoviedb.org/3/configuration' + (be ? '' : '?api_key=' + encodeURIComponent(k)), be ? { headers: { Authorization: 'Bearer ' + k } } : undefined), 13000); if (r.status === 401) { inf('המפתח לא מתקבל', true); wrong.push('המפתח של TMDB כבר לא תקף. צריך להזין מפתח חדש.'); return; } if (!r.ok) throw 0; await r.json(); inf('עובד'); } catch (e) { inf('לא עונה עכשיו', true); wrong.push('אתר המידע והתמונות לא עונה. זה יחזור לבד.'); } })(),
+        (async function () { if (!db.settings.apiKey) { om('אין מפתח', true); return; }
+          try { await within(omdbRaw({ i: 'tt0903747', plot: 'short' }), 13000); om('עובד'); } catch (e) { var m = e && e.message; om(m === 'BAD_KEY' ? 'המפתח לא מתקבל' : m === 'LIMIT' ? 'נגמרה המכסה היומית' : 'לא עונה עכשיו', true); wrong.push(m === 'BAD_KEY' ? 'המפתח של OMDb כבר לא תקף. צריך להזין מפתח חדש.' : m === 'LIMIT' ? 'נגמרה המכסה היומית של OMDb. מחר זה יחזור לבד.' : 'אתר הדירוגים לא עונה. זה יחזור לבד.'); } })(),
+        (async function () { if (!syn) return; try { await within(fbReq('/t'), 13000); fbSync(true); fbListen(); syn('עובד'); } catch (e) { syn('לא מחובר כרגע', true); wrong.push('הסנכרון לא עונה. הוא ישלים את עצמו כשיחזור.'); } })()
+      ]);
+      if (!online && navigator.onLine === false) wrong = ['אין אינטרנט במכשיר, ולכן שום דבר לא עונה. בדוק את החיבור ונסה שוב.'];
+      var next = online && top !== mine && !window.isOld;
+      ver(window.isOld ? mine + ' (הגרסה הקודמת)' : next ? 'יש חדשה: ' + top : mine + (online ? ', האחרונה' : ''));
+      out.appendChild(h('p', { style: 'margin:12px 0', text: wrong.length ? wrong.join(' ') : 'הכול תקין. לחיצה על סיום פותחת את האפליקציה מחדש, נקייה.' }));
+      var end = h('button', { class: 'btn block', 'data-fix': 'end', onclick: async function () {
+        end.disabled = true; end.textContent = 'מסיים…';
+        await saveNow(); saveUINow();
+        try {
+          if (online) { (deep ? COPIES.concat(MORE_COPIES) : COPIES).forEach(function (k) { localStorage.removeItem(k); }); if (window.caches) { await caches.delete('tracker-app'); if (deep) await caches.delete('tracker-img'); } }
+          localStorage.setItem('watchlist-repaired', String(Date.now())); sessionStorage.removeItem('watchlist-reload');
+        } catch (e) { /* ממשיכים */ }
+        location.replace(location.pathname + '?v=' + Date.now() + '#/');
+      } }, next ? 'סיום ועדכון' : 'סיום');
+      acts.appendChild(end);
+      if (window.isOld) acts.appendChild(h('button', { class: 'btn block ghost', 'data-fix': 'new', onclick: function () { localStorage.removeItem('watchlist-hold'); location.reload(); } }, 'חזור לגרסה החדשה'));
+      else if (window.goOld && online) { var ob = h('button', { class: 'btn block ghost', 'data-fix': 'old', onclick: async function () {
+        ob.disabled = true; ob.textContent = 'מביא את הגרסה הקודמת…';
+        try { await saveNow(); await window.goOld(window.oldPage); location.reload(); } catch (e) { ob.disabled = false; ob.textContent = 'לא הצלחתי להביא אותה. נסה שוב'; }
+      } }, 'עדיין לא עובד? חזור לגרסה הקודמת'); acts.appendChild(ob); }
+    }
+    return h('div', { class: 'card' }, h('b', { text: 'משהו לא עובד?' }), h('p', { class: 'muted', style: 'font-size:.84rem', text: 'בודק מה התקלקל ומתקן. הרשימות, הציונים והמפתחות שלך נשארים.' }), b, out, acts);
+  }
   function viewSettings() {
     var root = h('div');
     root.appendChild(h('h1', { text: 'הגדרות וגיבוי' }));
     var upStat = h('p', { class: 'muted', style: 'font-size:.84rem;margin:8px 0 0' }, '…');
-    var upBtn = h('button', { class: 'btn block', onclick: function () { upCheck(true); } }, 'עדכן עכשיו');
+    var upBtn = h('button', { class: 'btn block', 'data-up': '1', onclick: function () { upCheck(true); } }, 'עדכן עכשיו');
     root.appendChild(h('div', { class: 'card' }, h('b', { text: 'עדכון' }), upStat,
       h('p', { class: 'muted', style: 'font-size:.8rem', text: 'הבדיקה רצה כל 5 שניות כל עוד ההגדרות פתוחות, ומעדכנת לבד ברגע שהגרסה החדשה עולה.' }), upBtn));
+    root.appendChild(repairCard());
     function upMine() { var mm = document.querySelector('meta[name="app-version"]'); return mm && mm.content; }
     function upGo(v) {
       try { sessionStorage.removeItem('watchlist-reload'); if (v) sessionStorage.setItem('watchlist-reload', v); } catch (e) { /* ממשיכים */ }
