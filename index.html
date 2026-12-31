@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!--vchk--><meta name="app-version" content="391"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<script>/* לכל בקשה החוצה יש סוף: שירות שלא עונה לא תוקע מסך. 12 שניות לתשובה ראשונה (הצ׳אט: 90), ושירות שלא ענה 3 פעמים ברצף נח דקה */
+(function(){try{var real=window.fetch.bind(window),dead={};window.fetch=function(u,o){o=o||{};if(o.signal||!window.AbortController)return real(u,o);var host='';try{host=new URL(typeof u==='string'?u:u.url,location.href).host}catch(e){}
+var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
+var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
+return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
+<!--vchk--><meta name="app-version" content="392"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -572,7 +577,7 @@ input[type=search]::-webkit-search-cancel-button { filter: grayscale(1) opacity(
 .hero h1 { font-family: var(--font-title); font-weight: 400; font-size: 1.55rem; line-height: 1.2; text-wrap: balance; margin: 0 0 4px; }
 .hero .grow > .muted { margin: 0 0 6px !important; font-size: .9rem; }
 .facts { gap: 6px; margin-top: 4px; }
-.facts span { padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); font-size: .8rem; font-weight: 600; line-height: 1.5; }
+.facts span:empty{display:none} .facts span { padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); font-size: .8rem; font-weight: 600; line-height: 1.5; }
 .facts span:first-child { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .hero .grow > p.muted { margin-top: 8px; font-size: .85rem; }
 .plot { font-size: 1rem; line-height: 1.75; margin: 4px 0 14px; }
@@ -1282,7 +1287,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '31.12.2026 גרסה 391';
+  var APP_VERSION = '31.12.2026 גרסה 392';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3871,7 +3876,8 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     (async function () {
       while (spQueue.length) {
         while (Date.now() < spHold) await new Promise(function (ok) { setTimeout(ok, 250); });
-        var it = spQueue.shift(), rr = it[0];
+        var it = spQueue.shift(); if (!it) break; // עובד אחר כבר לקח את האחרון בזמן ההמתנה
+        var rr = it[0];
         try {
           // פוסטר: קודם TMDB (לפי קוד IMDb, בלי מכסה יומית), ואם אין שם - OMDb
           var p = '', hn = '';
