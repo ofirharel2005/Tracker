@@ -8,7 +8,7 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="396"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<!--vchk--><meta name="app-version" content="397"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
 <script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
    It stands by itself, so it works even when the rest of the code does not */
 (function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
@@ -1180,6 +1180,21 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   .shc.big .shc-nm { font-size: 15px; }
   .shc.big .shc-nm img { max-width: 80%; max-height: 46px; }
 }
+/* ---------- התמונה של הסדרה כרקע על כל המסך ---------- */
+.al-head, .al-body { position: relative; z-index: 1; }
+@media (min-width: 761px) {
+  .al-banner { position: fixed; inset: 0; height: 100vh; margin: 0; z-index: 0; background-position: center top; pointer-events: none; }
+  .al.hasbg .al-head { background: linear-gradient(transparent, transparent calc(100% - 520px), rgba(11,22,34,.72) calc(100% - 300px), rgba(11,22,34,.9)); padding-top: max(120px, calc(100vh - 470px)); }
+  body.detail .back { position: relative; z-index: 3; text-shadow: 0 1px 6px #000; }
+  .al:not(.hasbg) .al-head { padding-top: 260px; }
+  .al-cover { margin-top: 0; padding-top: 26px; }
+  .al-title h1, .al-title .plot, .al-title .psrc { text-shadow: 0 1px 6px #000; }
+  .al.hasbg .al-body { background: rgba(11,22,34,.9); max-width: none; padding-inline: max(20px, calc((100% - 1300px) / 2)); }
+}
+@media (max-width: 760px) {
+  .al.hasbg .al-banner { height: 56.25vw; }
+  .al-cover { margin-top: -40px; }
+}
 </style>
 </head>
 <body>
@@ -1479,7 +1494,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '01.01.2027 גרסה 396';
+  var APP_VERSION = '01.01.2027 גרסה 397';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5760,7 +5775,14 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   function alData(it) {
     if (alMem[it.id]) return alMem[it.id];
     var isAni = /animation|אנימציה/i.test(String(it.genre || '')) || it.animeTm === true;
-    var p = (isAni ? alAnime(it).catch(function () { return null; }) : Promise.resolve(null)).then(function (d) { return d || alTmdb(it); });
+    var p = (isAni ? alAnime(it).catch(function () { return null; }) : Promise.resolve(null)).then(async function (d) {
+      if (!d) return alTmdb(it);
+      try {
+        var ref = tmKey() ? await tmFind(it) : null, m = ref ? await tmGet('/' + ref.k + '/' + ref.id) : null;
+        if (m && m.backdrop_path) d.banner = 'https://image.tmdb.org/t/p/w1280' + m.backdrop_path;
+      } catch (e) { /* נשארים עם הבאנר של AniList */ }
+      return d;
+    });
     alMem[it.id] = p.then(function (d) { if (!d) delete alMem[it.id]; return d; }, function () { delete alMem[it.id]; return null; });
     return alMem[it.id];
   }
@@ -5824,7 +5846,11 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     show();
     alData(it).then(function (d) {
       if (!d || t !== token || !document.body.contains(banner)) return;
-      if (d.banner) banner.style.backgroundImage = 'url("' + d.banner.replace(/["\\\n]/g, '') + '")';
+      if (d.banner) {
+        var big = window.innerWidth * (window.devicePixelRatio || 1) > 1400 ? d.banner.replace('/t/p/w1280', '/t/p/original') : d.banner;
+        banner.style.backgroundImage = 'url("' + big.replace(/["\\\n]/g, '') + '")';
+        banner.parentNode.classList.add('hasbg');
+      }
       d.rank.forEach(function (r) { rank.appendChild(h('div', { class: 'al-rank' }, h('i', { class: r[0] === '♥' ? 'pink' : 'gold', text: r[0] }), h('span', { text: r[1] }))); });
       putInfo(d.info);
       if (d.tags.length) { tagBox.appendChild(h('h2', { text: 'תגיות' })); d.tags.forEach(function (x) { tagBox.appendChild(h('div', { class: 'al-tag' }, h('bdi', { text: x[0] }), h('span', { text: x[1] }))); }); }
