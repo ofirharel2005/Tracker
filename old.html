@@ -8,7 +8,7 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="408"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<!--vchk--><meta name="app-version" content="409"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
 <script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
    It stands by itself, so it works even when the rest of the code does not */
 (function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
@@ -1542,7 +1542,7 @@ body.detail { min-height: 100vh; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '01.01.2027 גרסה 408';
+  var APP_VERSION = '01.01.2027 גרסה 409';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3304,7 +3304,9 @@ body.detail { min-height: 100vh; }
   // הסבר ברור ומפורט על הסדרה/הסרט: עם מפתח Groq נכתב לפי TMDB וויקיפדיה, ובלי מפתח מחברים את שני התקצירים
   var RICHKEY = 'watchlist-plotrich', plotRich = {}, richPending = {};
   try { plotRich = JSON.parse(localStorage.getItem(RICHKEY) || '{}') || {}; } catch (e) { plotRich = {}; }
-  function richCached(id) { var c = plotRich[id]; return c && c.x && now() - c.t < (c.ai ? 180 : 7) * 86400000 && (c.ai || !String(db.settings.groqKey || '').trim()) ? c : null; }
+  var RICHVER = 2; // 2: הסבר ארוך וברור יותר. הסבר מהגרסה הקודמת מוצג עד שהחדש נכתב
+  function richOld(id) { var c = plotRich[id]; return c && c.x && c.ai && c.ai < RICHVER && String(db.settings.groqKey || '').trim() ? c : null; }
+  function richCached(id) { if (richOld(id)) return null; var c = plotRich[id]; return c && c.x && now() - c.t < (c.ai ? 180 : 7) * 86400000 && (c.ai || !String(db.settings.groqKey || '').trim()) ? c : null; }
   async function wikiEn(imdb) {
     var j = await wd('action=query&list=search&srsearch=' + encodeURIComponent('haswbstatement:P345=' + imdb));
     var q = j && j.query && j.query.search && j.query.search[0] && j.query.search[0].title;
@@ -3313,7 +3315,7 @@ body.detail { min-height: 100vh; }
     var sl = e && e.entities && e.entities[q] && e.entities[q].sitelinks && e.entities[q].sitelinks.enwiki;
     if (!sl || !sl.title) return '';
     var x = await (await fetch('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&formatversion=2&origin=*&titles=' + encodeURIComponent(sl.title))).json();
-    return String((((x.query || {}).pages || [])[0] || {}).extract || '').slice(0, 3500);
+    return String((((x.query || {}).pages || [])[0] || {}).extract || '').slice(0, 5000);
   }
   function richPlot(it, base) {
     if (!/^tt\d+$/.test(it.id)) return Promise.resolve(null);
@@ -3330,17 +3332,25 @@ body.detail { min-height: 100vh; }
           var long = ''; try { long = await wikiEn(it.id); } catch (e) { /* בלי */ }
           var src = [he, wiki, en || it.plot || '', long].filter(Boolean).join('\n\n');
           if (src.length >= 80) {
-            var txt = await groqChat('אתה מסביר לאדם שלא מכיר את ' + (it.type === 'series' ? 'הסדרה' : 'הסרט') + ' על מה מדובר, בעברית פשוטה, יומיומית ותקנית, במשפטים קצרים. ' +
-              'השתמש אך ורק בעובדות שמופיעות במקורות. אל תמציא שמות או אירועים. בלי ספוילרים: רק נקודת הפתיחה. ' +
-              'אם כל עונה היא סיפור נפרד, אמור זאת. בלי markdown ובלי כוכביות. עד 110 מילים. ' +
-              'כתוב בדיוק שלוש פסקאות קצרות שמתחילות כך: "על מה זה:", "מי בסיפור:", "איזה סוג:".',
-              'שם: ' + (it.title || '') + ' (' + (it.year || '') + ')\n\nמקורות:\n' + src);
-            if (HE.test(txt) && txt.length >= 80 && txt.length <= 1600) out = { x: txt, ai: 1 };
+            var ask = [{ role: 'system', content: 'אתה מסביר לחבר שלא שמע אף פעם על ' + (it.type === 'series' ? 'הסדרה' : 'הסרט') + ' על מה מדובר, כך שיבין הכול בקריאה אחת. ' +
+              'כתוב בעברית פשוטה, יומיומית ותקנית, כמו שמדברים. משפטים קצרים וברורים, רעיון אחד בכל משפט. ' +
+              'כל מושג, מקום או ארגון שמיוחד לסיפור: הסבר מיד במילים פשוטות מה הוא. אל תזכיר שם של דמות בלי להגיד מי היא. בלי מילים גבוהות כמו "חקירה של" או "קונפליקט מוסרי": תגיד במקומן מה באמת קורה. ' +
+              'השתמש אך ורק בעובדות שמופיעות במקורות. אל תמציא שמות או אירועים. בלי ספוילרים: רק נקודת הפתיחה, בלי תפניות, בלי סודות שמתגלים ובלי הסוף. ' +
+              'אם כל עונה היא סיפור נפרד, אמור זאת. בלי markdown ובלי כוכביות. בסך הכול 200 עד 270 מילים. ' +
+              'כתוב בדיוק ארבע פסקאות, עם שורה ריקה ביניהן, שמתחילות כך: ' +
+              '"על מה זה:" (4 עד 6 משפטים: איפה ומתי זה קורה, איך העולם הזה עובד, ומה הבעיה המרכזית), ' +
+              '"איך זה מתחיל:" (3 עד 4 משפטים: מה קורה בהתחלה ומניע את הסיפור), ' +
+              '"מי בסיפור:" (2 עד 4 דמויות, כל אחת בשורה נפרדת: השם, מי היא ומה היא רוצה), ' +
+              '"איזה סוג:" (2 עד 3 משפטים: מה הסגנון, איך זה מרגיש לצפות בזה, ולמי זה מתאים).' },
+              { role: 'user', content: 'שם: ' + (it.title || '') + ' (' + (it.year || '') + ')\n\nמקורות:\n' + src }], txt = '';
+            try { txt = await groqRequest(ask, 3500); } catch (e) { if (!/מגבלה/.test(String(e && e.message))) throw e; await new Promise(function (ok) { setTimeout(ok, 30000); }); txt = await groqRequest(ask, 3500); } // המגבלה היא לדקה: מנסים שוב פעם אחת
+            if (HE.test(txt) && txt.length >= 80 && txt.length <= 4500) out = { x: txt, ai: RICHVER };
           }
         } catch (e) { /* מגבלה או שגיאה: נציג את התקצירים */ }
       }
       if (!out && wiki && he && wiki !== he) out = { x: he + '\n\n' + wiki, ai: 0 };
       delete richPending[it.id];
+      if (out && !out.ai && richOld(it.id)) return null; // לא הצליח עכשיו: ההסבר הקודם נשאר
       if (out) {
         out.t = now(); plotRich[it.id] = out;
         var ks = Object.keys(plotRich); if (ks.length > 300) ks.sort(function (a, b) { return plotRich[a].t - plotRich[b].t; }).slice(0, ks.length - 300).forEach(function (k) { delete plotRich[k]; });
@@ -6425,6 +6435,7 @@ body.detail { min-height: 100vh; }
       }
       var rc = richCached(it.id); if (rc) { putRich(rc); return; }
       function enrich(base) { richPlot(it, base).then(function (x) { if (x) putRich(x); }).catch(function () { /* נשאר התקציר הרגיל */ }); }
+      var ro = richOld(it.id); if (ro) { putRich(ro); enrich(pb || null); return; }
       if (pb) { put(pb.x, PLOT_SRC[pb.s]); enrich(pb); return; }
       if (plotMiss[it.id] && now() - plotMiss[it.id] < 6 * 3600 * 1000) { fallback(); enrich(null); return; }
       plotEl.className = 'plot plotskel'; plotEl.textContent = ' ';
@@ -6554,13 +6565,13 @@ body.detail { min-height: 100vh; }
     });
     return best ? 'עונה ' + best[0] + ', פרק ' + best[1] : '';
   }
-  async function groqRequest(messages) {
+  async function groqRequest(messages, max) {
     var key = String(db.settings.groqKey || '').trim();
     if (!key) throw new Error('אין מפתח Groq בהגדרות');
     var r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key },
-      body: JSON.stringify({ model: 'openai/gpt-oss-120b', max_tokens: 2500, temperature: 0.6, messages: messages })
+      body: JSON.stringify({ model: 'openai/gpt-oss-120b', max_tokens: max || 2500, temperature: 0.6, messages: messages })
     });
     if (!r.ok) {
       var msg = (r.status === 400 || r.status === 401 || r.status === 403) ? 'המפתח לא תקין או לא מאושר' : (r.status === 429 ? 'הגעת למגבלה של הגרסה החינמית, נסה שוב בעוד קצת' : 'שגיאה ' + r.status);
