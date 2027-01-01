@@ -8,7 +8,7 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="410"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<!--vchk--><meta name="app-version" content="411"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
 <script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
    It stands by itself, so it works even when the rest of the code does not */
 (function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
@@ -1071,6 +1071,8 @@ body.detail #view { max-width: none; width: 100%; padding: 0 0 60px; margin: 0; 
 .al-chips span { display: block; color: #fff; border-radius: 3px; padding: 5px 12px; margin-bottom: 8px; font-size: .84rem; }
 .al-bar { display: flex; height: 10px; } .al-bar i { display: block; }
 .al-scores { display: flex; align-items: flex-end; justify-content: space-around; height: 104px; box-sizing: border-box; }
+.al-votes { display: grid; gap: 16px; padding: 18px; } .al-vtop { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--al-head); } .al-vtop span { font-size: .84rem; color: var(--al-text); } .al-vtop span b { font-size: 1.1rem; }
+.al-vbar { height: 8px; margin: 7px 0 6px; border-radius: 5px; background: rgba(255,255,255,.1); overflow: hidden; direction: rtl; } .al-vbar i { display: block; height: 100%; border-radius: 5px; }
 .al-scores i { display: block; width: 15px; border-radius: 9px; }
 .al-watch-b { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px; }
 .al-ep { position: relative; border-radius: 3px; overflow: hidden; }
@@ -1542,7 +1544,7 @@ body.detail { min-height: 100vh; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '01.01.2027 גרסה 410';
+  var APP_VERSION = '01.01.2027 גרסה 411';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5881,7 +5883,7 @@ body.detail { min-height: 100vh; }
     var m = r[0], cr = r[1], sharp = await alSharp(kind, ref.id), img = function (p, w) { return p ? 'https://image.tmdb.org/t/p/' + w + p : ''; };
     var person = function (id) { return function () { location.hash = '#/p/' + id; }; };
     var names = function (a) { return (a || []).map(function (x) { return x.name; }); };
-    var d = { banner: img(sharp || m.backdrop_path, 'w1280'), rank: [], tags: [] };
+    var d = { banner: img(sharp || m.backdrop_path, 'w1280'), rank: [], tags: [], votes: { score: +m.vote_average || 0, n: +m.vote_count || 0 } };
     d.info = [['פורמט', kind === 'tv' ? 'סדרה' : 'סרט'], ['עונות', m.number_of_seasons], ['פרקים', m.number_of_episodes], ['אורך', (m.runtime || (m.episode_run_time || [])[0]) ? (m.runtime || m.episode_run_time[0]) + ' דקות' : ''], ['מצב', AL_HE.status[m.status] || m.status],
       ['תאריך יציאה', alDate(alYmd(m.release_date || m.first_air_date))], ['תאריך סיום', m.status === 'Ended' ? alDate(alYmd(m.last_air_date)) : ''], ['ציון TMDB', m.vote_count ? Math.round(m.vote_average * 10) + '%' : ''], ['מצביעים', m.vote_count], ['פופולריות', m.popularity ? Math.round(m.popularity) : ''],
       ['אולפנים', names(m.production_companies)], ['ערוץ', names(m.networks)], ['יוצרים', names(m.created_by)], ['ז׳אנרים', names(m.genres)], ['שם מקורי', m.original_title || m.original_name]];
@@ -6047,6 +6049,20 @@ body.detail { min-height: 100vh; }
         box.stats.appendChild(h('div', null, h('h2', { text: 'התפלגות ציונים' }), h('div', { class: 'al-card al-scores', dir: 'ltr' }, scores.map(function (x, i) {
           return h('i', { title: x[0] + '%: ' + num(x[1]), style: 'height:' + Math.max(14, Math.round(x[1] / mx * 66)) + 'px;background:hsl(' + Math.round(8 + i * 10.5) + ',68%,52%)' });
         }))));
+      }
+      // סרטים וסדרות שאינם אנימה: הציון שאנשים נתנו, וכמה אנשים דירגו, ב-IMDb וב-TMDB
+      if (d.votes) {
+        var vcard = h('div', { class: 'al-card al-votes' }), vbox = h('div', null, h('h2', { text: 'מה אנשים דירגו' }), vcard);
+        var vrow = function (name, score, n, color, first) {
+          if (!(score > 0) || !(n > 0)) return;
+          var el2 = h('div', { class: 'al-vote' }, h('div', { class: 'al-vtop' }, h('b', { text: name }), h('span', null, h('b', { style: 'color:' + color, text: '★ ' + score.toFixed(1) }), ' מתוך 10')),
+            h('div', { class: 'al-vbar' }, h('i', { style: 'background:' + color + ';width:' + Math.min(100, score * 10) + '%' })), h('small', { text: num(n) + ' אנשים דירגו' }));
+          vcard.insertBefore(el2, first ? vcard.firstChild : null);
+          if (!vbox.parentNode) box.stats.appendChild(vbox);
+          show();
+        };
+        vrow('TMDB', d.votes.score, d.votes.n, '#02a9ff');
+        omdb({ i: it.id, plot: 'short' }).then(function (j) { if (t === token) vrow('IMDb', parseFloat(j.imdbRating), parseInt(String(j.imdbVotes || '').replace(/\D/g, ''), 10), '#f5c518', true); }).catch(function () { /* בלי IMDb */ });
       }
       if (/^[\w-]{6,20}$/.test(d.trailer || '')) box.trailer.appendChild(h('a', { class: 'al-tr', href: 'https://www.youtube.com/watch?v=' + d.trailer, target: '_blank', rel: 'noopener', 'aria-label': 'נגן טריילר' }, pic('https://i.ytimg.com/vi/' + d.trailer + '/hqdefault.jpg'), h('span', { class: 'al-play', text: '▶' })));
       d.recs.forEach(function (r) { var a = link('al-rec', r.go); a.appendChild(pic(r.img)); a.appendChild(h('bdi', { text: r.title })); box.recs.appendChild(a); });
