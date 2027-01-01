@@ -8,7 +8,7 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="402"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<!--vchk--><meta name="app-version" content="403"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
 <script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
    It stands by itself, so it works even when the rest of the code does not */
 (function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
@@ -1514,7 +1514,7 @@ body.detail { min-height: 100vh; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '01.01.2027 גרסה 402';
+  var APP_VERSION = '01.01.2027 גרסה 403';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -3258,6 +3258,54 @@ body.detail { min-height: 100vh; }
         out.t = now(); plotBest[it.id] = out; plotBestSave();
         var di = db.items[it.id]; if (di) { di.plotHe = out.x; di.plotEn = di.plot; }
       } else plotMiss[it.id] = now();
+      return out;
+    })());
+  }
+  // הסבר ברור ומפורט על הסדרה/הסרט: עם מפתח Groq נכתב לפי TMDB וויקיפדיה, ובלי מפתח מחברים את שני התקצירים
+  var RICHKEY = 'watchlist-plotrich', plotRich = {}, richPending = {};
+  try { plotRich = JSON.parse(localStorage.getItem(RICHKEY) || '{}') || {}; } catch (e) { plotRich = {}; }
+  function richCached(id) { var c = plotRich[id]; return c && c.x && now() - c.t < (c.ai ? 180 : 7) * 86400000 && (c.ai || !String(db.settings.groqKey || '').trim()) ? c : null; }
+  async function wikiEn(imdb) {
+    var j = await wd('action=query&list=search&srsearch=' + encodeURIComponent('haswbstatement:P345=' + imdb));
+    var q = j && j.query && j.query.search && j.query.search[0] && j.query.search[0].title;
+    if (!/^Q\d+$/.test(q || '')) return '';
+    var e = await wd('action=wbgetentities&ids=' + q + '&props=sitelinks&sitefilter=enwiki');
+    var sl = e && e.entities && e.entities[q] && e.entities[q].sitelinks && e.entities[q].sitelinks.enwiki;
+    if (!sl || !sl.title) return '';
+    var x = await (await fetch('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&formatversion=2&origin=*&titles=' + encodeURIComponent(sl.title))).json();
+    return String((((x.query || {}).pages || [])[0] || {}).extract || '').slice(0, 3500);
+  }
+  function richPlot(it, base) {
+    if (!/^tt\d+$/.test(it.id)) return Promise.resolve(null);
+    var c = richCached(it.id); if (c) return Promise.resolve(c);
+    if (richPending[it.id]) return richPending[it.id];
+    return (richPending[it.id] = (async function () {
+      var out = null, he = base ? base.x : '', wiki = '', en = '';
+      try { wiki = await wikiHe(it.id); } catch (e) { /* אין */ }
+      if (String(db.settings.groqKey || '').trim()) {
+        try {
+          if (tmKey()) { var ref = await tmFind(it); if (ref) en = String((await tmGet('/' + ref.k + '/' + ref.id, 'language=en-US')).overview || ''); }
+        } catch (e) { /* בלי */ }
+        try {
+          var long = ''; try { long = await wikiEn(it.id); } catch (e) { /* בלי */ }
+          var src = [he, wiki, en || it.plot || '', long].filter(Boolean).join('\n\n');
+          if (src.length >= 80) {
+            var txt = await groqChat('אתה מסביר לאדם שלא מכיר את ' + (it.type === 'series' ? 'הסדרה' : 'הסרט') + ' על מה מדובר, בעברית פשוטה, יומיומית ותקנית, במשפטים קצרים. ' +
+              'השתמש אך ורק בעובדות שמופיעות במקורות. אל תמציא שמות או אירועים. בלי ספוילרים: רק נקודת הפתיחה. ' +
+              'אם כל עונה היא סיפור נפרד, אמור זאת. בלי markdown ובלי כוכביות. עד 110 מילים. ' +
+              'כתוב בדיוק שלוש פסקאות קצרות שמתחילות כך: "על מה זה:", "מי בסיפור:", "איזה סוג:".',
+              'שם: ' + (it.title || '') + ' (' + (it.year || '') + ')\n\nמקורות:\n' + src);
+            if (HE.test(txt) && txt.length >= 80 && txt.length <= 1600) out = { x: txt, ai: 1 };
+          }
+        } catch (e) { /* מגבלה או שגיאה: נציג את התקצירים */ }
+      }
+      if (!out && wiki && he && wiki !== he) out = { x: he + '\n\n' + wiki, ai: 0 };
+      delete richPending[it.id];
+      if (out) {
+        out.t = now(); plotRich[it.id] = out;
+        var ks = Object.keys(plotRich); if (ks.length > 300) ks.sort(function (a, b) { return plotRich[a].t - plotRich[b].t; }).slice(0, ks.length - 300).forEach(function (k) { delete plotRich[k]; });
+        try { localStorage.setItem(RICHKEY, JSON.stringify(plotRich)); } catch (e) { /* אין מקום */ }
+      }
       return out;
     })());
   }
@@ -6295,10 +6343,17 @@ body.detail { min-height: 100vh; }
           put(he, 'תורגם אוטומטית מאנגלית'); setPlot(it.plot, he);
         });
       }
-      if (pb) { put(pb.x, PLOT_SRC[pb.s]); return; }
-      if (plotMiss[it.id] && now() - plotMiss[it.id] < 6 * 3600 * 1000) { fallback(); return; }
+      function putRich(x) {
+        if (t !== token || !document.body.contains(plotEl)) return;
+        put(x.x, x.ai ? 'הסבר שנכתב בבינה מלאכותית לפי TMDB וויקיפדיה' : 'מקורות התקציר: TMDB, ויקיפדיה (CC BY-SA)');
+        plotEl.classList.remove('clamp'); plotEl.style.whiteSpace = 'pre-line'; plotBtn.hidden = true;
+      }
+      var rc = richCached(it.id); if (rc) { putRich(rc); return; }
+      function enrich(base) { richPlot(it, base).then(function (x) { if (x) putRich(x); }).catch(function () { /* נשאר התקציר הרגיל */ }); }
+      if (pb) { put(pb.x, PLOT_SRC[pb.s]); enrich(pb); return; }
+      if (plotMiss[it.id] && now() - plotMiss[it.id] < 6 * 3600 * 1000) { fallback(); enrich(null); return; }
       plotEl.className = 'plot plotskel'; plotEl.textContent = ' ';
-      bestPlot(it).then(function (r) { if (t !== token || !document.body.contains(plotEl)) return; if (r) put(r.x, PLOT_SRC[r.s]); else fallback(); })
+      bestPlot(it).then(function (r) { if (t !== token || !document.body.contains(plotEl)) return; if (r) put(r.x, PLOT_SRC[r.s]); else fallback(); enrich(r); })
         .catch(function () { if (t === token && document.body.contains(plotEl)) fallback(); });
     })();
     root.appendChild(actions);
