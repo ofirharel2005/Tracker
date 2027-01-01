@@ -8,7 +8,7 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="403"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<!--vchk--><meta name="app-version" content="404"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
 <script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
    It stands by itself, so it works even when the rest of the code does not */
 (function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
@@ -1514,7 +1514,7 @@ body.detail { min-height: 100vh; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '01.01.2027 גרסה 403';
+  var APP_VERSION = '01.01.2027 גרסה 404';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5836,7 +5836,11 @@ body.detail { min-height: 100vh; }
       ['תאריך יציאה', alDate(alYmd(m.release_date || m.first_air_date))], ['תאריך סיום', m.status === 'Ended' ? alDate(alYmd(m.last_air_date)) : ''], ['ציון TMDB', m.vote_count ? Math.round(m.vote_average * 10) + '%' : ''], ['מצביעים', m.vote_count], ['פופולריות', m.popularity ? Math.round(m.popularity) : ''],
       ['אולפנים', names(m.production_companies)], ['ערוץ', names(m.networks)], ['יוצרים', names(m.created_by)], ['ז׳אנרים', names(m.genres)], ['שם מקורי', m.original_title || m.original_name]];
     var cast = (cr.cast || []).slice(0, 24);
-    d.chars = cast.map(function (p, i) { return { img: '', name: p.character || ((p.roles || [])[0] || {}).character || '', role: i < 6 ? 'ראשית' : 'משנה', va: p.name, vimg: img(p.profile_path, 'h632'), lang: '', go: person(p.id) }; });
+    var en = String(((await tmGet(base, 'language=en-US').catch(no)) || {}).overview || '');
+    d.overviewEn = en;
+    // בלי בינה מלאכותית: ראשי הוא מי שראשון בקרדיטים, ומי שמוזכר בשמו בתקציר
+    var named = function (n) { var f = String(n || '').replace(/^(Dr|Mr|Mrs|Ms|Det|Sgt|Lt|Capt|Agent|Professor|The)\.?\s+/i, '').split(/\s+/)[0].replace(/[^A-Za-z'-]/g, ''); return f.length >= 3 && new RegExp('\\b' + f + '\\b').test(en); };
+    d.chars = cast.map(function (p, i) { var nm = p.character || ((p.roles || [])[0] || {}).character || ''; return { img: '', name: nm, role: (i === 0 || (i < 8 && named(nm))) ? 'ראשית' : 'משנה', tm: true, va: p.name, vimg: img(p.profile_path, 'h632'), lang: '', go: person(p.id) }; });
     d.staff = (cr.crew || []).filter(function (p) { return /Director|Creator|Writer|Screenplay|Producer|Composer/.test(p.job || ((p.jobs || [])[0] || {}).job || ''); }).slice(0, 12).map(function (p) { return { img: img(p.profile_path, 'h632'), name: p.name, role: p.job || ((p.jobs || [])[0] || {}).job || '', go: person(p.id) }; });
     d.watch = (r[5].episodes || []).slice(0, 4).map(function (e) { return { img: img(e.still_path, 'w780'), title: 'פרק ' + e.episode_number + ' - ' + (e.name || '') }; });
     var vids = (r[2].results || []).filter(function (v) { return v.site === 'YouTube' && v.key; });
@@ -5850,6 +5854,27 @@ body.detail { min-height: 100vh; }
       d.relations = (col.parts || []).filter(function (p) { return p.id !== m.id && p.poster_path; }).map(function (p) { var t = tmItem(p, 'movie'); return { img: t.poster, label: (p.release_date || '') < (m.release_date || '') ? 'קודם' : 'המשך', title: t.he || t.title, go: function () { openTm(t); } }; });
     }
     return d;
+  }
+  // מי באמת הדמויות הראשיות: עם מפתח Groq שואלים את הבינה המלאכותית, והתשובה נשמרת
+  var MAINKEY = 'watchlist-mainchars', mainStore = {};
+  try { mainStore = JSON.parse(localStorage.getItem(MAINKEY) || '{}') || {}; } catch (e) { mainStore = {}; }
+  async function alMains(it, d) {
+    var list = d.chars.slice(0, 14), c = mainStore[it.id];
+    if (c) return c.m;
+    if (!String(db.settings.groqKey || '').trim() || list.length < 2 || !list[0].tm) return null;
+    var txt = await groqChat('You know films and TV series well. Decide who the TRUE protagonists are: the characters the story is about. ' +
+      'A story with one lead (like Dexter or Breaking Bad\'s Walter White) has exactly one, even if others appear in every episode. A romance may have two. A true ensemble or gang (like Friends) may have several. ' +
+      'Never count supporting characters, however important. Answer with ONLY a JSON array of the numbers from the list, nothing else.',
+      'Title: ' + (it.title || '') + ' (' + (it.year || '') + ') ' + (it.type === 'series' ? 'TV series' : 'movie') + '\n' + (d.overviewEn || '') + '\n\n' +
+      list.map(function (x, i) { return (i + 1) + '. ' + x.name + ' (' + x.va + ')'; }).join('\n'));
+    var m = String(txt).match(/\[[\d,\s]*\]/);
+    if (!m) return null;
+    var names = JSON.parse(m[0]).filter(function (n) { return n >= 1 && n <= list.length; }).map(function (n) { return list[n - 1].name; });
+    if (!names.length || names.length > 8) return null;
+    mainStore[it.id] = { t: now(), m: names };
+    var ks = Object.keys(mainStore); if (ks.length > 500) ks.sort(function (a, b) { return mainStore[a].t - mainStore[b].t; }).slice(0, ks.length - 500).forEach(function (k) { delete mainStore[k]; });
+    try { localStorage.setItem(MAINKEY, JSON.stringify(mainStore)); } catch (e) { /* אין מקום */ }
+    return names;
   }
   function alYmd(s) { var p = String(s || '').split('-'); return p[0] ? { year: +p[0], month: +p[1] || 0, day: +p[2] || 0 } : null; }
   function alData(it) {
@@ -5941,14 +5966,24 @@ body.detail { min-height: 100vh; }
       putInfo(d.info);
       if (d.tags.length) { tagBox.appendChild(h('h2', { text: 'תגיות' })); d.tags.forEach(function (x) { tagBox.appendChild(h('div', { class: 'al-tag' }, h('bdi', { text: x[0] }), h('span', { text: x[1] }))); }); }
       d.relations.forEach(function (r) { var a = link('al-rel', r.go); a.title = r.title; a.appendChild(pic(r.img)); a.appendChild(h('span', { class: 'al-cap', text: r.label })); box.relations.appendChild(a); });
+      var cards = [];
       d.chars.forEach(function (c) {
         var a = link('al-char', c.go);
+        cards.push({ c: c, a: a });
         a.appendChild(c.img ? pic(c.img) : pic(c.vimg));
         a.appendChild(h('span', { class: 'al-who' }, h('bdi', { text: c.name || c.va }), h('small', { text: c.role })));
         if (c.img) { a.appendChild(h('span', { class: 'al-who end' }, h('bdi', { text: c.va }), h('small', { text: c.lang }))); a.appendChild(pic(c.vimg)); }
         else a.appendChild(h('span', { class: 'al-who end' }, h('bdi', { text: c.name ? c.va : '' })));
         box.chars.appendChild(a);
       });
+      if (d.chars.length && d.chars[0].tm) {
+        var setMains = function (names) {
+          cards.forEach(function (x) { if (names) x.c.role = names.indexOf(x.c.name) >= 0 ? 'ראשית' : 'משנה'; var sm = x.a.querySelector('.al-who small'); if (sm) sm.textContent = x.c.role; });
+          cards.filter(function (x) { return x.c.role === 'ראשית'; }).concat(cards.filter(function (x) { return x.c.role !== 'ראשית'; })).forEach(function (x) { box.chars.appendChild(x.a); });
+        };
+        setMains(null);
+        alMains(it, d).then(function (names) { if (names) setMains(names); }).catch(function () { /* נשארים עם הניחוש */ });
+      }
       d.staff.forEach(function (c) { var a = link('al-person', c.go); a.appendChild(pic(c.img)); a.appendChild(h('span', { class: 'al-who' }, h('bdi', { text: c.name }), h('small', { dir: 'auto', text: c.role }))); box.staff.appendChild(a); });
       var status = d.status || [], scores = d.scores || [];
       if (status.length) {
