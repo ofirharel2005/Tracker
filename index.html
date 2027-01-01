@@ -8,7 +8,7 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="398"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<!--vchk--><meta name="app-version" content="399"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
 <script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
    It stands by itself, so it works even when the rest of the code does not */
 (function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
@@ -1493,7 +1493,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '01.01.2027 גרסה 398';
+  var APP_VERSION = '01.01.2027 גרסה 399';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1501,6 +1501,10 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   function now() { return Date.now(); }
   function na(v) { return v && v !== 'N/A' ? String(v) : ''; }
   function safeUrl(u) { return /^https:\/\//.test(u || '') ? u : ''; }
+  // גרסה חדה של אותה תמונה: TMDB בגודל שמבקשים, ו-Amazon (OMDb) ברוחב גדול
+  function hq(u, size, px) {
+    return String(u || '').replace(/(image\.tmdb\.org\/t\/p\/)w\d+\//, '$1' + size + '/').replace(/(media-amazon\.com\/.*\._V1_).*(\.jpg)$/, '$1SX' + px + '$2');
+  }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dateStr(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -1860,7 +1864,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
                 if (!te) return o;
                 var en = enByNum[o.e];
                 var nm = !isPh(te.name) ? te.name : (en && !isPh(en.name) ? en.name : o.t);
-                return { e: o.e, t: nm, d: te.air_date || o.d || '', ir: o.ir || '', im: te.still_path ? 'https://image.tmdb.org/t/p/w300' + te.still_path : (o.im || '') };
+                return { e: o.e, t: nm, d: te.air_date || o.d || '', ir: o.ir || '', im: te.still_path ? 'https://image.tmdb.org/t/p/w780' + te.still_path : (o.im || '') };
               });
             }
           } catch (e) { it.nameLast = 'שמות: שגיאה ' + (e && e.message ? e.message : e); }
@@ -1891,7 +1895,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
               var o = old.filter(function (y) { return y.e === e.episode_number; })[0];
               var en = enN[e.episode_number];
               var nmE = !isPhE(e.name) ? e.name : (en && !isPhE(en.name) ? en.name : 'פרק ' + e.episode_number);
-              return { e: e.episode_number, t: nmE, d: e.air_date || '', ir: (o && o.ir) || '', im: e.still_path ? 'https://image.tmdb.org/t/p/w300' + e.still_path : '' };
+              return { e: e.episode_number, t: nmE, d: e.air_date || '', ir: (o && o.ir) || '', im: e.still_path ? 'https://image.tmdb.org/t/p/w780' + e.still_path : '' };
             });
             it.tmdbSeasons = true;
             seaStore(it, n, it.seasons[n], true);
@@ -2236,7 +2240,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   }
   function poster(it) {
     var p = h('div', { class: 'poster' }, h('div', { class: 'ph' }, h('bdi', { text: it.title })), it.hub || it.id ? hubTag(it.hub || it) : null);
-    var u = safeUrl(it.poster);
+    var u = hq(safeUrl(it.poster), 'w500', 600);
     if (u) {
       var img = h('img', { src: u, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
       img.addEventListener('error', function () { img.remove(); });
@@ -4030,7 +4034,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   }
   // אנימה: AniList (חינמי, בלי מפתח), לפי פופולריות
   async function seaAniList() {
-    var q = 'query($s:FuzzyDateInt,$e:FuzzyDateInt,$p:Int){Page(page:$p,perPage:50){media(type:ANIME,startDate_greater:$s,startDate_lesser:$e,sort:POPULARITY_DESC,isAdult:false,format_in:[TV,MOVIE,ONA]){id title{romaji english} format popularity coverImage{large} startDate{year month day}}}}';
+    var q = 'query($s:FuzzyDateInt,$e:FuzzyDateInt,$p:Int){Page(page:$p,perPage:50){media(type:ANIME,startDate_greater:$s,startDate_lesser:$e,sort:POPULARITY_DESC,isAdult:false,format_in:[TV,MOVIE,ONA]){id title{romaji english} format popularity coverImage{large:extraLarge} startDate{year month day}}}}';
     var a = new Date(Date.now() - 2 * DAY), z = new Date(Date.now() + 1095 * DAY), out = [];
     var num = function (d) { return parseInt(ymd(d).replace(/-/g, ''), 10); };
     for (var p = 1; p <= 3; p++) {
@@ -4363,7 +4367,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     return { id: 'al:' + m.id, title: t, poster: (m.coverImage && m.coverImage.large) || '', date: date, type: m.format === 'MOVIE' ? 'movie' : 'series', anime: true, src: 'al', year: sd.year ? String(sd.year) : '', score: m.averageScore ? (m.averageScore / 10).toFixed(1) : '' };
   }
   async function homeAnime() {
-    var F = '{id title{romaji english} coverImage{large} format averageScore popularity startDate{year month day}}';
+    var F = '{id title{romaji english} coverImage{large:extraLarge} format averageScore popularity startDate{year month day}}';
     var common = 'type:ANIME,isAdult:false,tag_not_in:["Kids"]';
     var q = 'query{ trending:Page(perPage:40){media(' + common + ',sort:TRENDING_DESC,format_in:[TV,MOVIE,ONA])' + F + '} ' +
       'airing:Page(perPage:40){media(' + common + ',status:RELEASING,sort:POPULARITY_DESC,format_in:[TV,ONA])' + F + '} ' +
@@ -5251,15 +5255,15 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
       el.addEventListener('load', function () { done(el); });
       if (fail) el.addEventListener('error', fail);
     };
-    if (a.w) img('https://image.tmdb.org/t/p/' + (c.offsetWidth * (window.devicePixelRatio || 1) > 560 ? 'w780' : 'w500') + a.w, '', function (el) { c.__wide.appendChild(el); c.classList.add('art'); });
+    if (a.w) img('https://image.tmdb.org/t/p/' + (big ? 'original' : 'w1280') + a.w, '', function (el) { c.__wide.appendChild(el); c.classList.add('art'); });
     // שם מצויר (לוגו) במקום הכתוב, רק אם הוא באמת נטען
-    if (a.l && a.w) img('https://image.tmdb.org/t/p/w300' + a.l, '', function (el) { el.alt = c.__nm.textContent; clear(c.__nm); c.__nm.appendChild(el); c.__nm.classList.add('lg'); });
+    if (a.l && a.w) img('https://image.tmdb.org/t/p/w500' + a.l, '', function (el) { el.alt = c.__nm.textContent; clear(c.__nm); c.__nm.appendChild(el); c.__nm.classList.add('lg'); });
   }
   function shCard(r, o) {
     o = o || {};
     var real = /^tt\d+$/.test(r.id), name = o.name || homeName(r);
     var wide = h('span', { class: 'shc-wide' });
-    var pimg = safeUrl(r.poster || spCache[r.id] || '');
+    var pimg = hq(safeUrl(r.poster || spCache[r.id] || ''), 'w780', 900);
     var tall = h('span', { class: 'shc-tall' });
     if (pimg) { var p = h('img', { src: pimg, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }); p.addEventListener('error', function () { p.remove(); }); tall.appendChild(p); }
     var nm = h('bdi', { class: 'shc-nm', text: name });
@@ -5695,8 +5699,8 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
 
   // ---------- דף סדרה / סרט: באנר, כריכה, לשוניות, עמודת מידע ותוכן ----------
   var alMem = {};
-  var AL_Q = 'query($s:String){Media(search:$s,type:ANIME,sort:SEARCH_MATCH){id title{romaji english native} synonyms format episodes duration status startDate{year month day} endDate{year month day} season seasonYear averageScore meanScore popularity favourites source genres bannerImage studios{edges{isMain node{name}}} tags{name rank isMediaSpoiler} rankings{rank type allTime} relations{edges{relationType node{title{romaji english} coverImage{large} startDate{year} format}}} characters(sort:[ROLE,RELEVANCE],perPage:24){edges{role node{name{full} image{medium}} voiceActors(language:JAPANESE){name{full} image{medium}}}} staff(sort:RELEVANCE,perPage:18){edges{role node{name{full} image{medium}}}} stats{statusDistribution{status amount} scoreDistribution{score amount}} streamingEpisodes{title thumbnail} trailer{id site} recommendations(sort:RATING_DESC,perPage:14){nodes{mediaRecommendation{title{romaji english} coverImage{large} startDate{year} format}}} reviews(sort:RATING_DESC,perPage:4){nodes{summary rating siteUrl user{name avatar{medium}}}}}}';
-  var AL_TQ = 'query($id:Int){Page(perPage:4){threads(mediaCategoryId:$id,sort:REPLY_COUNT_DESC){title viewCount replyCount siteUrl replyUser{name avatar{medium}}}}}';
+  var AL_Q = 'query($s:String){Media(search:$s,type:ANIME,sort:SEARCH_MATCH){id title{romaji english native} synonyms format episodes duration status startDate{year month day} endDate{year month day} season seasonYear averageScore meanScore popularity favourites source genres bannerImage studios{edges{isMain node{name}}} tags{name rank isMediaSpoiler} rankings{rank type allTime} relations{edges{relationType node{title{romaji english} coverImage{large:extraLarge} startDate{year} format}}} characters(sort:[ROLE,RELEVANCE],perPage:24){edges{role node{name{full} image{medium:large}} voiceActors(language:JAPANESE){name{full} image{medium:large}}}} staff(sort:RELEVANCE,perPage:18){edges{role node{name{full} image{medium:large}}}} stats{statusDistribution{status amount} scoreDistribution{score amount}} streamingEpisodes{title thumbnail} trailer{id site} recommendations(sort:RATING_DESC,perPage:14){nodes{mediaRecommendation{title{romaji english} coverImage{large:extraLarge} startDate{year} format}}} reviews(sort:RATING_DESC,perPage:4){nodes{summary rating siteUrl user{name avatar{medium:large}}}}}}';
+  var AL_TQ = 'query($id:Int){Page(perPage:4){threads(mediaCategoryId:$id,sort:REPLY_COUNT_DESC){title viewCount replyCount siteUrl replyUser{name avatar{medium:large}}}}}';
   async function alPost(query, variables) {
     var r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: query, variables: variables }) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -5741,23 +5745,31 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     d.threads = await alPost(AL_TQ, { id: m.id }).then(function (x) { return x.Page.threads.map(function (q) { return { title: q.title, views: q.viewCount || 0, replies: q.replyCount || 0, url: q.siteUrl, user: q.replyUser ? q.replyUser.name : '', img: q.replyUser ? alImg(q.replyUser.avatar.medium) : '' }; }); }).catch(function () { return []; });
     return d;
   }
+  // מבין כל תמונות הרקע (בלי כיתוב) בוחרים את הטובה ביותר ברזולוציית 4K. אם אין כזו, נשארים עם הרגילה
+  async function alSharp(kind, id) {
+    try {
+      var j = await tmGet('/' + kind + '/' + id + '/images', 'include_image_language=null');
+      var big = (j.backdrops || []).filter(function (b) { return b.width >= 3800; }).sort(function (a, b) { return (b.vote_average || 0) - (a.vote_average || 0) || (b.vote_count || 0) - (a.vote_count || 0); });
+      return big[0] ? big[0].file_path : '';
+    } catch (e) { return ''; }
+  }
   async function alTmdb(it) {
     var ref = tmKey() ? await tmFind(it) : null;
     if (!ref) return null;
     var kind = ref.k, base = '/' + kind + '/' + ref.id, no = function () { return {}; };
     var r = await Promise.all([tmGet(base), tmGet(base + (kind === 'tv' ? '/aggregate_credits' : '/credits'), 'language=en-US').catch(no), tmGet(base + '/videos', 'include_video_language=he,en,null').catch(no),
       tmGet(base + '/recommendations').catch(no), tmGet(base + '/reviews', 'language=en-US').catch(no), kind === 'tv' ? tmGet(base + '/season/1').catch(no) : Promise.resolve({})]);
-    var m = r[0], cr = r[1], img = function (p, w) { return p ? 'https://image.tmdb.org/t/p/' + w + p : ''; };
+    var m = r[0], cr = r[1], sharp = await alSharp(kind, ref.id), img = function (p, w) { return p ? 'https://image.tmdb.org/t/p/' + w + p : ''; };
     var person = function (id) { return function () { location.hash = '#/p/' + id; }; };
     var names = function (a) { return (a || []).map(function (x) { return x.name; }); };
-    var d = { banner: img(m.backdrop_path, 'w1280'), rank: [], tags: [] };
+    var d = { banner: img(sharp || m.backdrop_path, 'w1280'), rank: [], tags: [] };
     d.info = [['פורמט', kind === 'tv' ? 'סדרה' : 'סרט'], ['עונות', m.number_of_seasons], ['פרקים', m.number_of_episodes], ['אורך', (m.runtime || (m.episode_run_time || [])[0]) ? (m.runtime || m.episode_run_time[0]) + ' דקות' : ''], ['מצב', AL_HE.status[m.status] || m.status],
       ['תאריך יציאה', alDate(alYmd(m.release_date || m.first_air_date))], ['תאריך סיום', m.status === 'Ended' ? alDate(alYmd(m.last_air_date)) : ''], ['ציון TMDB', m.vote_count ? Math.round(m.vote_average * 10) + '%' : ''], ['מצביעים', m.vote_count], ['פופולריות', m.popularity ? Math.round(m.popularity) : ''],
       ['אולפנים', names(m.production_companies)], ['ערוץ', names(m.networks)], ['יוצרים', names(m.created_by)], ['ז׳אנרים', names(m.genres)], ['שם מקורי', m.original_title || m.original_name]];
     var cast = (cr.cast || []).slice(0, 24);
-    d.chars = cast.map(function (p, i) { return { img: '', name: p.character || ((p.roles || [])[0] || {}).character || '', role: i < 6 ? 'ראשית' : 'משנה', va: p.name, vimg: img(p.profile_path, 'w185'), lang: '', go: person(p.id) }; });
-    d.staff = (cr.crew || []).filter(function (p) { return /Director|Creator|Writer|Screenplay|Producer|Composer/.test(p.job || ((p.jobs || [])[0] || {}).job || ''); }).slice(0, 12).map(function (p) { return { img: img(p.profile_path, 'w185'), name: p.name, role: p.job || ((p.jobs || [])[0] || {}).job || '', go: person(p.id) }; });
-    d.watch = (r[5].episodes || []).slice(0, 4).map(function (e) { return { img: img(e.still_path, 'w300'), title: 'פרק ' + e.episode_number + ' - ' + (e.name || '') }; });
+    d.chars = cast.map(function (p, i) { return { img: '', name: p.character || ((p.roles || [])[0] || {}).character || '', role: i < 6 ? 'ראשית' : 'משנה', va: p.name, vimg: img(p.profile_path, 'h632'), lang: '', go: person(p.id) }; });
+    d.staff = (cr.crew || []).filter(function (p) { return /Director|Creator|Writer|Screenplay|Producer|Composer/.test(p.job || ((p.jobs || [])[0] || {}).job || ''); }).slice(0, 12).map(function (p) { return { img: img(p.profile_path, 'h632'), name: p.name, role: p.job || ((p.jobs || [])[0] || {}).job || '', go: person(p.id) }; });
+    d.watch = (r[5].episodes || []).slice(0, 4).map(function (e) { return { img: img(e.still_path, 'w780'), title: 'פרק ' + e.episode_number + ' - ' + (e.name || '') }; });
     var vids = (r[2].results || []).filter(function (v) { return v.site === 'YouTube' && v.key; });
     var best = vids.filter(function (v) { return v.type === 'Trailer'; })[0] || vids[0];
     d.trailer = best ? best.key : '';
@@ -5778,12 +5790,18 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
       if (!d) return alTmdb(it);
       try {
         var ref = tmKey() ? await tmFind(it) : null, m = ref ? await tmGet('/' + ref.k + '/' + ref.id) : null;
-        if (m && m.backdrop_path) d.banner = 'https://image.tmdb.org/t/p/w1280' + m.backdrop_path;
+        var path = ref ? (await alSharp(ref.k, ref.id)) || (m && m.backdrop_path) : '';
+        if (path) d.banner = 'https://image.tmdb.org/t/p/w1280' + path;
       } catch (e) { /* נשארים עם הבאנר של AniList */ }
       return d;
     });
     alMem[it.id] = p.then(function (d) { if (!d) delete alMem[it.id]; return d; }, function () { delete alMem[it.id]; return null; });
     return alMem[it.id];
+  }
+  function alPoster(link) {
+    var im = link.querySelector('.poster img');
+    if (im) { var u = hq(im.src, 'original', 1400); if (u !== im.src) { var pre = new Image(); pre.referrerPolicy = 'no-referrer'; pre.onload = function () { im.src = u; }; pre.src = u; } }
+    return link;
   }
   function alLayout(root, it, t, el) {
     var num = function (v) { return typeof v === 'number' ? v.toLocaleString('he-IL') : v; };
@@ -5802,7 +5820,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     } }, '♥');
     el.actions.addEventListener('click', function () { setTimeout(paintAdd, 0); });
     paintAdd();
-    var cover = h('div', { class: 'al-cover' }, el.posterLink, h('div', { class: 'al-btns' }, add, fav), drop);
+    var cover = h('div', { class: 'al-cover' }, alPoster(el.posterLink), h('div', { class: 'al-btns' }, add, fav), drop);
     var tabs = h('div', { class: 'al-tabs', role: 'tablist' });
     var title = h('div', { class: 'al-title' }, el.h1, el.eng, el.plot, el.plotBtn, el.src, el.rate, el.hub, tabs);
     var rank = h('div', { class: 'al-ranks' }, el.imdb, el.ratings);
@@ -5846,7 +5864,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     alData(it).then(function (d) {
       if (!d || t !== token || !document.body.contains(banner)) return;
       if (d.banner) {
-        var big = window.innerWidth * (window.devicePixelRatio || 1) > 1400 ? d.banner.replace('/t/p/w1280', '/t/p/original') : d.banner;
+        var big = d.banner.replace('/t/p/w1280', '/t/p/original');
         banner.style.backgroundImage = 'url("' + big.replace(/["\\\n]/g, '') + '")';
         banner.parentNode.classList.add('hasbg');
       }
