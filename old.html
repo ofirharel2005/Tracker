@@ -8,7 +8,25 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="392"><script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
+<!--vchk--><meta name="app-version" content="407"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
+   It stands by itself, so it works even when the rest of the code does not */
+(function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
+function kept(mode,fn){return new Promise(function(ok,no){var r=indexedDB.open("repair",1);r.onupgradeneeded=function(){r.result.createObjectStore("s")};r.onerror=function(){no(r.error)};r.onsuccess=function(){var t=r.result.transaction("s",mode),q=fn(t.objectStore("s"));t.oncomplete=function(){r.result.close();ok(q.result)};t.onerror=function(){no(t.error)}}})}
+/* brings the version before this one and starts with it */
+window.goOld=function(get){return Promise.resolve().then(get).then(function(t){var m=String(t).match(/name="app-version" content="(\d+)"/);if(!m||m[1]==mine||!/<\/html>\s*$/.test(t))throw new Error("old");
+ return kept("readwrite",function(s){return s.put(t,"old")}).then(function(){localStorage.setItem(KEY,JSON.stringify({v:mine,to:m[1]}));return m[1]})})};
+var h=null;try{h=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
+if(h&&h.v==mine&&mine){/* the rest of this page is turned into plain text, so none of its code runs */
+ document.write('<plaintext style="display:none">');var read=new Promise(function(r){document.addEventListener("DOMContentLoaded",r)});
+ Promise.all([kept("readonly",function(s){return s.get("old")}),read]).then(function(a){var t=a[0];if(!t)throw 0;
+  t=t.replace(/<head[^>]*>/i,function(x){return x+'<script>window.isOld="'+mine+'";try{sessionStorage.setItem("watchlist-reload",window.isOld)}catch(e){};document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-up]"))localStorage.removeItem("'+KEY+'")},true)<\/script>'});
+  document.open();document.write(t);document.close()}).catch(function(){localStorage.removeItem(KEY);location.reload()});return}
+/* nothing at all came up: a plain button, without needing anything of the app */
+setTimeout(function(){if(window.appUp||document.getElementById("rescue"))return;var d=document.createElement("div");d.id="rescue";d.dir="rtl";d.style.cssText="position:fixed;inset:0;z-index:99999;background:#0b0d15;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:18px system-ui;text-align:center;padding:20px";
+ d.innerHTML='<b>האפליקציה לא נפתחה כמו שצריך</b><button style="font:inherit;padding:14px 30px;border:0;border-radius:30px;background:#f2b544;color:#1c1503">תקן בעיה</button><span>ההיסטוריה והרשימות שלך נשמרות</span>';
+ var b=d.querySelector("button");b.onclick=function(){b.textContent="מתקן…";window.goOld(window.oldPage).then(function(){location.reload()},function(){b.textContent="אין חיבור. נסה שוב"})};document.body.appendChild(d);b.focus()},15000)})();</script>
+<script>(function(){try{var m=document.querySelector('meta[name="app-version"]');var mine=m&&m.content;fetch(location.pathname.replace(/[^\/]*$/,"")+"version.txt?c="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(!v||v===mine)return;var t="";try{t=sessionStorage.getItem("watchlist-reload")||""}catch(e){}if(t===v)return;try{sessionStorage.setItem("watchlist-reload",v)}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}).catch(function(){});}catch(e){}})();</script><!--/vchk-->
 <title>Watchlist</title>
 <link rel="manifest" href="watchlist.webmanifest">
 <meta name="theme-color" content="#07050f">
@@ -989,6 +1007,238 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
 .duel-list li { padding: 6px 0; }
 .duel-list a { color: inherit; }
 .duel-list b { margin-inline-start: 8px; color: #f5c518; }
+/* ---------- דף סדרה / סרט ---------- */
+body.detail { --al-bg: #0b1622; --al-card: #151f2e; --al-text: #9fadbd; --al-head: #e0e7ef; --al-blue: #3db4f2; background: var(--al-bg); }
+body.detail #view { max-width: none; width: 100%; padding: 0 0 60px; margin: 0; }
+.al { color: var(--al-text); font-size: .88rem; text-align: start; }
+.al h2 { font-size: .95rem; font-weight: 600; color: var(--al-text); margin: 0 0 10px; font-family: inherit; }
+.al-wrap { max-width: 1340px; margin: 0 auto; padding: 0 20px; box-sizing: border-box; }
+.al-banner { height: 340px; background: linear-gradient(120deg, #151f2e, #1f3450) center / cover no-repeat; margin-top: calc(-1 * (56px + env(safe-area-inset-top, 0px))); }
+.al-head { background: var(--al-card); }
+.al-headgrid { display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 30px; }
+.al-cover { margin-top: -110px; position: relative; z-index: 2; align-self: start; padding-bottom: 20px; }
+.al-cover .posterlink { display: block; }
+.al-cover .poster { width: 215px; border-radius: 4px; border: 0; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.al-btns { display: flex; gap: 15px; margin-top: 20px; }
+.al-add { flex: 1; min-height: 35px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border: 0; border-radius: 4px; background: var(--al-blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.al-add span:first-child { flex: 1; }
+.al-fav { width: 35px; height: 35px; border: 0; border-radius: 4px; background: #ec294b; color: rgba(255,255,255,.55); font-size: 1.1rem; cursor: pointer; }
+.al-fav.on { color: #fff; box-shadow: 0 0 0 2px #fff inset; }
+.al-drop { margin-top: 8px; padding: 10px; background: var(--al-bg); border-radius: 4px; width: 300px; position: absolute; z-index: 20; box-shadow: 0 12px 30px rgba(0,0,0,.6); max-height: 70vh; overflow: auto; }
+.al-title { padding-top: 26px; min-width: 0; display: flex; flex-direction: column; }
+.al-title h1 { font-size: 1.35rem; font-weight: 500; color: var(--al-head); margin: 0 0 6px; font-family: inherit; }
+.al-title .plot { font-size: .92rem; line-height: 1.6; color: var(--al-text); margin: 8px 0 2px; max-width: 900px; }
+.al-title .plotmore { align-self: flex-start; }
+.al-title .psrc { font-size: .7rem; margin: 2px 0; opacity: .7; }
+.al .al-title .heroRate { display: flex; flex-direction: row; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: flex-start; margin: 8px 0; }
+.al-title .heroRate .prog { min-width: 220px; }
+.al-title .hubline { flex: 0 0 auto; align-self: flex-start; font-size: .82rem; padding: 6px 12px; border-radius: 4px; margin: 4px 0; }
+.al-tabs { display: flex; justify-content: space-around; gap: 6px; margin-top: auto; max-width: 900px; overflow-x: auto; scrollbar-width: none; }
+.al-tabs button { border: 0; background: none; color: var(--al-text); font: inherit; padding: 16px 10px; cursor: pointer; white-space: nowrap; }
+.al-tabs button:hover, .al-tabs button.on { color: var(--al-blue); }
+.al-body { display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 40px; padding-top: 28px; }
+.al-side { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+.al-ranks { display: flex; flex-direction: column; gap: 15px; }
+.al-rank, .al-ranks .imdbtile { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; width: auto; height: auto; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 4px; background: var(--al-card); color: var(--al-text); font-size: .82rem; font-weight: 600; text-decoration: none; }
+.al-rank i { font-style: normal; font-size: 1rem; } .al-rank i.gold { color: #f7bf63; } .al-rank i.pink { color: #ec5a78; }
+.al-card { background: var(--al-card); border-radius: 4px; padding: 18px; }
+.al-row { margin-bottom: 14px; } .al-row:last-child { margin-bottom: 0; }
+.al-row b { display: block; font-size: .84rem; font-weight: 600; color: var(--al-head); padding-bottom: 4px; }
+.al-row span { display: block; font-size: .82rem; line-height: 1.4; text-align: right; }
+.al-tag { display: flex; justify-content: space-between; gap: 8px; background: var(--al-card); border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; font-size: .84rem; }
+.al-main { display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+.al-sec[hidden], .al-tabs button[hidden] { display: none; }
+.al-sec { min-width: 0; }
+.al button.al-rel, .al button.al-char, .al button.al-person, .al button.al-rec { border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.al-img { display: block; background: #1f2b3d; overflow: hidden; }
+.al-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.al-relations-b { display: flex; gap: 20px; overflow-x: auto; padding-bottom: 4px; }
+.al-rel { position: relative; flex: 0 0 85px; width: 85px; height: 115px; border-radius: 3px; overflow: hidden; background: none; }
+.al-rel .al-img { width: 100%; height: 100%; }
+.al-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 7px 2px; background: rgba(11,22,34,.75); color: #fff; font-size: .74rem; text-align: center; }
+.al-chars-b { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px 30px; }
+.al-char { display: flex; align-items: stretch; height: 80px; background: var(--al-card); border-radius: 3px; overflow: hidden; }
+.al button.al-char, .al button.al-person { background: var(--al-card); }
+.al-char .al-img, .al-person .al-img { flex: 0 0 60px; width: 60px; }
+.al-who { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px; font-size: .8rem; overflow: hidden; }
+.al-who.end { text-align: end; align-items: flex-end; }
+.al-who small { font-size: .72rem; opacity: .85; }
+.al-staff-b { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 15px 30px; }
+.al-person { display: flex; height: 70px; background: var(--al-card); border-radius: 3px; overflow: hidden; }
+.al-stats-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px; }
+.al-status { padding: 18px 0 0; overflow: hidden; }
+.al-chips { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 8px; padding: 0 10px 14px; text-align: center; }
+.al-chips span { display: block; color: #fff; border-radius: 3px; padding: 5px 12px; margin-bottom: 8px; font-size: .84rem; }
+.al-bar { display: flex; height: 10px; } .al-bar i { display: block; }
+.al-scores { display: flex; align-items: flex-end; justify-content: space-around; height: 104px; box-sizing: border-box; }
+.al-scores i { display: block; width: 15px; border-radius: 9px; }
+.al-watch-b { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px; }
+.al-ep { position: relative; border-radius: 3px; overflow: hidden; }
+.al-ep .al-img { aspect-ratio: 16 / 9; }
+.al-ep bdi { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px; background: rgba(11,22,34,.75); color: #fff; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-tr { display: block; position: relative; max-width: 520px; }
+.al-tr .al-img { aspect-ratio: 16 / 9; border-radius: 3px; }
+.al-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 68px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: rgba(0,0,0,.75); color: #fff; font-size: 1.3rem; }
+.al-recs-b { display: flex; gap: 28px; overflow-x: auto; padding-bottom: 6px; }
+.al-rec { flex: 0 0 130px; width: 130px; background: none; }
+.al-rec .al-img { width: 130px; height: 180px; border-radius: 3px; margin-bottom: 10px; }
+.al-rec bdi { display: block; font-size: .82rem; font-weight: 600; line-height: 1.45; }
+.al-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 30px; }
+.al-two:has(> .al-sec[hidden] + .al-sec[hidden]) { display: none; }
+.al-thread { display: block; background: var(--al-card); border-radius: 3px; padding: 18px; margin-bottom: 15px; color: inherit; text-decoration: none; }
+.al-cnt { float: inline-end; font-size: .76rem; white-space: pre; }
+.al-th { display: block; margin-bottom: 14px; font-size: .92rem; }
+.al-by { display: flex; align-items: center; gap: 8px; font-size: .8rem; } .al-by .al-img { width: 25px; height: 25px; border-radius: 3px; }
+.al-review { display: flex; gap: 20px; margin-bottom: 20px; color: inherit; text-decoration: none; }
+.al-review > .al-img { flex: 0 0 50px; width: 50px; height: 50px; border-radius: 3px; }
+.al-review blockquote { flex: 1; margin: 0; padding: 14px 18px; background: var(--al-card); border-radius: 3px; font-style: italic; }
+.al-review small { display: block; text-align: end; margin-top: 6px; font-style: normal; }
+.al-side .btn.danger { width: 100%; }
+@media (max-width: 760px) {
+  .al-banner { height: 180px; }
+  .al-headgrid { grid-template-columns: 1fr; gap: 0; }
+  .al-cover { margin-top: -80px; justify-self: center; width: 215px; }
+  .al-cover .poster { width: 150px; margin: 0 auto; }
+  .al-drop { width: min(300px, 88vw); left: 50%; transform: translateX(-50%); }
+  .al-title { padding-top: 0; }
+  .al-body { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .al-side { order: 2; } .al-info { columns: 2; } .al-row { break-inside: avoid; }
+  .al-chars-b, .al-staff-b, .al-stats-b, .al-two { grid-template-columns: minmax(0, 1fr); }
+  .al-watch-b { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+/* ---------- סרגל עליון: לוגו, קישורים במרכז, חיפוש והגדרות בצד ---------- */
+#nav { justify-content: center; gap: 0; min-height: 56px; box-sizing: border-box; background: rgba(21, 31, 46, .94); box-shadow: none; flex-wrap: nowrap; }
+body.detail #nav { display: flex; background: rgba(11, 22, 34, .45); }
+body { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+body.detail { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+#nav .menubtn { display: none; }
+#nav .navlogo { margin-inline-end: 26px; }
+#nav .navpanel { display: contents; }
+#nav .navpanel a, #nav .navpanel .catbtn { display: flex; align-items: center; flex: 0 0 auto; padding: 8px 14px; border: 0; background: none; color: #d6deea; font: inherit; font-size: .9rem; font-weight: 600; text-shadow: none; text-decoration: none; border-radius: 4px; cursor: pointer; }
+#nav .navpanel a .ico { display: none; }
+#nav .navpanel a span { font-size: inherit; }
+#nav .navpanel a.on, #nav .navpanel a[aria-current="page"] { color: #3db4f2; background: none; }
+#nav .navpanel a[data-tab="search"], #nav .navpanel a[data-tab="settings"] { padding: 8px; }
+#nav .navpanel a[data-tab="search"] { margin-inline-start: 34px; order: 5; }
+#nav .navpanel a[data-tab="settings"] { order: 6; }
+#nav .navpanel a[data-tab="search"] .ico, #nav .navpanel a[data-tab="settings"] .ico { display: block; width: 21px; height: 21px; }
+#nav .navpanel a[data-tab="search"] span, #nav .navpanel a[data-tab="settings"] span { display: none; }
+@media (max-width: 760px) {
+  #nav { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding-inline: 8px; }
+  #nav .navlogo { margin-inline-end: 4px; } #nav .navlogo span { display: none; }
+  #nav .navpanel a, #nav .navpanel .catbtn { font-size: .8rem; padding: 8px 6px; }
+  #nav .navpanel a[data-tab="search"] { margin-inline-start: auto; padding: 8px 5px; }
+  #nav .navpanel a[data-tab="settings"] { padding: 8px 5px; }
+}
+/* ---------- מסך בית בסגנון SeriesHub ---------- */
+body.home { background: #0b1622; --bh: clamp(230px, 46vh, 470px); --cw: clamp(170px, 21vw, 380px); --edge: 26px; }
+body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
+.view.home > .brand, .view.home > .seg3 { margin-inline: var(--edge); }
+.view.home > .brand { margin-bottom: 8px; }
+.view.home > .seg3 { max-width: 420px; }
+.view.home .tmbanner { margin-inline: var(--edge); }
+.shrow { margin-top: 20px; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 260px; }
+.shrow h2 { margin: 0 var(--edge) 4px; font-size: clamp(16px, 2.6vh, 24px); font-weight: 700; color: #eef0f7; font-family: inherit; }
+.shwrap { position: relative; }
+.shline { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; padding: 6px var(--edge) 8px; overscroll-behavior-x: contain; }
+.shline::-webkit-scrollbar { display: none; }
+.shc { position: relative; flex: none; width: var(--cw); display: block; color: #fff; text-decoration: none; border-radius: 12px; outline: none; }
+.shc-pic { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #1a2437; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.shc:focus-visible .shc-pic, .shc:hover .shc-pic { box-shadow: 0 0 0 3px #fff; }
+.shc-tall, .shc-wide { position: absolute; inset: 0; }
+.shc-tall img, .shc-wide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shc-tall img { object-position: center 22%; }
+.shc-btm { position: absolute; inset: auto 0 0; padding: 26% 12px 11px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; background: linear-gradient(transparent, rgba(5,7,14,.55) 45%, rgba(5,7,14,.9)); }
+.shc-nm { font-size: clamp(13px, 2.3vh, 21px); font-weight: 700; line-height: 1.2; max-width: 100%; text-shadow: 0 1px 4px #000; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shc-nm.lg { display: block; width: 100%; direction: rtl; }
+.shc-nm img { display: block; max-width: 58%; max-height: 7.4vh; object-fit: contain; object-position: right bottom; margin: 0 0 0 auto; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
+.shc-btm small, .shc-chips { font-size: clamp(11.5px, 1.8vh, 16px); color: #e3e7f1; font-weight: 500; }
+.shc-score { position: absolute; top: 8px; left: 8px; background: rgba(5,7,14,.82); color: #ffd34d; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; direction: ltr; }
+.shc-tags { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.shc-tags > * { position: static !important; }
+.shc-bar { position: absolute; inset: auto 0 0; height: 4px; background: rgba(255,255,255,.25); } .shc-bar i { display: block; height: 100%; background: #3db4f2; }
+.shc-plus { position: absolute; bottom: 10px; left: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #f4f5fa; color: #1a1c28; font-size: 1.3rem; font-weight: 700; cursor: pointer; z-index: 2; }
+.shc.big { width: calc(var(--bh) * 2 / 3); }
+.shc.big .shc-pic { aspect-ratio: auto; height: var(--bh); }
+.shc.big.open { width: min(calc(var(--bh) * 16 / 9), calc(100vw - 2 * var(--edge))); }
+.shc.big .shc-wide, .shc.big .shc-btm { opacity: 0; transition: opacity .24s; }
+.shc.big.open.art .shc-wide, .shc.big.open .shc-btm { opacity: 1; }
+.shc.big.open .shc-btm { padding: 16% 18px 16px; gap: 9px; }
+.shc.big .shc-nm { font-size: clamp(18px, 3.8vh, 36px); }
+.shc.big .shc-nm img { max-width: min(46%, 34vh); max-height: 12vh; }
+.shc.shall { width: 120px; } .shc.shall .shc-pic { aspect-ratio: auto; height: 100%; min-height: 96px; display: flex; align-items: center; justify-content: center; }
+.shgo { direction: ltr; position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 64px; border: 0; border-radius: 10px; background: rgba(5,7,14,.78); color: #fff; font-size: 1.8rem; cursor: pointer; z-index: 3; opacity: 0; transition: opacity .15s; }
+.shgo.bk { right: 4px; } .shgo.fw { left: 4px; }
+.shrow:hover .shgo { opacity: 1; }
+@media (hover: none) { .shgo { display: none; } }
+@media (max-width: 760px) {
+  body.home { --edge: 14px; --cw: 62vw; --bh: 66vw; }
+  .shrow h2 { font-size: 18px; }
+  .shc.big, .shc.big.open { width: calc(var(--bh) * 2 / 3); }
+  .shc.big .shc-btm { opacity: 1; padding: 22% 10px 10px; }
+  .shc.big.open.art .shc-wide { opacity: 0; }
+  .shc.big .shc-nm { font-size: 15px; }
+  .shc.big .shc-nm img { max-width: 80%; max-height: 46px; }
+}
+/* ---------- התמונה של הסדרה כרקע על כל המסך ---------- */
+.al-head, .al-body { position: relative; z-index: 1; }
+@media (min-width: 761px) {
+  .al-banner { position: fixed; inset: 0; height: 100vh; margin: 0; z-index: 0; background-position: center top; pointer-events: none; }
+  /* המבנה כמו בדף הקודם (הכותרת והפוסטר באותו גובה), והתמונה ממשיכה למטה מאחורי הכול */
+  .al-head, .al.hasbg .al-head { background: rgba(17,27,41,.68); margin-top: 290px; }
+  .al-cover { margin-top: -110px; }
+  .al-title h1, .al-title .plot, .al-title .psrc { text-shadow: 0 1px 6px #000; }
+  .al.hasbg .al-body { background: rgba(11,22,34,.76); max-width: none; padding-inline: max(20px, calc((100% - 1300px) / 2)); }
+}
+@media (max-width: 760px) {
+  /* בטלפון אותו עיצוב כמו במחשב: תמונה על כל המסך, חלון שקוף מעליה, והפוסטר בצד ליד השם */
+  .al-banner, .al.hasbg .al-banner { position: fixed; inset: 0; height: 100vh; height: 100lvh; margin: 0; z-index: 0; background-position: center top; pointer-events: none; }
+  .al-head, .al.hasbg .al-head { margin-top: 210px; background: rgba(17,27,41,.72); }
+  .al.hasbg .al-body { background: rgba(11,22,34,.8); }
+  .al-headgrid { grid-template-columns: 112px minmax(0, 1fr); column-gap: 14px; row-gap: 0; grid-auto-flow: row; }
+  .al-cover, .al-title { display: contents; }
+  .al-cover .posterlink { grid-column: 1; grid-row: 1 / span 2; margin-top: -54px; position: relative; z-index: 2; align-self: start; }
+  .al-cover .poster { width: 112px; margin: 0; }
+  .al-title > h1 { grid-column: 2; grid-row: 1; align-self: end; padding-top: 14px; margin: 0; font-size: 1.3rem; }
+  .al-title > h1 + * { grid-column: 2; grid-row: 2; align-self: start; margin-top: 2px; }
+  .al-btns { grid-column: 1 / -1; order: 1; margin-top: 16px; }
+  .al-add, .al-fav { min-height: 42px; } .al-fav { width: 46px; }
+  .al-drop { grid-column: 1 / -1; order: 2; position: static; transform: none; width: 100%; box-sizing: border-box; }
+  .al-title > :not(h1):not(h1 + *) { grid-column: 1 / -1; order: 3; min-width: 0; }
+  .al-title h1, .al-title .plot, .al-title .psrc { text-shadow: 0 1px 6px #000; }
+  .al-title > .plot { margin-top: 14px; }
+  body.detail #nav { background: #0b1622; }
+  #nav .navlogo { margin-inline-end: 6px; }
+  #nav .navpanel a, #nav .navpanel .catbtn { padding-inline: 6px; }
+  #nav .navpanel a[data-tab="search"] { margin-inline-start: 2px; }
+  #nav .navpanel a[data-tab="search"], #nav .navpanel a[data-tab="settings"] { padding-inline: 5px; }
+}
+/* ---------- כפתור חזרה קבוע ---------- */
+@media (max-width: 380px) { #nav .navpanel a, #nav .navpanel .catbtn { font-size: .8rem; padding-inline: 3px; } #nav .navpanel a[data-tab="search"], #nav .navpanel a[data-tab="settings"] { padding-inline: 3px; } #nav .navlogo { margin-inline-end: 0; } }
+#backfab { display: none; position: fixed; z-index: 45; top: calc(66px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); min-height: 42px; padding: 0 18px; border-radius: 22px; border: 1px solid rgba(255,255,255,.22); background: rgba(11,22,34,.86); color: #fff; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+body.detail #backfab { display: block; }
+body.detail .view .back { visibility: hidden; }
+/* ---------- דף דירוגים קטן: כל עונה בשורה אחת, כדי שכמעט הכול ייכנס למסך אחד ---------- */
+body.detail { min-height: 100vh; }
+.view.rview { max-width: 1100px; margin-inline: auto; box-sizing: border-box; padding-top: 4px; }
+.rview .rhero { margin: 0 0 4px; min-height: 0; padding-block: 0; }
+.rview .rhero-in { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 10px; min-height: 0; padding-block: 0; }
+.rview .rhero-in > * { margin: 0; }
+.rview .rhero-title { font-size: 1.5rem; }
+.rview .rhero-meta, .rview .rhero-in span { font-size: .9rem; }
+.rview h3 { font-size: 1rem; margin: 4px 0; }
+.rview .rlegend { gap: 3px; font-size: .72rem; margin-bottom: 6px; } .rview .rlegend span { padding: 2px 7px; }
+.rview .rflat-wrap { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 3px 10px; }
+.rview .rflat-h { font-size: .86rem; margin: 0; white-space: nowrap; }
+.rview .rflat { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; }
+.rview .rflat-c { flex: 0 0 clamp(38px, 3.5vw, 54px); width: clamp(38px, 3.5vw, 54px); min-width: 0; height: clamp(30px, 4.7vh, 42px); min-height: 0; padding: 0; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+.rview .rflat-c .rf-n { font-size: .62rem; } .rview .rflat-c b { font-size: .92rem; }
+@media (max-width: 760px) {
+  .rview .rflat-wrap { display: block; }
+  .rview .rflat-h { margin: 6px 0 3px; }
+  .view.rview { padding-inline: 12px; }
+  .rview .rflat-c { flex-basis: 38px; width: 38px; height: 36px; }
+}
 </style>
 </head>
 <body>
@@ -996,6 +1246,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
 <nav id="nav" aria-label="ניווט ראשי">
   <a class="navlogo" href="#/" aria-label="Watchlist, לדף הבית"><img src="wl-192.png" alt="" width="28" height="28"><span>Watchlist</span></a>
   <div class="navpanel">
+  <a href="#/" data-tab="home"><span>בית</span></a>
   <button class="catbtn" type="button" aria-expanded="false" aria-controls="catmenu">קטגוריות ▾</button>
   <a href="#/library" data-tab="lib"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>הספרייה</span></a>
   <a href="#/search" data-tab="search"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>חיפוש</span></a>
@@ -1287,7 +1538,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '31.12.2026 גרסה 392';
+  var APP_VERSION = '01.01.2027 גרסה 407';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -1295,6 +1546,10 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   function now() { return Date.now(); }
   function na(v) { return v && v !== 'N/A' ? String(v) : ''; }
   function safeUrl(u) { return /^https:\/\//.test(u || '') ? u : ''; }
+  // גרסה חדה של אותה תמונה: TMDB בגודל שמבקשים, ו-Amazon (OMDb) ברוחב גדול
+  function hq(u, size, px) {
+    return String(u || '').replace(/(image\.tmdb\.org\/t\/p\/)w\d+\//, '$1' + size + '/').replace(/(media-amazon\.com\/.*\._V1_).*(\.jpg)$/, '$1SX' + px + '$2');
+  }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dateStr(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -1654,7 +1909,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
                 if (!te) return o;
                 var en = enByNum[o.e];
                 var nm = !isPh(te.name) ? te.name : (en && !isPh(en.name) ? en.name : o.t);
-                return { e: o.e, t: nm, d: te.air_date || o.d || '', ir: o.ir || '', im: te.still_path ? 'https://image.tmdb.org/t/p/w300' + te.still_path : (o.im || '') };
+                return { e: o.e, t: nm, d: te.air_date || o.d || '', ir: o.ir || '', im: te.still_path ? 'https://image.tmdb.org/t/p/w780' + te.still_path : (o.im || '') };
               });
             }
           } catch (e) { it.nameLast = 'שמות: שגיאה ' + (e && e.message ? e.message : e); }
@@ -1685,7 +1940,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
               var o = old.filter(function (y) { return y.e === e.episode_number; })[0];
               var en = enN[e.episode_number];
               var nmE = !isPhE(e.name) ? e.name : (en && !isPhE(en.name) ? en.name : 'פרק ' + e.episode_number);
-              return { e: e.episode_number, t: nmE, d: e.air_date || '', ir: (o && o.ir) || '', im: e.still_path ? 'https://image.tmdb.org/t/p/w300' + e.still_path : '' };
+              return { e: e.episode_number, t: nmE, d: e.air_date || '', ir: (o && o.ir) || '', im: e.still_path ? 'https://image.tmdb.org/t/p/w780' + e.still_path : '' };
             });
             it.tmdbSeasons = true;
             seaStore(it, n, it.seasons[n], true);
@@ -2030,7 +2285,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   }
   function poster(it) {
     var p = h('div', { class: 'poster' }, h('div', { class: 'ph' }, h('bdi', { text: it.title })), it.hub || it.id ? hubTag(it.hub || it) : null);
-    var u = safeUrl(it.poster);
+    var u = hq(safeUrl(it.poster), 'w500', 600);
     if (u) {
       var img = h('img', { src: u, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
       img.addEventListener('error', function () { img.remove(); });
@@ -2050,6 +2305,18 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       }
     }, '› חזרה');
   }
+
+  // כפתור חזרה קבוע בדפי סדרה וסרט, ו-Esc במחשב
+  function goPrev() { if (history.length > 1) history.back(); else location.hash = '#/'; }
+  document.body.appendChild(h('button', { id: 'backfab', type: 'button', onclick: goPrev }, '› חזרה'));
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.repeat || !document.body.classList.contains('detail')) return;
+    // כשפתוח חלון, Esc רק סוגר אותו
+    if (document.querySelector('#sheet-root > *, .epsheet')) return;
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { a.blur(); return; }
+    e.preventDefault(); goPrev();
+  }, true);
 
   // ---------- ניווט ----------
   var token = 0, curHash = '', scrolls = {};
@@ -2138,6 +2405,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     var parts = hash.split('/');
     var page = parts[1] || '';
     document.body.classList.toggle('detail', page === 'i');
+    document.body.classList.toggle('home', page === '');
     // יוצאים מהחיפוש (לדף אחר, שאינו פרט של סרט או סדרה): מאפסים אותו, כדי שהחיפוש הבא יתחיל נקי
     if (page !== 'search' && page !== 'i') resetSearch();
     var tab = page === '' ? 'home' : page === 'library' ? 'lib' : (page === 'search' || page === 'settings' || page === 'seasonal' || page === 'chat') ? page : page === 'p' ? 'search' : page === 'lists' ? 'lists' : '';
@@ -2161,8 +2429,13 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     restoreScroll(page === 'i' || page === 'settings' ? 0 : (scrolls[hash] || 0));
     curHash = hash;
     saveUI();
+    window.appUp = true;
   }
-  window.addEventListener('hashchange', function () { scrolls[curHash] = window.scrollY; go(); });
+  window.addEventListener('hashchange', function () {
+    scrolls[curHash] = window.scrollY;
+    if (homeKeep && homeKeep.root.isConnected) homeKeep.lines = [].map.call(homeKeep.root.querySelectorAll('.shline'), function (l) { return [l, l.scrollLeft]; });
+    go();
+  });
   // לחיצה על "חיפוש" בתחתית: פותחים מיד שדה קלט נסתר (בתוך לחיצת המשתמש), כדי שהמקלדת תעלה בלי השהייה
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest && e.target.closest('#nav a[href="#/search"]');
@@ -3024,6 +3297,54 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       return out;
     })());
   }
+  // הסבר ברור ומפורט על הסדרה/הסרט: עם מפתח Groq נכתב לפי TMDB וויקיפדיה, ובלי מפתח מחברים את שני התקצירים
+  var RICHKEY = 'watchlist-plotrich', plotRich = {}, richPending = {};
+  try { plotRich = JSON.parse(localStorage.getItem(RICHKEY) || '{}') || {}; } catch (e) { plotRich = {}; }
+  function richCached(id) { var c = plotRich[id]; return c && c.x && now() - c.t < (c.ai ? 180 : 7) * 86400000 && (c.ai || !String(db.settings.groqKey || '').trim()) ? c : null; }
+  async function wikiEn(imdb) {
+    var j = await wd('action=query&list=search&srsearch=' + encodeURIComponent('haswbstatement:P345=' + imdb));
+    var q = j && j.query && j.query.search && j.query.search[0] && j.query.search[0].title;
+    if (!/^Q\d+$/.test(q || '')) return '';
+    var e = await wd('action=wbgetentities&ids=' + q + '&props=sitelinks&sitefilter=enwiki');
+    var sl = e && e.entities && e.entities[q] && e.entities[q].sitelinks && e.entities[q].sitelinks.enwiki;
+    if (!sl || !sl.title) return '';
+    var x = await (await fetch('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&formatversion=2&origin=*&titles=' + encodeURIComponent(sl.title))).json();
+    return String((((x.query || {}).pages || [])[0] || {}).extract || '').slice(0, 3500);
+  }
+  function richPlot(it, base) {
+    if (!/^tt\d+$/.test(it.id)) return Promise.resolve(null);
+    var c = richCached(it.id); if (c) return Promise.resolve(c);
+    if (richPending[it.id]) return richPending[it.id];
+    return (richPending[it.id] = (async function () {
+      var out = null, he = base ? base.x : '', wiki = '', en = '';
+      try { wiki = await wikiHe(it.id); } catch (e) { /* אין */ }
+      if (String(db.settings.groqKey || '').trim()) {
+        try {
+          if (tmKey()) { var ref = await tmFind(it); if (ref) en = String((await tmGet('/' + ref.k + '/' + ref.id, 'language=en-US')).overview || ''); }
+        } catch (e) { /* בלי */ }
+        try {
+          var long = ''; try { long = await wikiEn(it.id); } catch (e) { /* בלי */ }
+          var src = [he, wiki, en || it.plot || '', long].filter(Boolean).join('\n\n');
+          if (src.length >= 80) {
+            var txt = await groqChat('אתה מסביר לאדם שלא מכיר את ' + (it.type === 'series' ? 'הסדרה' : 'הסרט') + ' על מה מדובר, בעברית פשוטה, יומיומית ותקנית, במשפטים קצרים. ' +
+              'השתמש אך ורק בעובדות שמופיעות במקורות. אל תמציא שמות או אירועים. בלי ספוילרים: רק נקודת הפתיחה. ' +
+              'אם כל עונה היא סיפור נפרד, אמור זאת. בלי markdown ובלי כוכביות. עד 110 מילים. ' +
+              'כתוב בדיוק שלוש פסקאות קצרות שמתחילות כך: "על מה זה:", "מי בסיפור:", "איזה סוג:".',
+              'שם: ' + (it.title || '') + ' (' + (it.year || '') + ')\n\nמקורות:\n' + src);
+            if (HE.test(txt) && txt.length >= 80 && txt.length <= 1600) out = { x: txt, ai: 1 };
+          }
+        } catch (e) { /* מגבלה או שגיאה: נציג את התקצירים */ }
+      }
+      if (!out && wiki && he && wiki !== he) out = { x: he + '\n\n' + wiki, ai: 0 };
+      delete richPending[it.id];
+      if (out) {
+        out.t = now(); plotRich[it.id] = out;
+        var ks = Object.keys(plotRich); if (ks.length > 300) ks.sort(function (a, b) { return plotRich[a].t - plotRich[b].t; }).slice(0, ks.length - 300).forEach(function (k) { delete plotRich[k]; });
+        try { localStorage.setItem(RICHKEY, JSON.stringify(plotRich)); } catch (e) { /* אין מקום */ }
+      }
+      return out;
+    })());
+  }
   Object.keys(trStore.he).forEach(function (k) { if (!/:\s*[A-Za-z]/.test(trStore.he[k])) heLabels[k] = trStore.he[k]; });
   var heTried = {}, heFail = {};
   // שם להצגה במסכי הבית והעונתי: תמיד בעברית. עד שהתרגום מגיע מוצג "…" ולא שם באנגלית או ביפנית
@@ -3818,7 +4139,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   }
   // אנימה: AniList (חינמי, בלי מפתח), לפי פופולריות
   async function seaAniList() {
-    var q = 'query($s:FuzzyDateInt,$e:FuzzyDateInt,$p:Int){Page(page:$p,perPage:50){media(type:ANIME,startDate_greater:$s,startDate_lesser:$e,sort:POPULARITY_DESC,isAdult:false,format_in:[TV,MOVIE,ONA]){id title{romaji english} format popularity coverImage{large} startDate{year month day}}}}';
+    var q = 'query($s:FuzzyDateInt,$e:FuzzyDateInt,$p:Int){Page(page:$p,perPage:50){media(type:ANIME,startDate_greater:$s,startDate_lesser:$e,sort:POPULARITY_DESC,isAdult:false,format_in:[TV,MOVIE,ONA]){id title{romaji english} format popularity coverImage{large:extraLarge} startDate{year month day}}}}';
     var a = new Date(Date.now() - 2 * DAY), z = new Date(Date.now() + 1095 * DAY), out = [];
     var num = function (d) { return parseInt(ymd(d).replace(/-/g, ''), 10); };
     for (var p = 1; p <= 3; p++) {
@@ -4151,7 +4472,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     return { id: 'al:' + m.id, title: t, poster: (m.coverImage && m.coverImage.large) || '', date: date, type: m.format === 'MOVIE' ? 'movie' : 'series', anime: true, src: 'al', year: sd.year ? String(sd.year) : '', score: m.averageScore ? (m.averageScore / 10).toFixed(1) : '' };
   }
   async function homeAnime() {
-    var F = '{id title{romaji english} coverImage{large} format averageScore popularity startDate{year month day}}';
+    var F = '{id title{romaji english} coverImage{large:extraLarge} format averageScore popularity startDate{year month day}}';
     var common = 'type:ANIME,isAdult:false,tag_not_in:["Kids"]';
     var q = 'query{ trending:Page(perPage:40){media(' + common + ',sort:TRENDING_DESC,format_in:[TV,MOVIE,ONA])' + F + '} ' +
       'airing:Page(perPage:40){media(' + common + ',status:RELEASING,sort:POPULARITY_DESC,format_in:[TV,ONA])' + F + '} ' +
@@ -4748,8 +5069,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     });
     window.addEventListener('hashchange', function () { setOpen(false); });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDrawer); else initDrawer();
-  var CAT_TYPES = [['all', 'הכל'], ['movie', 'סרטים'], ['series', 'סדרות'], ['anime', 'אנימה']];
+    var CAT_TYPES = [['all', 'הכל'], ['movie', 'סרטים'], ['series', 'סדרות'], ['anime', 'אנימה']];
   var catType = 'all';
   function genreQuery(cat, kind, type) {
     var base = 'sort_by=popularity.desc&vote_count.gte=50';
@@ -4987,16 +5307,117 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   }
   var homeFitT = 0;
   window.addEventListener('resize', function () { clearTimeout(homeFitT); homeFitT = setTimeout(fitHomeRows, 150); });
+  // ---------- מסך בית בסגנון SeriesHub: שורה ראשונה של פוסטרים גבוהים שנפתחים, ומתחתם כרטיסים רחבים ----------
+  var SH_ART = 'watchlist-art', shArtC = {}, shQ = [], shBusy = 0, shSaveT = 0, homeKeep = null;
+  try { shArtC = JSON.parse(localStorage.getItem(SH_ART) || '{}') || {}; } catch (e) { shArtC = {}; }
+  async function shArtGet(r) {
+    var k = String(r.id);
+    if (shArtC[k]) return shArtC[k];
+    if (!tmKey()) return null;
+    var m = k.split(':'), ref = m[0] === 'tm' ? { k: m[1], id: m[2] } : /^tt\d+$/.test(k) ? await tmFind(r) : null;
+    if (!ref) {
+      var f = await tmGet('/search/multi', 'query=' + encodeURIComponent(r.title || ''));
+      var x = (f.results || []).filter(function (y) { return y.media_type === (r.type === 'movie' ? 'movie' : 'tv'); })[0];
+      if (x) ref = { k: x.media_type, id: x.id };
+    }
+    if (!ref) return null;
+    var j = await tmGet('/' + ref.k + '/' + ref.id, 'append_to_response=images&include_image_language=he,en,null');
+    var im = j.images || {}, logos = im.logos || [];
+    var logo = logos.filter(function (l) { return l.iso_639_1 === 'he'; })[0] || logos.filter(function (l) { return l.iso_639_1 === 'en'; })[0];
+    var wide = (im.backdrops || []).filter(function (b) { return b.iso_639_1 === 'he' || b.iso_639_1 === 'en'; })[0];
+    var out = { w: j.backdrop_path || (wide && wide.file_path) || '', l: logo ? logo.file_path : '', g: (j.genres || []).slice(0, 2).map(function (x) { return x.name; }).join(' • '), t: Date.now() };
+    shArtC[k] = out;
+    var ks = Object.keys(shArtC);
+    if (ks.length > 500) ks.sort(function (a, b) { return shArtC[a].t - shArtC[b].t; }).slice(0, 80).forEach(function (x) { delete shArtC[x]; });
+    clearTimeout(shSaveT);
+    shSaveT = setTimeout(function () { try { localStorage.setItem(SH_ART, JSON.stringify(shArtC)); } catch (e) { /* אין מקום */ } }, 2000);
+    return out;
+  }
+  function shRun() {
+    while (shBusy < 3 && shQ.length) {
+      var c = shQ.shift();
+      if (!c.isConnected) { shSeen.observe(c); continue; }
+      shBusy++;
+      shPaint(c).catch(function () { /* נשארים עם הפוסטר */ }).then(function () { shBusy--; shRun(); });
+    }
+  }
+  var shSeen = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { shSeen.unobserve(e.target); shQ.push(e.target); } });
+    shRun();
+  }, { rootMargin: '200px 400px' }) : null;
+  async function shPaint(c) {
+    var r = c.__r;
+    if (!r.imdbScore && c.__score.hidden) imdbOfItem(r).then(function (v) { if (v) { c.__score.textContent = 'IMDb ★ ' + v; c.__score.hidden = false; } }).catch(function () { /* בלי ציון */ });
+    var big = c.classList.contains('big');
+    if (big && (!c.classList.contains('open') || window.innerWidth <= 760)) return;
+    if (c.__art) return;
+    var a = await shArtGet(r);
+    if (!a || c.__art) return;
+    c.__art = true;
+    if (a.g && c.__chips) c.__chips.textContent = a.g;
+    var img = function (src, cls, done, fail) {
+      var el = h('img', { class: cls, src: src, alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
+      el.addEventListener('load', function () { done(el); });
+      if (fail) el.addEventListener('error', fail);
+    };
+    if (a.w) img('https://image.tmdb.org/t/p/' + (big ? 'original' : 'w1280') + a.w, '', function (el) { c.__wide.appendChild(el); c.classList.add('art'); });
+    // שם מצויר (לוגו) במקום הכתוב, רק אם הוא באמת נטען
+    if (a.l && a.w) img('https://image.tmdb.org/t/p/w500' + a.l, '', function (el) { el.alt = c.__nm.textContent; clear(c.__nm); c.__nm.appendChild(el); c.__nm.classList.add('lg'); });
+  }
+  function shCard(r, o) {
+    o = o || {};
+    var real = /^tt\d+$/.test(r.id), name = o.name || homeName(r);
+    var wide = h('span', { class: 'shc-wide' });
+    var pimg = hq(safeUrl(r.poster || spCache[r.id] || ''), 'w780', 900);
+    var tall = h('span', { class: 'shc-tall' });
+    if (pimg) { var p = h('img', { src: pimg, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }); p.addEventListener('error', function () { p.remove(); }); tall.appendChild(p); }
+    var nm = h('bdi', { class: 'shc-nm', text: name });
+    var chips = o.big ? h('span', { class: 'shc-chips' }) : null;
+    var ttc = real ? r.id : tmExt[r.id], cached = ttc && imdbRC[ttc] && imdbRC[ttc][0] != null ? imdbRC[ttc][0].toFixed(1) : '';
+    var v = r.imdbScore || cached;
+    var score = h('span', { class: 'shc-score', text: v ? 'IMDb ★ ' + v : '' }); score.hidden = !v;
+    var pic = h('span', { class: 'shc-pic' }, tall, wide, h('span', { class: 'shc-btm' }, nm, o.sub ? h('small', { text: o.sub }) : null, chips), score,
+      h('span', { class: 'shc-tags' }, seenTag(r), hubTag(r)),
+      o.share ? h('span', { class: 'shc-bar' }, h('i', { style: 'width:' + Math.round(o.share * 100) + '%' })) : null);
+    var c = h('a', { class: 'shc' + (o.big ? ' big' : ''), href: real ? '#/i/' + r.id : 'javascript:void(0)', 'aria-label': name }, pic);
+    if (!real) c.addEventListener('click', function (e) { e.preventDefault(); if (String(r.id).indexOf('tm:') === 0) openTm(r); else openByTitle(r); });
+    if (o.big) {
+      var open = function () { var old = c.parentNode.querySelector('.open'); if (old && old !== c) old.classList.remove('open'); c.classList.add('open'); if (!c.__art) { shQ.unshift(c); shRun(); } };
+      c.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') open(); });
+      c.addEventListener('focus', open);
+    }
+    if (o.next) c.appendChild(h('button', { class: 'shc-plus', type: 'button', 'aria-label': 'סמן את הפרק הבא כנצפה', title: 'ראיתי את הפרק הבא', onclick: function (e) { e.preventDefault(); e.stopPropagation(); o.next(); } }, '+'));
+    c.__r = r; c.__wide = wide; c.__nm = nm; c.__score = score; c.__chips = chips;
+    if (shSeen) shSeen.observe(c);
+    return c;
+  }
+  function shRow(title, items, make, more, big) {
+    var line = h('div', { class: 'shline' + (big ? ' bigs' : '') }), n = 0;
+    var tail = more ? h('a', { class: 'shc shall', href: more }, h('span', { class: 'shc-pic' }, h('b', { text: 'הכל' }))) : null;
+    if (tail) line.appendChild(tail);
+    var step = window.innerWidth <= 760 ? 4 : 7;
+    function add() { items.slice(n, n + step).forEach(function (x) { line.insertBefore(make(x), tail); }); n += step; }
+    add();
+    line.addEventListener('scroll', function () { if (n < items.length && Math.abs(line.scrollLeft) + line.clientWidth * 2 > line.scrollWidth) add(); }, { passive: true });
+    var go = function (d) { line.scrollBy({ left: d * line.clientWidth * 0.8, behavior: 'smooth' }); };
+    if (big && line.firstChild) line.firstChild.classList.add('open');
+    return h('section', { class: 'shrow' }, h('h2', { text: title }), h('div', { class: 'shwrap' },
+      h('button', { class: 'shgo bk', type: 'button', 'aria-label': 'הקודם', onclick: function () { go(1); } }, '›'), line,
+      h('button', { class: 'shgo fw', type: 'button', 'aria-label': 'הבא', onclick: function () { go(-1); } }, '‹')));
+  }
   function viewHome() {
+    if (homeKeep && homeKeep.key() === homeKeep.made) {
+      setView(homeKeep.root);
+      homeKeep.lines.forEach(function (x) { x[0].scrollLeft = x[1]; });
+      homeCb = homeKeep.cb;
+      return;
+    }
     var root = h('div', { class: 'view home' }), lastSig = '';
     function homeSig() { return homeSections(homeTab).map(function (sc) { return sc[0] + ':' + (sc[1] ? sc[1].slice(0, 6).map(function (r) { return r.id; }).join(',') : '-'); }).join('|') + '|' + homeTab; }
     var tabsEl = h('div', { class: 'seg3' }), body = h('div');
     var alive = function () { return document.body.contains(body); };
     var kit = tileKit(alive);
-    var hs = h('a', { class: 'homesearch', href: '#/search' });
-    hs.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>חיפוש סדרה, סרט או אנימה…</span>';
     root.appendChild(h('div', { class: 'brand' }, h('a', { class: 'tonbtn', href: '#/tonight', 'aria-label': 'מה לראות הערב', title: 'מה לראות הערב' }), h('a', { class: 'calbtn', href: '#/week', 'aria-label': 'לוח פרקים', title: 'לוח פרקים' }), h('a', { class: 'seabtn', href: '#/seasonal', 'aria-label': 'עונתי', title: 'עונתי' })));
-    root.appendChild(hs);
     root.appendChild(tabsEl);
     root.appendChild(body);
     setView(root);
@@ -5011,60 +5432,40 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     }
     function continueRow() {
       var items = Object.keys(db.items).map(function (k) { return db.items[k]; }).filter(function (it) { return it.status === 'watching'; })
-        .sort(function (x, y) { return (y.updated || 0) - (x.updated || 0); }).slice(0, 3);
+        .sort(function (x, y) { return (y.updated || 0) - (x.updated || 0); }).slice(0, 20);
       if (!items.length) return null;
-      var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'ממשיכים לצפות' }), h('a', { class: 'hmore', href: '#/library', text: 'הספרייה' })));
-      var grid = h('div', { class: 'sgrid' });
-      items.forEach(function (it) {
-        var info = it.type === 'series' ? epInfo(it) : null;
-        grid.appendChild(h('a', { class: 'tile', href: '#/i/' + it.id },
-          h('div', { class: 'tp' }, poster(it), info && info.next ? h('span', { class: 'tw', text: 'ע׳ ' + info.next[0] + ' פ׳ ' + info.next[1] }) : null,
-            info && info.next ? h('button', { class: 'tq', 'aria-label': 'סמן את הפרק הבא כנצפה', title: 'ראיתי את הפרק הבא', onclick: function (e) {
-              e.preventDefault(); e.stopPropagation();
-              setEp(it, info.next[0] + 'x' + info.next[1], { s: true }); toast('סומן: עונה ' + info.next[0] + ' פרק ' + info.next[1]); paint();
-            } }, '+') : null),
-          h('div', { class: 'tt' }, h('bdi', { text: dispTitle(it) }))));
-      });
-      sec.appendChild(grid);
-      return sec;
+      return shRow('המשך צפייה', items, function (it) {
+        var info = it.type === 'series' ? epInfo(it) : null, n = info && info.next;
+        return shCard(it, { name: dispTitle(it), sub: n ? 'עונה ' + n[0] + ' • פרק ' + n[1] : '', share: info && info.total ? countSeen(it) / info.total : 0,
+          next: n ? function () { setEp(it, n[0] + 'x' + n[1], { s: true }); toast('סומן: עונה ' + n[0] + ' פרק ' + n[1]); paint(); } : null });
+      }, '#/library');
     }
     function paint() {
       clear(body); kit.reset(); lastSig = homeSig();
-      if (!tmKey()) body.appendChild(h('a', { class: 'tmbanner', href: '#/settings' }, h('b', { text: 'רוצה רשימות פופולריים מדויקות?' }), h('span', { text: 'מוסיפים בהגדרות מפתח חינמי של TMDB, ומקבלים את מה שבאמת פופולרי בעולם, עם שמות בעברית.' })));
+      if (!tmKey()) body.appendChild(h('a', { class: 'tmbanner', href: '#/settings' }, h('b', { text: 'רוצה תמונות רחבות ורשימות מדויקות?' }), h('span', { text: 'מוסיפים בהגדרות מפתח חינמי של TMDB.' })));
       var bb = backupBanner(); if (bb) body.appendChild(bb);
-      var cr = continueRow(); if (cr) body.appendChild(cr);
-      var nbox = h('div'), rbox = h('div');
-      body.appendChild(nbox); body.appendChild(rbox);
+      var fbox = h('div'), cbox = h('div'), nbox = h('div'), rbox = h('div');
+      [fbox, cbox, nbox, rbox].forEach(function (x) { body.appendChild(x); });
+      var cr = continueRow(); if (cr) cbox.appendChild(cr);
       loadNexts().then(function (list) {
-        if (!alive() || !document.body.contains(nbox)) return;
-        if (!list.length) return;
-        var sec = h('div', { class: 'hsec' }, h('div', { class: 'hhead' }, h('h2', { text: 'יוצא בקרוב מהרשימה שלי' }), h('a', { class: 'hmore', href: '#/week', text: 'ללוח המלא' })));
-        list.slice(0, 6).forEach(function (x) {
-          sec.appendChild(h('a', { class: 'upc', href: '#/i/' + x.it.id }, poster(x.it),
-            h('div', { class: 'upc-t' }, h('b', null, h('bdi', { text: heFix(x.it.title, x.it.heTitle) || x.it.title })),
-              h('span', { class: 'muted', text: 'עונה ' + x.n.s + ', פרק ' + x.n.e }),
-              h('span', { class: 'upc-when', text: whenHe(x.n.d + 'T12:00:00') }))));
-        });
-        nbox.appendChild(sec);
+        if (!alive() || !document.body.contains(nbox) || !list.length) return;
+        nbox.appendChild(shRow('יוצא בקרוב מהרשימה שלי', list.slice(0, 12), function (x) {
+          return shCard(x.it, { name: dispTitle(x.it), sub: 'עונה ' + x.n.s + ', פרק ' + x.n.e + ' • ' + whenHe(x.n.d + 'T12:00:00') });
+        }, '#/week'));
       }).catch(function () { /* בלי הרשימה */ });
-      var secs = homeSections(homeTab);
+      var secs = homeSections(homeTab), shown = [];
       secs.forEach(function (sc, idx) {
-        var list = sc[1], sec = h('div', { class: 'hsec' });
-        var head = h('div', { class: 'hhead' }, h('h2', { text: sc[0] }));
-        sec.appendChild(head);
-        if (!list) {
-          var sk = h('div', { class: 'sgrid' });
-          for (var i = 0; i < 6; i++) sk.appendChild(h('div', { class: 'tile skel' }, h('div', { class: 'tp' }, h('div', { class: 'poster' })), h('div', { class: 'tt' }, ' ')));
-          sec.appendChild(sk); body.appendChild(sec); return;
-        }
+        var big = idx === 0, list = sc[1], box = big ? fbox : rbox;
+        if (!list) { box.appendChild(h('section', { class: 'shrow' }, h('h2', { text: big ? 'חדש ובולט' : sc[0] }), h('div', { class: 'shline' + (big ? ' bigs' : '') }, [0, 1, 2, 3, 4].map(function () { return h('span', { class: 'shc skel' + (big ? ' big' : '') }, h('span', { class: 'shc-pic' })); })))); return; }
         if (!list.length) return;
-        if (list.length > 6) head.appendChild(h('a', { class: 'hmore', href: '#/list/' + homeTab + '/' + idx, text: 'הצג הכל' }));
-        var grid = h('div', { class: 'sgrid' });
-        list.slice(0, 6).forEach(function (r) { grid.appendChild(kit.tile(r)); });
-        sec.appendChild(grid); body.appendChild(sec);
+        var part = list.slice(0, big ? 14 : 20);
+        shown = shown.concat(part);
+        box.appendChild(shRow(big ? 'חדש ובולט' : sc[0], part, function (r) { stub(r); return shCard(r, { big: big }); }, list.length > part.length ? '#/list/' + homeTab + '/' + idx : null, big));
       });
-      kit.backfill(function () { var out = []; secs.forEach(function (sc) { out = out.concat((sc[1] || []).slice(0, 6)); }); return out; });
-    fitHomeRows();
+      // שמות בעברית לכרטיסים שמגיעים באנגלית
+      kit.backfill(function () { return shown; }).then(function () {
+        [].forEach.call(body.querySelectorAll('a.shc'), function (c) { if (c.__r && !c.__nm.classList.contains('lg') && !db.items[c.__r.id]) c.__nm.textContent = homeName(c.__r); });
+      });
     }
     paintTabs(); paint();
     var tb = root.querySelector('.tonbtn');
@@ -5086,6 +5487,14 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       setTimeout(function () { if (alive()) body.style.minHeight = ''; }, 4000);
     }
     homeCb = function () { homeRepaint(); };
+    var key = function () {
+      // רק מה שרואים בבית: סטטוס והתקדמות. שמירות אחרות (למשל טעינת עונות בדף סדרה) לא מחייבות לבנות מחדש
+      var mine = Object.keys(db.items).map(function (k) { var it = db.items[k]; return it.status ? k + it.status + (it.type === 'series' ? countSeen(it) : '') : ''; }).join('');
+      return mine + '|' + homeSig() + '|' + (tmKey() ? 1 : 0) + '|' + new Date().toDateString();
+    };
+    homeKeep = { root: root, key: key, made: key(), lines: [], cb: homeCb };
+    // בציור מחדש ברקע המפתח מתעדכן יחד איתו
+    var repaint = paint; paint = function () { repaint(); if (homeKeep && homeKeep.root === root) homeKeep.made = key(); };
     homePreloaded = false; homePreload();
   }
   // דף "הצג הכל": הרשימה המלאה, עם גלילה
@@ -5345,7 +5754,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
   }
   // מסך דירוגי פרקים מלא: נפתח מהריבוע בעמוד הפרטים
   async function viewRatings(id, t) {
-    var root = h('div', { class: 'view' }), busy = true;
+    var root = h('div', { class: 'view rview' }), busy = true;
     if (!/^tt\d+$/.test(id)) { setView(root); showErr(root, 'הקישור לא תקין.'); return; }
     var it = db.items[id];
     if (!it) { var base = metaCache[id] || stubs[id]; if (base) it = Object.assign({ id: id, ep: {}, seasons: {}, status: null, rating: 0 }, base); }
@@ -5393,6 +5802,254 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     root.appendChild(h('p', { class: 'err', text: msg }));
   }
 
+  // ---------- דף סדרה / סרט: באנר, כריכה, לשוניות, עמודת מידע ותוכן ----------
+  var alMem = {};
+  var AL_Q = 'query($s:String){Media(search:$s,type:ANIME,sort:SEARCH_MATCH){id title{romaji english native} synonyms format episodes duration status startDate{year month day} endDate{year month day} season seasonYear averageScore meanScore popularity favourites source genres bannerImage studios{edges{isMain node{name}}} tags{name rank isMediaSpoiler} rankings{rank type allTime} relations{edges{relationType node{title{romaji english} coverImage{large:extraLarge} startDate{year} format}}} characters(sort:[ROLE,RELEVANCE],perPage:24){edges{role node{name{full} image{medium:large}} voiceActors(language:JAPANESE){name{full} image{medium:large}}}} staff(sort:RELEVANCE,perPage:18){edges{role node{name{full} image{medium:large}}}} stats{statusDistribution{status amount} scoreDistribution{score amount}} streamingEpisodes{title thumbnail} trailer{id site} recommendations(sort:RATING_DESC,perPage:14){nodes{mediaRecommendation{title{romaji english} coverImage{large:extraLarge} startDate{year} format}}} reviews(sort:RATING_DESC,perPage:4){nodes{summary rating siteUrl user{name avatar{medium:large}}}}}}';
+  var AL_TQ = 'query($id:Int){Page(perPage:4){threads(mediaCategoryId:$id,sort:REPLY_COUNT_DESC){title viewCount replyCount siteUrl replyUser{name avatar{medium:large}}}}}';
+  async function alPost(query, variables) {
+    var r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: query, variables: variables }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return (await r.json()).data;
+  }
+  var AL_HE = { format: { TV: 'סדרה', TV_SHORT: 'סדרה קצרה', MOVIE: 'סרט', OVA: 'OVA', ONA: 'ONA', SPECIAL: 'ספיישל', MUSIC: 'קליפ' },
+    status: { FINISHED: 'הסתיימה', RELEASING: 'משודרת', NOT_YET_RELEASED: 'טרם שודרה', CANCELLED: 'בוטלה', HIATUS: 'בהפסקה', Ended: 'הסתיימה', 'Returning Series': 'ממשיכה', Canceled: 'בוטלה', Released: 'יצא', 'In Production': 'בהפקה', Planned: 'מתוכנן', 'Post Production': 'בפוסט־פרודקשן' },
+    season: { WINTER: 'חורף', SPRING: 'אביב', SUMMER: 'קיץ', FALL: 'סתיו' },
+    source: { MANGA: 'מנגה', ORIGINAL: 'מקורי', LIGHT_NOVEL: 'רומן קל', VISUAL_NOVEL: 'רומן חזותי', VIDEO_GAME: 'משחק', NOVEL: 'רומן', WEB_NOVEL: 'רומן רשת', OTHER: 'אחר' },
+    rel: { ADAPTATION: 'עיבוד', PREQUEL: 'קודם', SEQUEL: 'המשך', SOURCE: 'מקור', ALTERNATIVE: 'גרסה אחרת', SIDE_STORY: 'סיפור צד', SPIN_OFF: 'ספין־אוף', CHARACTER: 'דמות משותפת', SUMMARY: 'תקציר', PARENT: 'הסדרה הראשית', OTHER: 'אחר' },
+    role: { MAIN: 'ראשית', SUPPORTING: 'משנה', BACKGROUND: 'רקע' } };
+  function alDate(d) { return d && d.year ? (d.day ? d.day + '.' : '') + (d.month ? d.month + '.' : '') + d.year : ''; }
+  function alName(t) { return (t && (t.english || t.romaji)) || ''; }
+  function alImg(u) { return /^https:\/\//.test(u || '') ? u : ''; }
+  async function alAnime(it) {
+    var m = (await alPost(AL_Q, { s: it.title })).Media;
+    if (!m) return null;
+    var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }, mine = norm(it.title), yr = parseInt(it.year, 10) || 0;
+    var names = [m.title.english, m.title.romaji].concat(m.synonyms || []).map(norm).filter(Boolean);
+    // לא מציגים מידע של סדרה אחרת: או שם זהה, או שם שמכיל את השני ואותה שנה
+    var same = names.indexOf(mine) >= 0 || (yr && m.seasonYear && Math.abs(m.seasonYear - yr) <= 1 && names.some(function (n) { return n.indexOf(mine) >= 0 || mine.indexOf(n) >= 0; }));
+    if (!same) return null;
+    var open = function (n) { return function () { openByTitle({ title: alName(n.title), year: String((n.startDate || {}).year || ''), type: n.format === 'MOVIE' ? 'movie' : 'series', anime: true }); }; };
+    var studios = (m.studios && m.studios.edges) || [];
+    var d = { banner: alImg(m.bannerImage), scoreSteps: true };
+    d.rank = (m.rankings || []).filter(function (r) { return r.allTime; }).slice(0, 2).map(function (r) { return r.type === 'RATED' ? ['★', 'מקום ' + r.rank + ' בדירוג בכל הזמנים'] : ['♥', 'מקום ' + r.rank + ' בפופולריות בכל הזמנים']; });
+    d.info = [['פורמט', AL_HE.format[m.format]], ['פרקים', m.episodes], ['אורך פרק', m.duration ? m.duration + ' דקות' : ''], ['מצב', AL_HE.status[m.status]], ['תאריך התחלה', alDate(m.startDate)], ['תאריך סיום', alDate(m.endDate)],
+      ['עונה', m.season ? AL_HE.season[m.season] + ' ' + (m.seasonYear || '') : ''], ['ציון משוקלל', m.averageScore ? m.averageScore + '%' : ''], ['ציון ממוצע', m.meanScore ? m.meanScore + '%' : ''], ['פופולריות', m.popularity], ['מועדפים', m.favourites],
+      ['אולפנים', studios.filter(function (e) { return e.isMain; }).map(function (e) { return e.node.name; })], ['מפיקים', studios.filter(function (e) { return !e.isMain; }).map(function (e) { return e.node.name; })],
+      ['מקור', AL_HE.source[m.source] || m.source], ['ז׳אנרים', (m.genres || []).map(genreHe)], ['רומאג׳י', m.title.romaji], ['אנגלית', m.title.english], ['שם מקורי', m.title.native], ['שמות נוספים', m.synonyms]];
+    d.tags = (m.tags || []).filter(function (x) { return !x.isMediaSpoiler; }).slice(0, 14).map(function (x) { return [x.name, x.rank + '%']; });
+    d.relations = ((m.relations || {}).edges || []).map(function (e) { return { img: alImg(e.node.coverImage.large), label: AL_HE.rel[e.relationType] || 'קשור', title: alName(e.node.title), go: e.node.format === 'MANGA' || e.node.format === 'NOVEL' ? null : open(e.node) }; });
+    d.chars = ((m.characters || {}).edges || []).map(function (e) { var v = (e.voiceActors || [])[0]; return { img: alImg(e.node.image.medium), name: e.node.name.full, role: AL_HE.role[e.role] || '', va: v ? v.name.full : '', vimg: v ? alImg(v.image.medium) : '', lang: v ? 'יפנית' : '' }; });
+    d.staff = ((m.staff || {}).edges || []).map(function (e) { return { img: alImg(e.node.image.medium), name: e.node.name.full, role: e.role }; });
+    var ST = { COMPLETED: ['סיימו', '#68d639'], PLANNING: ['מתכננים', '#02a9ff'], CURRENT: ['צופים', '#9256f3'], PAUSED: ['בהפסקה', '#f779a4'], DROPPED: ['נטשו', '#e85d75'] };
+    d.status = (((m.stats || {}).statusDistribution) || []).filter(function (x) { return ST[x.status]; }).sort(function (a, b) { return b.amount - a.amount; }).map(function (x) { return [ST[x.status][0], x.amount, ST[x.status][1]]; });
+    d.scores = (((m.stats || {}).scoreDistribution) || []).slice().sort(function (a, b) { return a.score - b.score; }).map(function (x) { return [x.score, x.amount]; });
+    d.watch = (m.streamingEpisodes || []).slice(0, 4).map(function (e) { return { img: alImg(e.thumbnail), title: e.title }; });
+    d.trailer = m.trailer && m.trailer.site === 'youtube' ? m.trailer.id : '';
+    d.recs = ((m.recommendations || {}).nodes || []).map(function (n) { var r = n.mediaRecommendation; return r ? { img: alImg(r.coverImage.large), title: alName(r.title), go: open(r) } : null; }).filter(Boolean);
+    d.reviews = ((m.reviews || {}).nodes || []).map(function (r) { return { img: alImg(r.user && r.user.avatar.medium), text: r.summary, rating: r.rating, url: r.siteUrl }; });
+    d.threads = await alPost(AL_TQ, { id: m.id }).then(function (x) { return x.Page.threads.map(function (q) { return { title: q.title, views: q.viewCount || 0, replies: q.replyCount || 0, url: q.siteUrl, user: q.replyUser ? q.replyUser.name : '', img: q.replyUser ? alImg(q.replyUser.avatar.medium) : '' }; }); }).catch(function () { return []; });
+    return d;
+  }
+  // מבין כל תמונות הרקע (בלי כיתוב) בוחרים את הטובה ביותר ברזולוציית 4K. אם אין כזו, נשארים עם הרגילה
+  async function alSharp(kind, id) {
+    try {
+      var j = await tmGet('/' + kind + '/' + id + '/images', 'include_image_language=null');
+      var big = (j.backdrops || []).filter(function (b) { return b.width >= 3800; }).sort(function (a, b) { return (b.vote_average || 0) - (a.vote_average || 0) || (b.vote_count || 0) - (a.vote_count || 0); });
+      return big[0] ? big[0].file_path : '';
+    } catch (e) { return ''; }
+  }
+  async function alTmdb(it) {
+    var ref = tmKey() ? await tmFind(it) : null;
+    if (!ref) return null;
+    var kind = ref.k, base = '/' + kind + '/' + ref.id, no = function () { return {}; };
+    var r = await Promise.all([tmGet(base), tmGet(base + (kind === 'tv' ? '/aggregate_credits' : '/credits'), 'language=en-US').catch(no), tmGet(base + '/videos', 'include_video_language=he,en,null').catch(no),
+      tmGet(base + '/recommendations').catch(no), tmGet(base + '/reviews', 'language=en-US').catch(no), kind === 'tv' ? tmGet(base + '/season/1').catch(no) : Promise.resolve({})]);
+    var m = r[0], cr = r[1], sharp = await alSharp(kind, ref.id), img = function (p, w) { return p ? 'https://image.tmdb.org/t/p/' + w + p : ''; };
+    var person = function (id) { return function () { location.hash = '#/p/' + id; }; };
+    var names = function (a) { return (a || []).map(function (x) { return x.name; }); };
+    var d = { banner: img(sharp || m.backdrop_path, 'w1280'), rank: [], tags: [] };
+    d.info = [['פורמט', kind === 'tv' ? 'סדרה' : 'סרט'], ['עונות', m.number_of_seasons], ['פרקים', m.number_of_episodes], ['אורך', (m.runtime || (m.episode_run_time || [])[0]) ? (m.runtime || m.episode_run_time[0]) + ' דקות' : ''], ['מצב', AL_HE.status[m.status] || m.status],
+      ['תאריך יציאה', alDate(alYmd(m.release_date || m.first_air_date))], ['תאריך סיום', m.status === 'Ended' ? alDate(alYmd(m.last_air_date)) : ''], ['ציון TMDB', m.vote_count ? Math.round(m.vote_average * 10) + '%' : ''], ['מצביעים', m.vote_count], ['פופולריות', m.popularity ? Math.round(m.popularity) : ''],
+      ['אולפנים', names(m.production_companies)], ['ערוץ', names(m.networks)], ['יוצרים', names(m.created_by)], ['ז׳אנרים', names(m.genres)], ['שם מקורי', m.original_title || m.original_name]];
+    var cast = (cr.cast || []).slice(0, 24);
+    var en = String(((await tmGet(base, 'language=en-US').catch(no)) || {}).overview || '');
+    d.overviewEn = en;
+    // בלי בינה מלאכותית: ראשי הוא מי שראשון בקרדיטים, ומי שמוזכר בשמו בתקציר
+    var named = function (n) { var f = String(n || '').replace(/^(Dr|Mr|Mrs|Ms|Det|Sgt|Lt|Capt|Agent|Professor|The)\.?\s+/i, '').split(/\s+/)[0].replace(/[^A-Za-z'-]/g, ''); return f.length >= 3 && new RegExp('\\b' + f + '\\b').test(en); };
+    d.chars = cast.map(function (p, i) { var nm = p.character || ((p.roles || [])[0] || {}).character || ''; return { img: '', name: nm, role: (i === 0 || (i < 8 && named(nm))) ? 'ראשית' : 'משנה', tm: true, va: p.name, vimg: img(p.profile_path, 'h632'), lang: '', go: person(p.id) }; });
+    d.staff = (cr.crew || []).filter(function (p) { return /Director|Creator|Writer|Screenplay|Producer|Composer/.test(p.job || ((p.jobs || [])[0] || {}).job || ''); }).slice(0, 12).map(function (p) { return { img: img(p.profile_path, 'h632'), name: p.name, role: p.job || ((p.jobs || [])[0] || {}).job || '', go: person(p.id) }; });
+    d.watch = (r[5].episodes || []).slice(0, 4).map(function (e) { return { img: img(e.still_path, 'w780'), title: 'פרק ' + e.episode_number + ' - ' + (e.name || '') }; });
+    var vids = (r[2].results || []).filter(function (v) { return v.site === 'YouTube' && v.key; });
+    var best = vids.filter(function (v) { return v.type === 'Trailer'; })[0] || vids[0];
+    d.trailer = best ? best.key : '';
+    d.recs = (r[3].results || []).map(function (x) { var t = tmItem(x, kind); return t ? { img: t.poster, title: t.he || t.title, go: function () { openTm(t); } } : null; }).filter(Boolean).slice(0, 14);
+    d.reviews = (r[4].results || []).slice(0, 4).map(function (x) { var a = (x.author_details || {}); return { img: img(a.avatar_path, 'w185'), text: String(x.content || '').replace(/\s+/g, ' ').slice(0, 160) + '…', rating: a.rating ? a.rating * 10 : 0, url: x.url }; });
+    d.relations = [];
+    if (m.belongs_to_collection) {
+      var col = await tmGet('/collection/' + m.belongs_to_collection.id).catch(no);
+      d.relations = (col.parts || []).filter(function (p) { return p.id !== m.id && p.poster_path; }).map(function (p) { var t = tmItem(p, 'movie'); return { img: t.poster, label: (p.release_date || '') < (m.release_date || '') ? 'קודם' : 'המשך', title: t.he || t.title, go: function () { openTm(t); } }; });
+    }
+    return d;
+  }
+  // מי באמת הדמויות הראשיות: עם מפתח Groq שואלים את הבינה המלאכותית, והתשובה נשמרת
+  var MAINKEY = 'watchlist-mainchars2', mainStore = {};
+  try { mainStore = JSON.parse(localStorage.getItem(MAINKEY) || '{}') || {}; } catch (e) { mainStore = {}; }
+  async function alMains(it, d) {
+    var list = d.chars.slice(0, 14), c = mainStore[it.id];
+    if (c) return c.m;
+    if (!String(db.settings.groqKey || '').trim() || list.length < 2 || !list[0].tm) return null;
+    var txt = await groqChat('You know films and TV series well. Decide who the TRUE protagonists are: the characters the story is about. ' +
+      'A story with one lead (like Dexter or Breaking Bad\'s Walter White) has exactly one, even if others appear in every episode. A romance may have two. A true ensemble or gang (like Friends) may have several. ' +
+      'Never count supporting characters, however important. Order them from the most central character to the least central (the biggest lead first, then the second, and so on). Answer with ONLY a JSON array of the numbers from the list in that order, nothing else.',
+      'Title: ' + (it.title || '') + ' (' + (it.year || '') + ') ' + (it.type === 'series' ? 'TV series' : 'movie') + '\n' + (d.overviewEn || '') + '\n\n' +
+      list.map(function (x, i) { return (i + 1) + '. ' + x.name + ' (' + x.va + ')'; }).join('\n'));
+    var m = String(txt).match(/\[[\d,\s]*\]/);
+    if (!m) return null;
+    var names = JSON.parse(m[0]).filter(function (n) { return n >= 1 && n <= list.length; }).map(function (n) { return list[n - 1].name; });
+    if (!names.length || names.length > 8) return null;
+    mainStore[it.id] = { t: now(), m: names };
+    var ks = Object.keys(mainStore); if (ks.length > 500) ks.sort(function (a, b) { return mainStore[a].t - mainStore[b].t; }).slice(0, ks.length - 500).forEach(function (k) { delete mainStore[k]; });
+    try { localStorage.setItem(MAINKEY, JSON.stringify(mainStore)); } catch (e) { /* אין מקום */ }
+    return names;
+  }
+  function alYmd(s) { var p = String(s || '').split('-'); return p[0] ? { year: +p[0], month: +p[1] || 0, day: +p[2] || 0 } : null; }
+  function alData(it) {
+    if (alMem[it.id]) return alMem[it.id];
+    var isAni = /animation|אנימציה/i.test(String(it.genre || '')) || it.animeTm === true;
+    var p = (isAni ? alAnime(it).catch(function () { return null; }) : Promise.resolve(null)).then(async function (d) {
+      if (!d) return alTmdb(it);
+      try {
+        var ref = tmKey() ? await tmFind(it) : null, m = ref ? await tmGet('/' + ref.k + '/' + ref.id) : null;
+        var path = ref ? (await alSharp(ref.k, ref.id)) || (m && m.backdrop_path) : '';
+        if (path) d.banner = 'https://image.tmdb.org/t/p/w1280' + path;
+      } catch (e) { /* נשארים עם הבאנר של AniList */ }
+      return d;
+    });
+    alMem[it.id] = p.then(function (d) { if (!d) delete alMem[it.id]; return d; }, function () { delete alMem[it.id]; return null; });
+    return alMem[it.id];
+  }
+  function alPoster(link) {
+    var im = link.querySelector('.poster img');
+    if (im) { var u = hq(im.src, 'original', 1400); if (u !== im.src) { var pre = new Image(); pre.referrerPolicy = 'no-referrer'; pre.onload = function () { im.src = u; }; pre.src = u; } }
+    return link;
+  }
+  function alLayout(root, it, t, el) {
+    var num = function (v) { return typeof v === 'number' ? v.toLocaleString('he-IL') : v; };
+    var link = function (cls, go) { var a = h(go ? 'button' : 'div', { class: cls, type: go ? 'button' : null }); if (go) a.addEventListener('click', go); return a; };
+    var pic = function (u, cls) { var box = h('span', { class: cls || 'al-img' }); if (u) { var im = h('img', { src: u, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.addEventListener('error', function () { im.remove(); }); box.appendChild(im); } return box; };
+    var banner = h('div', { class: 'al-banner' });
+    // "הוסף לרשימה": פותח את הסטטוסים, הרשימות ושאר הפעולות
+    var drop = h('div', { class: 'al-drop' }, el.actions); drop.hidden = true;
+    var addTxt = h('span');
+    var paintAdd = function () { addTxt.textContent = STATUS[it.status] || 'הוסף לרשימה'; };
+    var add = h('button', { class: 'al-add', type: 'button', onclick: function () { drop.hidden = !drop.hidden; } }, addTxt, h('span', { text: '⌄' }));
+    var fav = h('button', { class: 'al-fav' + (it.best ? ' on' : ''), type: 'button', 'aria-label': 'מועדף', onclick: function () {
+      if (!it.best && bestCount() >= BEST_MAX) { toast('אפשר לסמן עד ' + BEST_MAX + ' מועדפים'); return; }
+      if (!db.items[it.id]) db.items[it.id] = it;
+      it.best = !it.best; touch(it); fav.classList.toggle('on', it.best);
+    } }, '♥');
+    el.actions.addEventListener('click', function () { setTimeout(paintAdd, 0); });
+    paintAdd();
+    var cover = h('div', { class: 'al-cover' }, alPoster(el.posterLink), h('div', { class: 'al-btns' }, add, fav), drop);
+    var tabs = h('div', { class: 'al-tabs', role: 'tablist' });
+    var title = h('div', { class: 'al-title' }, el.h1, el.eng, el.plot, el.plotBtn, el.src, el.rate, el.hub, tabs);
+    var rank = h('div', { class: 'al-ranks' }, el.imdb, el.ratings);
+    var info = h('div', { class: 'al-card al-info' }), tagBox = h('div', { class: 'al-tags' });
+    var aside = h('aside', { class: 'al-side' }, rank, info, el.prov, el.cont, tagBox, el.remove);
+    var SEC = {};
+    var sec = function (k, head, body) { var s = h('section', { class: 'al-sec al-' + k }, head ? h('h2', { text: head }) : null, body); SEC[k] = s; return s; };
+    var box = {};
+    ['relations', 'chars', 'staff', 'stats', 'watch', 'trailer', 'recs', 'threads', 'reviews'].forEach(function (k) { box[k] = h('div', { class: 'al-' + k + '-b' }); });
+    var main = h('div', { class: 'al-main' }, sec('relations', 'קשורים', box.relations), sec('chars', 'דמויות', box.chars), sec('staff', 'צוות', box.staff), sec('stats', null, box.stats),
+      sec('watch', 'צפייה', box.watch), sec('eps', null, el.eps), sec('trailer', 'טריילר', box.trailer), sec('recs', 'המלצות', box.recs),
+      h('div', { class: 'al-two' }, sec('threads', 'דיונים', box.threads), sec('reviews', 'ביקורות', box.reviews)), sec('chat', null, el.chat));
+    var isSeries = it.type === 'series';
+    var TABS = [['over', 'סקירה', null], ['watch', isSeries ? 'פרקים' : 'טריילר', isSeries ? ['watch', 'eps'] : ['trailer']], ['chars', 'דמויות', ['chars']], ['staff', 'צוות', ['staff']], ['reviews', 'ביקורות', ['reviews']], ['stats', 'נתונים', ['stats']], ['social', 'חברתי', ['threads']]];
+    var cur = (alLayout.tab && alLayout.tab.id === it.id) ? alLayout.tab.k : 'over';
+    function show() {
+      var def = TABS.filter(function (x) { return x[0] === cur; })[0] || TABS[0];
+      Object.keys(SEC).forEach(function (k) {
+        var on = def[2] ? def[2].indexOf(k) >= 0 : true;
+        var empty = k === 'eps' ? !isSeries : k === 'chat' ? false : !box[k].firstChild;
+        SEC[k].hidden = !on || empty;
+      });
+      [].forEach.call(tabs.children, function (b, i) {
+        var d = TABS[i], has = !d[2] || d[2].some(function (k) { return k === 'eps' ? isSeries : box[k].firstChild; });
+        b.hidden = !has; b.classList.toggle('on', d[0] === def[0]);
+      });
+    }
+    TABS.forEach(function (d) { tabs.appendChild(h('button', { type: 'button', onclick: function () { cur = d[0]; alLayout.tab = { id: it.id, k: cur }; show(); } }, d[1])); });
+    function putInfo(rows) {
+      clear(info);
+      rows.forEach(function (r) {
+        var v = Array.isArray(r[1]) ? r[1].filter(Boolean) : (r[1] || r[1] === 0 ? [r[1]] : []);
+        if (!v.length) return;
+        info.appendChild(h('div', { class: 'al-row' }, h('b', { text: r[0] }), v.map(function (x) { return h('span', { dir: 'auto', text: String(num(x)) }); })));
+      });
+    }
+    // עד שהמידע מגיע: מה שכבר ידוע
+    putInfo([['פורמט', isSeries ? 'סדרה' : 'סרט'], ['שנה', it.year], ['אורך', it.runtime ? runtimeHe(it.runtime) : ''], ['ז׳אנרים', it.genre ? genreHe(it.genre) : '']]);
+    root.appendChild(h('div', { class: 'al' }, banner, h('div', { class: 'al-head' }, h('div', { class: 'al-wrap al-headgrid' }, cover, title)), h('div', { class: 'al-wrap al-body' }, aside, main)));
+    show();
+    alData(it).then(function (d) {
+      if (!d || t !== token || !document.body.contains(banner)) return;
+      if (d.banner) {
+        var big = d.banner.replace('/t/p/w1280', '/t/p/original');
+        banner.style.backgroundImage = 'url("' + big.replace(/["\\\n]/g, '') + '")';
+        banner.parentNode.classList.add('hasbg');
+      }
+      d.rank.forEach(function (r) { rank.appendChild(h('div', { class: 'al-rank' }, h('i', { class: r[0] === '♥' ? 'pink' : 'gold', text: r[0] }), h('span', { text: r[1] }))); });
+      putInfo(d.info);
+      if (d.tags.length) { tagBox.appendChild(h('h2', { text: 'תגיות' })); d.tags.forEach(function (x) { tagBox.appendChild(h('div', { class: 'al-tag' }, h('bdi', { text: x[0] }), h('span', { text: x[1] }))); }); }
+      d.relations.forEach(function (r) { var a = link('al-rel', r.go); a.title = r.title; a.appendChild(pic(r.img)); a.appendChild(h('span', { class: 'al-cap', text: r.label })); box.relations.appendChild(a); });
+      var cards = [];
+      d.chars.forEach(function (c) {
+        var a = link('al-char', c.go);
+        cards.push({ c: c, a: a });
+        a.appendChild(c.img ? pic(c.img) : pic(c.vimg));
+        a.appendChild(h('span', { class: 'al-who' }, h('bdi', { text: c.name || c.va }), h('small', { text: c.role })));
+        if (c.img) { a.appendChild(h('span', { class: 'al-who end' }, h('bdi', { text: c.va }), h('small', { text: c.lang }))); a.appendChild(pic(c.vimg)); }
+        else a.appendChild(h('span', { class: 'al-who end' }, h('bdi', { text: c.name ? c.va : '' })));
+        box.chars.appendChild(a);
+      });
+      if (d.chars.length && d.chars[0].tm) {
+        var setMains = function (names) {
+          cards.forEach(function (x) { if (names) x.c.role = names.indexOf(x.c.name) >= 0 ? 'ראשית' : 'משנה'; var sm = x.a.querySelector('.al-who small'); if (sm) sm.textContent = x.c.role; });
+          cards.filter(function (x) { return x.c.role === 'ראשית'; }).sort(function (a, b) { return names ? names.indexOf(a.c.name) - names.indexOf(b.c.name) : 0; }).concat(cards.filter(function (x) { return x.c.role !== 'ראשית'; })).forEach(function (x) { box.chars.appendChild(x.a); });
+        };
+        setMains(null);
+        alMains(it, d).then(function (names) { if (names) setMains(names); }).catch(function () { /* נשארים עם הניחוש */ });
+      }
+      d.staff.forEach(function (c) { var a = link('al-person', c.go); a.appendChild(pic(c.img)); a.appendChild(h('span', { class: 'al-who' }, h('bdi', { text: c.name }), h('small', { dir: 'auto', text: c.role }))); box.staff.appendChild(a); });
+      var status = d.status || [], scores = d.scores || [];
+      if (status.length) {
+        var total = status.reduce(function (s, x) { return s + x[1]; }, 0) || 1;
+        box.stats.appendChild(h('div', null, h('h2', { text: 'התפלגות צפייה' }), h('div', { class: 'al-card al-status' },
+          h('div', { class: 'al-chips' }, status.map(function (x) { return h('div', null, h('span', { style: 'background:' + x[2], text: x[0] }), h('small', null, h('b', { style: 'color:' + x[2], text: num(x[1]) }), ' משתמשים')); })),
+          h('div', { class: 'al-bar' }, status.map(function (x) { return h('i', { style: 'background:' + x[2] + ';width:' + (x[1] / total * 100) + '%' }); })))));
+      }
+      if (scores.length) {
+        var mx = Math.max.apply(null, scores.map(function (x) { return x[1]; })) || 1;
+        box.stats.appendChild(h('div', null, h('h2', { text: 'התפלגות ציונים' }), h('div', { class: 'al-card al-scores', dir: 'ltr' }, scores.map(function (x, i) {
+          return h('i', { title: x[0] + '%: ' + num(x[1]), style: 'height:' + Math.max(14, Math.round(x[1] / mx * 66)) + 'px;background:hsl(' + Math.round(8 + i * 10.5) + ',68%,52%)' });
+        }))));
+      }
+      d.watch.forEach(function (w) { box.watch.appendChild(h('div', { class: 'al-ep' }, pic(w.img), h('bdi', { text: w.title }))); });
+      if (/^[\w-]{6,20}$/.test(d.trailer || '')) box.trailer.appendChild(h('a', { class: 'al-tr', href: 'https://www.youtube.com/watch?v=' + d.trailer, target: '_blank', rel: 'noopener', 'aria-label': 'נגן טריילר' }, pic('https://i.ytimg.com/vi/' + d.trailer + '/hqdefault.jpg'), h('span', { class: 'al-play', text: '▶' })));
+      d.recs.forEach(function (r) { var a = link('al-rec', r.go); a.appendChild(pic(r.img)); a.appendChild(h('bdi', { text: r.title })); box.recs.appendChild(a); });
+      var ext = function (u, cls) { return /^https:\/\//.test(u || '') ? h('a', { class: cls, href: u, target: '_blank', rel: 'noopener' }) : h('div', { class: cls }); };
+      (d.threads || []).forEach(function (q) {
+        var a = ext(q.url, 'al-thread');
+        a.appendChild(h('span', { class: 'al-cnt', text: '👁 ' + num(q.views) + '   💬 ' + num(q.replies) })); a.appendChild(h('bdi', { class: 'al-th', text: q.title }));
+        if (q.user) a.appendChild(h('span', { class: 'al-by' }, pic(q.img), h('bdi', { text: q.user }), ' הגיב'));
+        box.threads.appendChild(a);
+      });
+      d.reviews.forEach(function (r) { var a = ext(r.url, 'al-review'); a.appendChild(pic(r.img)); a.appendChild(h('blockquote', null, h('bdi', { text: r.text }), r.rating ? h('small', { text: '👍 ' + r.rating }) : null)); box.reviews.appendChild(a); });
+      if (d.chars.length) el.extras.hidden = true;
+      show();
+    });
+    root.appendChild(el.extras);
+  }
   function paintDetail(root, it, t) {
     clear(root);
     var actions = h('div', { class: 'dactions' }), eps = h('div');
@@ -5722,9 +6379,10 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     if (it.imdb) heroPoster.appendChild(h('div', { class: 'imdbbadge', text: 'IMDb ★ ' + it.imdb }));
     // לחיצה על הפוסטר פותחת את דף הסרט/הסדרה ב-IMDb
     var posterLink = h('a', { class: 'posterlink', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' }, heroPoster);
+    var hubEl = hubLine(it);
     var hero = h('div', { class: 'hero' }, posterLink,
       h('div', { class: 'grow' }, h1el, engEl, facts, 
-        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, studioSlot, heroRate, contSlot), hubLine(it), provSlot);
+        it.genre ? h('p', { class: 'muted', text: genreHe(it.genre) }) : null, studioSlot, heroRate, contSlot), hubEl, provSlot);
     // ריבוע IMDb בפינה: לחיצה פותחת את הדף של הסרט/הסדרה ב-IMDb
     var imdbTile = h('a', { class: 'imdbtile', href: 'https://www.imdb.com/title/' + it.id + '/', target: '_blank', rel: 'noopener', 'aria-label': 'פתח ב-IMDb' },
       h('span', { class: 'imdbtile-l', text: 'IMDb' }), h('b', { text: it.imdb ? '★ ' + it.imdb : '—' }));
@@ -5756,14 +6414,22 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
           put(he, 'תורגם אוטומטית מאנגלית'); setPlot(it.plot, he);
         });
       }
-      if (pb) { put(pb.x, PLOT_SRC[pb.s]); return; }
-      if (plotMiss[it.id] && now() - plotMiss[it.id] < 6 * 3600 * 1000) { fallback(); return; }
+      function putRich(x) {
+        if (t !== token || !document.body.contains(plotEl)) return;
+        put(x.x, x.ai ? 'הסבר שנכתב בבינה מלאכותית לפי TMDB וויקיפדיה' : 'מקורות התקציר: TMDB, ויקיפדיה (CC BY-SA)');
+        plotEl.classList.remove('clamp'); plotEl.style.whiteSpace = 'pre-line'; plotBtn.hidden = true;
+      }
+      var rc = richCached(it.id); if (rc) { putRich(rc); return; }
+      function enrich(base) { richPlot(it, base).then(function (x) { if (x) putRich(x); }).catch(function () { /* נשאר התקציר הרגיל */ }); }
+      if (pb) { put(pb.x, PLOT_SRC[pb.s]); enrich(pb); return; }
+      if (plotMiss[it.id] && now() - plotMiss[it.id] < 6 * 3600 * 1000) { fallback(); enrich(null); return; }
       plotEl.className = 'plot plotskel'; plotEl.textContent = ' ';
-      bestPlot(it).then(function (r) { if (t !== token || !document.body.contains(plotEl)) return; if (r) put(r.x, PLOT_SRC[r.s]); else fallback(); })
+      bestPlot(it).then(function (r) { if (t !== token || !document.body.contains(plotEl)) return; if (r) put(r.x, PLOT_SRC[r.s]); else fallback(); enrich(r); })
         .catch(function () { if (t === token && document.body.contains(plotEl)) fallback(); });
     })();
     root.appendChild(actions);
-    root.appendChild(aiChatBox(it));
+    var chatBox = aiChatBox(it); chatBox.classList.add('aiwrap');
+    root.appendChild(chatBox);
     var extrasBox = h('div');
     root.appendChild(extrasBox);
     root.appendChild(eps);
@@ -5821,7 +6487,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       }
     }
     loadExtras(it, function (x) { if (x && t === token) paintExtras(x); });
-    if (it.rating >= 8 && tmKey() && /^tt\d+$/.test(it.id)) {
+    if (0) {
       var simBox = h('div');
       root.appendChild(simBox);
       tmFind(it).then(function (ref) {
@@ -5852,7 +6518,7 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
       }).catch(function () { /* בלי הדומים */ });
     }
     if (db.items[it.id]) {
-      root.appendChild(h('div', { style: 'margin-top:28px' }, h('button', {
+      root.appendChild(h('div', { class: 'alremove' }, h('button', {
         class: 'btn danger block', onclick: function () {
           if (!confirm('להסיר מהספרייה? אפשר לשחזר אותו מההגדרות במשך 30 יום.')) return;
           trashItem(it); saveNow(); toast('הוסר. אפשר לשחזר בהגדרות');
@@ -5860,6 +6526,10 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
         }
       }, 'הסר מהספרייה')));
     }
+    var chatEl = root.querySelector('.aiwrap'), rm = root.querySelector('.alremove');
+    clear(root);
+    root.appendChild(backLink());
+    alLayout(root, it, t, { actions: actions, posterLink: posterLink, h1: h1el, eng: engEl, plot: plotEl, plotBtn: plotBtn, src: srcEl, rate: heroRate, hub: hubEl, prov: provSlot, cont: contSlot, imdb: imdbTile, ratings: rtTile, eps: eps, chat: chatEl, extras: extrasBox, remove: rm });
     paintActions();
     paintEps();
     if (it.type === 'series' && isAnimeItem(it)) loadFiller(it).then(function (fr) { if (fr && fr.f && t === token && document.body.contains(eps)) { fillData = fr; paintEps(); } }).catch(function () { /* בלי פילרים */ });
@@ -7450,13 +8120,64 @@ input.secret:not(:focus):not(:placeholder-shown) { -webkit-text-security: disc; 
     return { added: added, merged: merged };
   }
 
+  // ---------- "תקן בעיה": בודק מה התקלקל ומתקן. הרשימות, הציונים והמפתחות לא נמחקים אף פעם ----------
+  // רק עותקים של מידע מבחוץ, שמובאים שוב לבד
+  var COPIES = ['watchlist-home2', 'watchlist-epimg', 'watchlist-week', 'watchlist-season5', 'watchlist-seacache', 'watchlist-sposter', 'watchlist-recs', 'watchlist-nexts', 'top7-v2'];
+  var MORE_COPIES = ['watchlist-tid', 'watchlist-ext', 'watchlist-extras', 'watchlist-epc', 'watchlist-meta', 'watchlist-tr', 'watchlist-plotbest', 'watchlist-filler', 'watchlist-imdbr', 'watchlist-kid'];
+  function repairCard() {
+    var out = h('div', { class: 'repair' }), acts = h('div'), busy = false;
+    var b = h('button', { class: 'btn block', onclick: function () { if (busy) return; busy = true; b.textContent = 'בודק…'; run().catch(function () { toast('הבדיקה נעצרה. נסה שוב'); }).then(function () { busy = false; b.textContent = 'בדוק שוב'; }); } }, 'תקן בעיה');
+    function row(name) { var v = h('b', { text: 'בודק…' }), d = h('div', { style: 'display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)' }, h('span', { text: name }), v); out.appendChild(d); return function (t, bad) { v.textContent = (bad ? '✕ ' : '✓ ') + t; v.style.color = bad ? '#ff8a7a' : ''; }; }
+    function within(p, t) { return Promise.race([p, new Promise(function (ok, no) { setTimeout(function () { no(new Error('late')); }, t); })]); }
+    async function run() {
+      clear(out); clear(acts);
+      var wrong = [], online = false, here = location.pathname.replace(/[^\/]*$/, ''), mine = (document.querySelector('meta[name="app-version"]') || {}).content, top = mine;
+      var last = 0; try { last = +localStorage.getItem('watchlist-repaired') || 0; } catch (e) { /* ממשיכים */ }
+      var deep = Date.now() - last < 86400000;
+      var net = row('אינטרנט'), sav = row('הרשימות שלך'), inf = row('תמונות ומידע'), om = row('דירוגי IMDb'), syn = db.settings.fbCode ? row('סנכרון') : null, ver = row('גרסה');
+      await Promise.all([
+        (async function () { try { var r = await within(fetch(here + 'version.txt?c=' + Date.now(), { cache: 'no-store' }), 13000); if (!r.ok) throw 0; top = (await r.text()).trim() || mine; online = true; net('מחובר'); } catch (e) { net('אין חיבור', true); wrong.push('אין חיבור לאינטרנט, או שהאתר של האפליקציה לא עונה כרגע.'); } })(),
+        (async function () {
+          var n = 0; Object.keys(db.items).forEach(function (k) { if (!db.items[k] || typeof db.items[k] !== 'object') { delete db.items[k]; n++; } });
+          try { normalizeItems(db.items); await within(saveNow(), 9000); var d = await getIDB(); await within(new Promise(function (ok, no) { var q = d.transaction('kv').objectStore('kv').get('db'); q.onsuccess = function () { q.result && Object.keys(q.result.items || {}).length === Object.keys(db.items).length ? ok() : no(); }; q.onerror = no; }), 9000); sav(Object.keys(db.items).length + ' פריטים, שמורים היטב'); }
+          catch (e) { sav('השמירה במכשיר לא עובדת', true); wrong.push('המכשיר לא מצליח לשמור. בדוק שיש מקום פנוי, ועשה גיבוי עכשיו.'); }
+        })(),
+        (async function () { if (!tmKey()) { inf('אין מפתח TMDB', true); wrong.push('חסר מפתח TMDB. מזינים אותו כאן בהגדרות.'); return; }
+          try { var k = tmKey(), be = k.length > 60, r = await within(fetch('https://api.themoviedb.org/3/configuration' + (be ? '' : '?api_key=' + encodeURIComponent(k)), be ? { headers: { Authorization: 'Bearer ' + k } } : undefined), 13000); if (r.status === 401) { inf('המפתח לא מתקבל', true); wrong.push('המפתח של TMDB כבר לא תקף. צריך להזין מפתח חדש.'); return; } if (!r.ok) throw 0; await r.json(); inf('עובד'); } catch (e) { inf('לא עונה עכשיו', true); wrong.push('אתר המידע והתמונות לא עונה. זה יחזור לבד.'); } })(),
+        (async function () { if (!db.settings.apiKey) { om('אין מפתח', true); return; }
+          try { await within(omdbRaw({ i: 'tt0903747', plot: 'short' }), 13000); om('עובד'); } catch (e) { var m = e && e.message; om(m === 'BAD_KEY' ? 'המפתח לא מתקבל' : m === 'LIMIT' ? 'נגמרה המכסה היומית' : 'לא עונה עכשיו', true); wrong.push(m === 'BAD_KEY' ? 'המפתח של OMDb כבר לא תקף. צריך להזין מפתח חדש.' : m === 'LIMIT' ? 'נגמרה המכסה היומית של OMDb. מחר זה יחזור לבד.' : 'אתר הדירוגים לא עונה. זה יחזור לבד.'); } })(),
+        (async function () { if (!syn) return; try { await within(fbReq('/t'), 13000); fbSync(true); fbListen(); syn('עובד'); } catch (e) { syn('לא מחובר כרגע', true); wrong.push('הסנכרון לא עונה. הוא ישלים את עצמו כשיחזור.'); } })()
+      ]);
+      if (!online && navigator.onLine === false) wrong = ['אין אינטרנט במכשיר, ולכן שום דבר לא עונה. בדוק את החיבור ונסה שוב.'];
+      var next = online && top !== mine && !window.isOld;
+      ver(window.isOld ? mine + ' (הגרסה הקודמת)' : next ? 'יש חדשה: ' + top : mine + (online ? ', האחרונה' : ''));
+      out.appendChild(h('p', { style: 'margin:12px 0', text: wrong.length ? wrong.join(' ') : 'הכול תקין. לחיצה על סיום פותחת את האפליקציה מחדש, נקייה.' }));
+      var end = h('button', { class: 'btn block', 'data-fix': 'end', onclick: async function () {
+        end.disabled = true; end.textContent = 'מסיים…';
+        await saveNow(); saveUINow();
+        try {
+          if (online) { (deep ? COPIES.concat(MORE_COPIES) : COPIES).forEach(function (k) { localStorage.removeItem(k); }); if (window.caches) { await caches.delete('tracker-app'); if (deep) await caches.delete('tracker-img'); } }
+          localStorage.setItem('watchlist-repaired', String(Date.now())); sessionStorage.removeItem('watchlist-reload');
+        } catch (e) { /* ממשיכים */ }
+        location.replace(location.pathname + '?v=' + Date.now() + '#/');
+      } }, next ? 'סיום ועדכון' : 'סיום');
+      acts.appendChild(end);
+      if (window.isOld) acts.appendChild(h('button', { class: 'btn block ghost', 'data-fix': 'new', onclick: function () { localStorage.removeItem('watchlist-hold'); location.reload(); } }, 'חזור לגרסה החדשה'));
+      else if (window.goOld && online) { var ob = h('button', { class: 'btn block ghost', 'data-fix': 'old', onclick: async function () {
+        ob.disabled = true; ob.textContent = 'מביא את הגרסה הקודמת…';
+        try { await saveNow(); await window.goOld(window.oldPage); location.reload(); } catch (e) { ob.disabled = false; ob.textContent = 'לא הצלחתי להביא אותה. נסה שוב'; }
+      } }, 'עדיין לא עובד? חזור לגרסה הקודמת'); acts.appendChild(ob); }
+    }
+    return h('div', { class: 'card' }, h('b', { text: 'משהו לא עובד?' }), h('p', { class: 'muted', style: 'font-size:.84rem', text: 'בודק מה התקלקל ומתקן. הרשימות, הציונים והמפתחות שלך נשארים.' }), b, out, acts);
+  }
   function viewSettings() {
     var root = h('div');
     root.appendChild(h('h1', { text: 'הגדרות וגיבוי' }));
     var upStat = h('p', { class: 'muted', style: 'font-size:.84rem;margin:8px 0 0' }, '…');
-    var upBtn = h('button', { class: 'btn block', onclick: function () { upCheck(true); } }, 'עדכן עכשיו');
+    var upBtn = h('button', { class: 'btn block', 'data-up': '1', onclick: function () { upCheck(true); } }, 'עדכן עכשיו');
     root.appendChild(h('div', { class: 'card' }, h('b', { text: 'עדכון' }), upStat,
       h('p', { class: 'muted', style: 'font-size:.8rem', text: 'הבדיקה רצה כל 5 שניות כל עוד ההגדרות פתוחות, ומעדכנת לבד ברגע שהגרסה החדשה עולה.' }), upBtn));
+    root.appendChild(repairCard());
     function upMine() { var mm = document.querySelector('meta[name="app-version"]'); return mm && mm.content; }
     function upGo(v) {
       try { sessionStorage.removeItem('watchlist-reload'); if (v) sessionStorage.setItem('watchlist-reload', v); } catch (e) { /* ממשיכים */ }
