@@ -8,7 +8,7 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="405"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<!--vchk--><meta name="app-version" content="406"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
 <script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
    It stands by itself, so it works even when the rest of the code does not */
 (function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
@@ -1518,7 +1518,7 @@ body.detail { min-height: 100vh; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '01.01.2027 גרסה 405';
+  var APP_VERSION = '01.01.2027 גרסה 406';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -5872,7 +5872,7 @@ body.detail { min-height: 100vh; }
     return d;
   }
   // מי באמת הדמויות הראשיות: עם מפתח Groq שואלים את הבינה המלאכותית, והתשובה נשמרת
-  var MAINKEY = 'watchlist-mainchars', mainStore = {};
+  var MAINKEY = 'watchlist-mainchars2', mainStore = {};
   try { mainStore = JSON.parse(localStorage.getItem(MAINKEY) || '{}') || {}; } catch (e) { mainStore = {}; }
   async function alMains(it, d) {
     var list = d.chars.slice(0, 14), c = mainStore[it.id];
@@ -5880,7 +5880,7 @@ body.detail { min-height: 100vh; }
     if (!String(db.settings.groqKey || '').trim() || list.length < 2 || !list[0].tm) return null;
     var txt = await groqChat('You know films and TV series well. Decide who the TRUE protagonists are: the characters the story is about. ' +
       'A story with one lead (like Dexter or Breaking Bad\'s Walter White) has exactly one, even if others appear in every episode. A romance may have two. A true ensemble or gang (like Friends) may have several. ' +
-      'Never count supporting characters, however important. Answer with ONLY a JSON array of the numbers from the list, nothing else.',
+      'Never count supporting characters, however important. Order them from the most central character to the least central (the biggest lead first, then the second, and so on). Answer with ONLY a JSON array of the numbers from the list in that order, nothing else.',
       'Title: ' + (it.title || '') + ' (' + (it.year || '') + ') ' + (it.type === 'series' ? 'TV series' : 'movie') + '\n' + (d.overviewEn || '') + '\n\n' +
       list.map(function (x, i) { return (i + 1) + '. ' + x.name + ' (' + x.va + ')'; }).join('\n'));
     var m = String(txt).match(/\[[\d,\s]*\]/);
@@ -5995,7 +5995,7 @@ body.detail { min-height: 100vh; }
       if (d.chars.length && d.chars[0].tm) {
         var setMains = function (names) {
           cards.forEach(function (x) { if (names) x.c.role = names.indexOf(x.c.name) >= 0 ? 'ראשית' : 'משנה'; var sm = x.a.querySelector('.al-who small'); if (sm) sm.textContent = x.c.role; });
-          cards.filter(function (x) { return x.c.role === 'ראשית'; }).concat(cards.filter(function (x) { return x.c.role !== 'ראשית'; })).forEach(function (x) { box.chars.appendChild(x.a); });
+          cards.filter(function (x) { return x.c.role === 'ראשית'; }).sort(function (a, b) { return names ? names.indexOf(a.c.name) - names.indexOf(b.c.name) : 0; }).concat(cards.filter(function (x) { return x.c.role !== 'ראשית'; })).forEach(function (x) { box.chars.appendChild(x.a); });
         };
         setMains(null);
         alMains(it, d).then(function (names) { if (names) setMains(names); }).catch(function () { /* נשארים עם הניחוש */ });
