@@ -8,7 +8,7 @@
 var h=dead[host]=dead[host]||{n:0,till:0};if(host!==location.host&&Date.now()<h.till)return Promise.reject(new TypeError('resting: '+host));
 var c=new AbortController(),t=setTimeout(function(){h.n++;if(h.n>=3){h.till=Date.now()+60000;h.n=2}c.abort()},/groq|anthropic/.test(host)?90000:/wikidata/.test(host)?30000:12000);
 return real(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);h.n=0;h.till=0;setTimeout(function(){c.abort()},120000);return r},function(e){clearTimeout(t);throw e})}}catch(e){}})();</script>
-<!--vchk--><meta name="app-version" content="395"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
+<!--vchk--><meta name="app-version" content="396"><script>window.oldPage=function(){return fetch(location.pathname.replace(/[^\/]*$/,"")+"old.html?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})}</script>
 <script>/* a version that went wrong: the one before it, kept on the device by the "תקן בעיה" button, is opened in its place until a newer one comes.
    It stands by itself, so it works even when the rest of the code does not */
 (function(){var KEY="watchlist-hold",mine=(document.querySelector('meta[name="app-version"]')||{}).content||"";
@@ -1137,7 +1137,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
 .view.home > .brand { margin-bottom: 8px; }
 .view.home > .seg3 { max-width: 420px; }
 .view.home .tmbanner { margin-inline: var(--edge); }
-.shrow { margin-top: 20px; min-width: 0; }
+.shrow { margin-top: 20px; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 260px; }
 .shrow h2 { margin: 0 var(--edge) 4px; font-size: clamp(16px, 2.6vh, 24px); font-weight: 700; color: #eef0f7; font-family: inherit; }
 .shwrap { position: relative; }
 .shline { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; padding: 6px var(--edge) 8px; overscroll-behavior-x: contain; }
@@ -1158,7 +1158,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
 .shc-tags > * { position: static !important; }
 .shc-bar { position: absolute; inset: auto 0 0; height: 4px; background: rgba(255,255,255,.25); } .shc-bar i { display: block; height: 100%; background: #3db4f2; }
 .shc-plus { position: absolute; bottom: 10px; left: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #f4f5fa; color: #1a1c28; font-size: 1.3rem; font-weight: 700; cursor: pointer; z-index: 2; }
-.shc.big { width: calc(var(--bh) * 2 / 3); transition: width .24s ease; }
+.shc.big { width: calc(var(--bh) * 2 / 3); }
 .shc.big .shc-pic { aspect-ratio: auto; height: var(--bh); }
 .shc.big.open { width: min(calc(var(--bh) * 16 / 9), calc(100vw - 2 * var(--edge))); }
 .shc.big .shc-wide, .shc.big .shc-btm { opacity: 0; transition: opacity .24s; }
@@ -1479,7 +1479,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   var U = window.Util;
   var API = 'https://www.omdbapi.com/';
   var DAY = 86400000;
-  var APP_VERSION = '01.01.2027 גרסה 395';
+  var APP_VERSION = '01.01.2027 גרסה 396';
   var STATUS = { watching: 'בצפייה עכשיו', want: 'אראה', watched: 'ראיתי', dropped: 'נטשתי' };
 
   // ---------- עזרים קטנים ----------
@@ -2356,7 +2356,11 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     saveUI();
     window.appUp = true;
   }
-  window.addEventListener('hashchange', function () { scrolls[curHash] = window.scrollY; go(); });
+  window.addEventListener('hashchange', function () {
+    scrolls[curHash] = window.scrollY;
+    if (homeKeep && homeKeep.root.isConnected) homeKeep.lines = [].map.call(homeKeep.root.querySelectorAll('.shline'), function (l) { return [l, l.scrollLeft]; });
+    go();
+  });
   // לחיצה על "חיפוש" בתחתית: פותחים מיד שדה קלט נסתר (בתוך לחיצת המשתמש), כדי שהמקלדת תעלה בלי השהייה
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest && e.target.closest('#nav a[href="#/search"]');
@@ -5181,7 +5185,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   var homeFitT = 0;
   window.addEventListener('resize', function () { clearTimeout(homeFitT); homeFitT = setTimeout(fitHomeRows, 150); });
   // ---------- מסך בית בסגנון SeriesHub: שורה ראשונה של פוסטרים גבוהים שנפתחים, ומתחתם כרטיסים רחבים ----------
-  var SH_ART = 'watchlist-art', shArtC = {}, shQ = [], shBusy = 0;
+  var SH_ART = 'watchlist-art', shArtC = {}, shQ = [], shBusy = 0, shSaveT = 0, homeKeep = null;
   try { shArtC = JSON.parse(localStorage.getItem(SH_ART) || '{}') || {}; } catch (e) { shArtC = {}; }
   async function shArtGet(r) {
     var k = String(r.id);
@@ -5202,13 +5206,14 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     shArtC[k] = out;
     var ks = Object.keys(shArtC);
     if (ks.length > 500) ks.sort(function (a, b) { return shArtC[a].t - shArtC[b].t; }).slice(0, 80).forEach(function (x) { delete shArtC[x]; });
-    try { localStorage.setItem(SH_ART, JSON.stringify(shArtC)); } catch (e) { /* אין מקום */ }
+    clearTimeout(shSaveT);
+    shSaveT = setTimeout(function () { try { localStorage.setItem(SH_ART, JSON.stringify(shArtC)); } catch (e) { /* אין מקום */ } }, 2000);
     return out;
   }
   function shRun() {
     while (shBusy < 3 && shQ.length) {
       var c = shQ.shift();
-      if (!c.isConnected) continue;
+      if (!c.isConnected) { shSeen.observe(c); continue; }
       shBusy++;
       shPaint(c).catch(function () { /* נשארים עם הפוסטר */ }).then(function () { shBusy--; shRun(); });
     }
@@ -5220,15 +5225,19 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
   async function shPaint(c) {
     var r = c.__r;
     if (!r.imdbScore && c.__score.hidden) imdbOfItem(r).then(function (v) { if (v) { c.__score.textContent = 'IMDb ★ ' + v; c.__score.hidden = false; } }).catch(function () { /* בלי ציון */ });
+    var big = c.classList.contains('big');
+    if (big && (!c.classList.contains('open') || window.innerWidth <= 760)) return;
+    if (c.__art) return;
     var a = await shArtGet(r);
-    if (!a || !c.isConnected) return;
+    if (!a || c.__art) return;
+    c.__art = true;
     if (a.g && c.__chips) c.__chips.textContent = a.g;
     var img = function (src, cls, done, fail) {
       var el = h('img', { class: cls, src: src, alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
       el.addEventListener('load', function () { done(el); });
       if (fail) el.addEventListener('error', fail);
     };
-    if (a.w) img('https://image.tmdb.org/t/p/w780' + a.w, '', function (el) { c.__wide.appendChild(el); c.classList.add('art'); });
+    if (a.w) img('https://image.tmdb.org/t/p/' + (c.offsetWidth * (window.devicePixelRatio || 1) > 560 ? 'w780' : 'w500') + a.w, '', function (el) { c.__wide.appendChild(el); c.classList.add('art'); });
     // שם מצויר (לוגו) במקום הכתוב, רק אם הוא באמת נטען
     if (a.l && a.w) img('https://image.tmdb.org/t/p/w300' + a.l, '', function (el) { el.alt = c.__nm.textContent; clear(c.__nm); c.__nm.appendChild(el); c.__nm.classList.add('lg'); });
   }
@@ -5250,7 +5259,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     var c = h('a', { class: 'shc' + (o.big ? ' big' : ''), href: real ? '#/i/' + r.id : 'javascript:void(0)', 'aria-label': name }, pic);
     if (!real) c.addEventListener('click', function (e) { e.preventDefault(); if (String(r.id).indexOf('tm:') === 0) openTm(r); else openByTitle(r); });
     if (o.big) {
-      var open = function () { var old = c.parentNode.querySelector('.open'); if (old && old !== c) old.classList.remove('open'); c.classList.add('open'); };
+      var open = function () { var old = c.parentNode.querySelector('.open'); if (old && old !== c) old.classList.remove('open'); c.classList.add('open'); if (!c.__art) { shQ.unshift(c); shRun(); } };
       c.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') open(); });
       c.addEventListener('focus', open);
     }
@@ -5259,16 +5268,27 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
     if (shSeen) shSeen.observe(c);
     return c;
   }
-  function shRow(title, cards, more, big) {
-    var line = h('div', { class: 'shline' + (big ? ' bigs' : '') }, cards);
-    if (more) line.appendChild(h('a', { class: 'shc shall', href: more }, h('span', { class: 'shc-pic' }, h('b', { text: 'הכל' }))));
+  function shRow(title, items, make, more, big) {
+    var line = h('div', { class: 'shline' + (big ? ' bigs' : '') }), n = 0;
+    var tail = more ? h('a', { class: 'shc shall', href: more }, h('span', { class: 'shc-pic' }, h('b', { text: 'הכל' }))) : null;
+    if (tail) line.appendChild(tail);
+    var step = window.innerWidth <= 760 ? 4 : 7;
+    function add() { items.slice(n, n + step).forEach(function (x) { line.insertBefore(make(x), tail); }); n += step; }
+    add();
+    line.addEventListener('scroll', function () { if (n < items.length && Math.abs(line.scrollLeft) + line.clientWidth * 2 > line.scrollWidth) add(); }, { passive: true });
     var go = function (d) { line.scrollBy({ left: d * line.clientWidth * 0.8, behavior: 'smooth' }); };
-    if (big && cards[0]) cards[0].classList.add('open');
+    if (big && line.firstChild) line.firstChild.classList.add('open');
     return h('section', { class: 'shrow' }, h('h2', { text: title }), h('div', { class: 'shwrap' },
       h('button', { class: 'shgo bk', type: 'button', 'aria-label': 'הקודם', onclick: function () { go(1); } }, '›'), line,
       h('button', { class: 'shgo fw', type: 'button', 'aria-label': 'הבא', onclick: function () { go(-1); } }, '‹')));
   }
   function viewHome() {
+    if (homeKeep && homeKeep.key() === homeKeep.made) {
+      setView(homeKeep.root);
+      homeKeep.lines.forEach(function (x) { x[0].scrollLeft = x[1]; });
+      homeCb = homeKeep.cb;
+      return;
+    }
     var root = h('div', { class: 'view home' }), lastSig = '';
     function homeSig() { return homeSections(homeTab).map(function (sc) { return sc[0] + ':' + (sc[1] ? sc[1].slice(0, 6).map(function (r) { return r.id; }).join(',') : '-'); }).join('|') + '|' + homeTab; }
     var tabsEl = h('div', { class: 'seg3' }), body = h('div');
@@ -5291,11 +5311,11 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
       var items = Object.keys(db.items).map(function (k) { return db.items[k]; }).filter(function (it) { return it.status === 'watching'; })
         .sort(function (x, y) { return (y.updated || 0) - (x.updated || 0); }).slice(0, 20);
       if (!items.length) return null;
-      return shRow('המשך צפייה', items.map(function (it) {
+      return shRow('המשך צפייה', items, function (it) {
         var info = it.type === 'series' ? epInfo(it) : null, n = info && info.next;
         return shCard(it, { name: dispTitle(it), sub: n ? 'עונה ' + n[0] + ' • פרק ' + n[1] : '', share: info && info.total ? countSeen(it) / info.total : 0,
           next: n ? function () { setEp(it, n[0] + 'x' + n[1], { s: true }); toast('סומן: עונה ' + n[0] + ' פרק ' + n[1]); paint(); } : null });
-      }), '#/library');
+      }, '#/library');
     }
     function paint() {
       clear(body); kit.reset(); lastSig = homeSig();
@@ -5306,9 +5326,9 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
       var cr = continueRow(); if (cr) cbox.appendChild(cr);
       loadNexts().then(function (list) {
         if (!alive() || !document.body.contains(nbox) || !list.length) return;
-        nbox.appendChild(shRow('יוצא בקרוב מהרשימה שלי', list.slice(0, 12).map(function (x) {
+        nbox.appendChild(shRow('יוצא בקרוב מהרשימה שלי', list.slice(0, 12), function (x) {
           return shCard(x.it, { name: dispTitle(x.it), sub: 'עונה ' + x.n.s + ', פרק ' + x.n.e + ' • ' + whenHe(x.n.d + 'T12:00:00') });
-        }), '#/week'));
+        }, '#/week'));
       }).catch(function () { /* בלי הרשימה */ });
       var secs = homeSections(homeTab), shown = [];
       secs.forEach(function (sc, idx) {
@@ -5317,7 +5337,7 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
         if (!list.length) return;
         var part = list.slice(0, big ? 14 : 20);
         shown = shown.concat(part);
-        box.appendChild(shRow(big ? 'חדש ובולט' : sc[0], part.map(function (r) { stub(r); return shCard(r, { big: big }); }), list.length > part.length ? '#/list/' + homeTab + '/' + idx : null, big));
+        box.appendChild(shRow(big ? 'חדש ובולט' : sc[0], part, function (r) { stub(r); return shCard(r, { big: big }); }, list.length > part.length ? '#/list/' + homeTab + '/' + idx : null, big));
       });
       // שמות בעברית לכרטיסים שמגיעים באנגלית
       kit.backfill(function () { return shown; }).then(function () {
@@ -5344,6 +5364,14 @@ body.home #view { max-width: none; width: 100%; padding-inline: 0; margin: 0; }
       setTimeout(function () { if (alive()) body.style.minHeight = ''; }, 4000);
     }
     homeCb = function () { homeRepaint(); };
+    var key = function () {
+      // רק מה שרואים בבית: סטטוס והתקדמות. שמירות אחרות (למשל טעינת עונות בדף סדרה) לא מחייבות לבנות מחדש
+      var mine = Object.keys(db.items).map(function (k) { var it = db.items[k]; return it.status ? k + it.status + (it.type === 'series' ? countSeen(it) : '') : ''; }).join('');
+      return mine + '|' + homeSig() + '|' + (tmKey() ? 1 : 0) + '|' + new Date().toDateString();
+    };
+    homeKeep = { root: root, key: key, made: key(), lines: [], cb: homeCb };
+    // בציור מחדש ברקע המפתח מתעדכן יחד איתו
+    var repaint = paint; paint = function () { repaint(); if (homeKeep && homeKeep.root === root) homeKeep.made = key(); };
     homePreloaded = false; homePreload();
   }
   // דף "הצג הכל": הרשימה המלאה, עם גלילה
